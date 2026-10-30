@@ -63,10 +63,11 @@
     "@bitgo/blockapis": "^1.13.12",
     "@bitgo/sdk-api": "^3.1.6",
     "@bitgo/sdk-core": "^40.4.0",
+    "@bitgo/statics": "^59.27.0",
     "@bitgo/utxo-core": "^1.42.1",
     "@bitgo/utxo-descriptors": "^2.3.1",
     "@bitgo/utxo-ord": "^1.35.1",
-    "@bitgo/wasm-utxo": "^5.15.0",
+    "@bitgo/wasm-utxo": "^5.30.2",
     "@types/lodash": "^4.14.121",
     "@types/superagent": "4.1.15",
     "bignumber.js": "^9.0.2",
@@ -77,7 +78,6 @@
   },
   "devDependencies": {
     "@bitgo/sdk-test": "^9.1.91",
-    "@bitgo/statics": "^59.27.0",
     "@bitgo/utxo-lib": "^11.25.0",
     "mocha": "^10.2.0"
   },
