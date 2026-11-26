@@ -1,5 +1,6 @@
 import * as Utils from './utils';
 import * as Interface from './iface';
+import * as Hashi from './hashi';
 
 export { KeyPair } from './keyPair';
 export { StakingBuilder } from './stakingBuilder';
@@ -19,4 +20,4 @@ export { WalrusStakingBuilder } from './walrusStakingBuilder';
 export { WalrusWithdrawStakeTransaction } from './walrusWithdrawStakeTransaction';
 export { WalrusWithdrawStakeBuilder } from './walrusWithdrawStakeBuilder';
 export { TransactionBuilderFactory } from './transactionBuilderFactory';
-export { Interface, Utils };
+export { Hashi, Interface, Utils };
