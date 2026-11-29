@@ -843,7 +843,7 @@ export const solTokens = [
     'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH',
     'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH',
     UnderlyingAsset.CASH,
-    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN],
+    [...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN],
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -1301,7 +1301,7 @@ export const solTokens = [
     '7Q2afV64in6N6SeZsAAB81TJzwDoD6zpqmHkzi9Dcavn',
     '7Q2afV64in6N6SeZsAAB81TJzwDoD6zpqmHkzi9Dcavn',
     UnderlyingAsset['sol:jsol'],
-    [...SOL_TOKEN_FEATURES, CoinFeature.LIQUID_STAKING]
+    [...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.LIQUID_STAKING]
   ),
   solToken(
     'f98eb4de-23c4-475d-80f2-382808e8d350',
@@ -3045,7 +3045,7 @@ export const solTokens = [
     'BNgsQdjfWmjoy3cw8T3VXWswHfgCzEMyQzUno8gmzmRC',
     'BNgsQdjfWmjoy3cw8T3VXWswHfgCzEMyQzUno8gmzmRC',
     UnderlyingAsset['sol:usdm1'],
-    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN],
+    [...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN],
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -3209,7 +3209,7 @@ export const solTokens = [
     'bioJ9JTqW62MLz7UKHU69gtKhPpGi1BQhccj2kmSvUJ',
     'bioJ9JTqW62MLz7UKHU69gtKhPpGi1BQhccj2kmSvUJ',
     UnderlyingAsset['sol:bio'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -3293,7 +3293,7 @@ export const solTokens = [
     '8fr7WGTVFszfyNWRMXj6fRjZZAnDwmXwEpCrtzmUkdih',
     '8fr7WGTVFszfyNWRMXj6fRjZZAnDwmXwEpCrtzmUkdih',
     UnderlyingAsset['sol:wylds'],
-    SOL_TOKEN_FEATURES
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   solToken(
     '87922fc0-9a17-4a6f-9820-02a21de69dc4',
@@ -3743,7 +3743,12 @@ export const solTokens = [
     '7UJQ8jX4awxTuceDqfqZ2MYWGTu9jU2uh6MbLBXgkLDT',
     '7UJQ8jX4awxTuceDqfqZ2MYWGTu9jU2uh6MbLBXgkLDT',
     UnderlyingAsset['sol:gospcx'],
-    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN, CoinFeature.TOKENIZED_EQUITY, CoinFeature.BITGO_TOKENIZED_EQUITY],
+    [
+      ...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
+      CoinFeature.STABLECOIN,
+      CoinFeature.TOKENIZED_EQUITY,
+      CoinFeature.BITGO_TOKENIZED_EQUITY,
+    ],
     ProgramID.Token2022ProgramId
   ),
   tsolToken(
@@ -4295,7 +4300,7 @@ export const solTokens = [
     'FAGKNDwmk4AsWm3T64ucHmuucyzsuBJQTBGgRoEbpbE2',
     'FAGKNDwmk4AsWm3T64ucHmuucyzsuBJQTBGgRoEbpbE2',
     UnderlyingAsset['sol:crdt'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4328,7 +4333,7 @@ export const solTokens = [
     '5Qjgvd1mKaishqbrnz2tPsZFnMWpjpLZdqdPoVdTY4Vi',
     '5Qjgvd1mKaishqbrnz2tPsZFnMWpjpLZdqdPoVdTY4Vi',
     UnderlyingAsset['sol:flttx'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4361,7 +4366,7 @@ export const solTokens = [
     '2bwSd81Cmt58aSE5fBgPP69Epe9gnt8kEyGStRErCucw',
     '2bwSd81Cmt58aSE5fBgPP69Epe9gnt8kEyGStRErCucw',
     UnderlyingAsset['sol:spxux'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4438,7 +4443,7 @@ export const solTokens = [
     'DoFmEERFvarDMHn7ZpBdHTVvDDGX38jcJpJgC6NVdSmB',
     'DoFmEERFvarDMHn7ZpBdHTVvDDGX38jcJpJgC6NVdSmB',
     UnderlyingAsset['sol:wtsix'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4491,7 +4496,7 @@ export const solTokens = [
     '6d5zakCaxjjRALNRyudC6ArivxeBGT3XUAci7ybWQY8U', // https://solscan.io/token/6d5zakCaxjjRALNRyudC6ArivxeBGT3XUAci7ybWQY8U
     '6d5zakCaxjjRALNRyudC6ArivxeBGT3XUAci7ybWQY8U',
     UnderlyingAsset['sol:blsh'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4566,7 +4571,7 @@ export const solTokens = [
     'D6xWgRCSHoMEB5fqPwk3p6Stxirn5ytm2WwboSTTx4oE', // https://solscan.io/token/D6xWgRCSHoMEB5fqPwk3p6Stxirn5ytm2WwboSTTx4oE
     'D6xWgRCSHoMEB5fqPwk3p6Stxirn5ytm2WwboSTTx4oE',
     UnderlyingAsset['sol:pybobo'],
-    SOL_TOKEN_FEATURES
+    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   solToken(
     'a88ed0b7-17c2-4225-8218-0ebce689c99b',

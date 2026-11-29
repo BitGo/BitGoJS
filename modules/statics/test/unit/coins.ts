@@ -1198,6 +1198,105 @@ describe('June 18 batch BitGo Singapore gating', () => {
   });
 });
 
+describe('CSHLD-2340 BitGo Singapore gating', () => {
+  // Bot-managed tokens take their runtime features from AMS (gated by the CSHLD-2340
+  // mongo query in the jobs repo), so this registry pins only the statics-defined
+  // tokens. OFC variants resolve their features from the underlying coin and are
+  // covered transitively by each entry here.
+  [
+    'ada:susdr',
+    'ada:usdr',
+    'arbeth:argt',
+    'arbeth:bolt',
+    'arbeth:chlt',
+    'arbeth:colt',
+    'arbeth:mext',
+    'arbeth:opsbtc',
+    'arbeth:pert',
+    'arbeth:spxux',
+    'arbeth:susdai',
+    'arbeth:wtsix',
+    'arcusdc:usyc',
+    'avaxc:mim',
+    'avaxc:mxnd',
+    'avaxc:spxux',
+    'baseeth:argt',
+    'baseeth:gldy',
+    'baseeth:glx',
+    'baseeth:gps',
+    'baseeth:gro',
+    'baseeth:jvhhusdc',
+    'baseeth:mext',
+    'baseeth:sbp',
+    'baseeth:susdai',
+    'baseeth:svvv',
+    'baseeth:synd',
+    'baseeth:tel',
+    'baseeth:vbtcb',
+    'bsc:gdl',
+    'bsc:godl',
+    'bsc:hei',
+    'bsc:hybond',
+    'bsc:hygwon',
+    'bsc:pieverse',
+    'bsc:secuon',
+    'bsc:sysbon',
+    'bsc:usgd',
+    'bsc:zktc',
+    'canton:beth',
+    'canton:exag',
+    'canton:exau',
+    'canton:usdm1',
+    'canton:usty',
+    'chiliz:avl',
+    'eth:bio',
+    'eth:ehybond1',
+    'eth:lf',
+    'eth:mxnd',
+    'eth:prime',
+    'eth:scx',
+    'eth:spxux',
+    'eth:strusd',
+    'eth:usdm1',
+    'eth:vbill',
+    'eth:wbt',
+    'eth:zsmb',
+    'mim',
+    'ogv',
+    'opeth:mre7',
+    'opeth:spxux',
+    'opeth:wtsix',
+    'polygon:argt',
+    'polygon:chlt',
+    'polygon:gmc',
+    'polygon:infra',
+    'polygon:mxnd',
+    'polygon:tel',
+    'sol:bio',
+    'sol:blsh',
+    'sol:cash',
+    'sol:crdt',
+    'sol:flttx',
+    'sol:gospcx',
+    'sol:jsol',
+    'sol:pybobo',
+    'sol:spxux',
+    'sol:usdm1',
+    'sol:wtsix',
+    'sol:wylds',
+    'sweat',
+    'tel',
+    'xlm:USDM1-GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC',
+    'xrp:fiuaxrp',
+  ].forEach((name) => {
+    it(`${name} is not offered by BitGo Singapore but remains offered by BitGo Trust`, function () {
+      const coin = coins.get(name);
+      coin.features.includes(CoinFeature.CUSTODY_BITGO_SINGAPORE).should.eql(false);
+      coin.features.includes(CoinFeature.CUSTODY_BITGO_TRUST).should.eql(true);
+    });
+  });
+});
+
 describe('ERC20 Coins', () => {
   it('should have no duplicate contract addresses on the same chain', () => {
     // Mirrors the invariant enforced by `CoinMap.addCoin`: a token claims a

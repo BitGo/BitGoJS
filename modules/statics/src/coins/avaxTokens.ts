@@ -3,6 +3,7 @@ import { CoinFeature, UnderlyingAsset } from '../base';
 import {
   ACCOUNT_COIN_DEFAULT_FEATURES,
   ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE,
+  ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE,
   ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE_AND_MENA_FZE,
 } from '../coinFeatures';
 
@@ -409,7 +410,8 @@ export const avaxTokens = [
     'Magic Internet Money',
     18,
     '0x130966628846bfd36ff31a822705796e8cb8c18d',
-    UnderlyingAsset['avaxc:mim']
+    UnderlyingAsset['avaxc:mim'],
+    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE
   ),
   avaxErc20(
     '757ffc62-09e7-4c59-9b8f-05b1d5806967',
@@ -715,7 +717,8 @@ export const avaxTokens = [
     'WisdomTree 500 Digital Fund',
     18,
     '0x1a149e21bd3e74b7018db79c988b4ba3bbc1873d',
-    UnderlyingAsset['avaxc:spxux']
+    UnderlyingAsset['avaxc:spxux'],
+    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE
   ),
   avaxErc20(
     '5f67467a-c714-4dcb-a3ae-cc3d52dce75c',
@@ -764,7 +767,8 @@ export const avaxTokens = [
     'Mexican Digital Peso',
     6,
     '0x6122c5964d39416c3f34475d00ceb37f50700314',
-    UnderlyingAsset['avaxc:mxnd']
+    UnderlyingAsset['avaxc:mxnd'],
+    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE
   ),
   // End FTX missing AVAXC tokens
   tavaxErc20(
