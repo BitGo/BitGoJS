@@ -742,6 +742,40 @@ export class Sol extends BaseCoin {
     );
   }
 
+  /**
+   * Compares the recipients of a Marinade unstake intent with the transfer the transaction makes. The transaction has
+   * no explained outputs (see getMarinadeUnstakeTransfer), so the transfer is the only thing the recipients can name:
+   * exactly one recipient, paid to the transfer's destination, for the transfer's amount, and not a token.
+   */
+  private verifyMarinadeUnstakeRecipient(
+    transfer: NonNullable<ReturnType<typeof getMarinadeUnstakeTransfer>>,
+    recipients: {
+      address: string;
+      amount: string | number;
+      tokenName?: string;
+      tokenAddress?: string;
+      programId?: string;
+    }[]
+  ): void {
+    if (recipients.length !== 1) {
+      throw new Error('Marinade unstake must have exactly one recipient');
+    }
+    const [recipient] = recipients;
+    if (
+      recipient.tokenName !== undefined ||
+      recipient.tokenAddress !== undefined ||
+      recipient.programId !== undefined
+    ) {
+      throw new Error('Marinade unstake recipient must not be a token transfer');
+    }
+    if (recipient.address !== transfer.toPubkey.toString()) {
+      throw new Error('Marinade unstake recipient does not match the transaction transfer');
+    }
+    if (!new BigNumber(String(recipient.amount)).isEqualTo(new BigNumber(transfer.lamports.toString()))) {
+      throw new Error('Marinade unstake recipient amount does not match the transaction transfer');
+    }
+  }
+
   async verifyTransaction(params: SolVerifyTransactionOptions): Promise<boolean> {
     // asset name to transfer amount map
     const totalAmount: Record<string, BigNumber> = {};
@@ -833,11 +867,32 @@ export class Sol extends BaseCoin {
 
     // A Marinade unstake produces no explained outputs, so the only thing tying its transfer to this wallet
     // is the source. The source is the wallet root, not the fee payer, since sponsored fee payers exist.
-    if (transaction.type === TransactionType.StakingDeactivate) {
-      const marinadeTransfer = getMarinadeUnstakeTransfer(transaction.solTransaction.instructions);
-      if (marinadeTransfer && marinadeTransfer.fromPubkey.toString() !== walletRootAddress) {
-        throw new Error('Marinade unstake transfer must be sent from the wallet root address');
-      }
+    const marinadeUnstakeTransfer =
+      transaction.type === TransactionType.StakingDeactivate
+        ? getMarinadeUnstakeTransfer(transaction.solTransaction.instructions)
+        : undefined;
+    if (marinadeUnstakeTransfer && marinadeUnstakeTransfer.fromPubkey.toString() !== walletRootAddress) {
+      throw new Error('Marinade unstake transfer must be sent from the wallet root address');
+    }
+    // The intent of a Marinade unstake names the order address and amount it pays as its one recipient, but the
+    // transaction explains with no outputs, so the strict comparison below can never match it. Its transfer is
+    // compared with the recipient directly instead: a genuine Marinade unstake (see getMarinadeUnstakeTransfer) with a
+    // recipients list must carry exactly one recipient that is the transfer's destination and amount. A list that does
+    // not match is rejected here, and every other transaction type keeps the strict comparison.
+    const marinadeUnstakeRecipients =
+      marinadeUnstakeTransfer !== undefined && Array.isArray(txParams.recipients) && txParams.recipients.length > 0
+        ? txParams.recipients
+        : undefined;
+    const isMarinadeUnstakeWithRecipient = marinadeUnstakeRecipients !== undefined;
+    if (marinadeUnstakeTransfer && marinadeUnstakeRecipients) {
+      this.verifyMarinadeUnstakeRecipient(marinadeUnstakeTransfer, marinadeUnstakeRecipients);
+    }
+    // The PrepareForRevoke memo carries the user and the unstake amount, which the transfer checks above do not
+    // bind. The signing step hands the intent's memo in through txParams (resolveEffectiveTxParams), not through the
+    // top-level memo compared below, so compare it here whenever it is present.
+    const intentMemo = txParams.memo?.value;
+    if (marinadeUnstakeTransfer && intentMemo !== undefined && intentMemo !== explainedTx.memo) {
+      throw new Error('Marinade unstake memo does not match the transaction memo');
     }
 
     if (txParams.type === 'enabletoken' && verificationOptions?.verifyTokenEnablement) {
@@ -864,7 +919,8 @@ export class Sol extends BaseCoin {
       !isTokenEnablementTx &&
       !isCloseAssociatedTokenAccountTx &&
       !isConsolidationByTxParamsType &&
-      !isStakingWithoutRecipients
+      !isStakingWithoutRecipients &&
+      !isMarinadeUnstakeWithRecipient
     ) {
       const filteredRecipients = txParams.recipients?.map((recipient) =>
         _.pick(recipient, ['address', 'amount', 'tokenName', 'tokenAddress', 'programId'])
@@ -978,7 +1034,8 @@ export class Sol extends BaseCoin {
       !isTokenEnablementTx &&
       !isCloseAssociatedTokenAccountTx &&
       !isConsolidationByTxParamsType &&
-      !isStakingWithoutRecipients
+      !isStakingWithoutRecipients &&
+      !isMarinadeUnstakeWithRecipient
     ) {
       for (const recipients of txParams.recipients) {
         // totalAmount based on each token
