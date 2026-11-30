@@ -2458,6 +2458,13 @@ export const ofcCoins = [
   ofcXrpToken('4c875336-64dc-427b-bde7-eb25e2f20272', 'ofcxrp:aau', 'Archax', 15, UnderlyingAsset['xrp:aau']),
   ofcXrpToken('2744ab2a-f7e6-4606-aed1-11d7dffca18e', 'ofcxrp:fiuaxrp', 'FIUAXRP', 15, UnderlyingAsset['xrp:fiuaxrp']),
   ofcXrpToken('ab1f352f-4967-4c4f-bbf4-2f5e16a2e0c1', 'ofcxrp:zaru', 'ZAR Universal', 15, UnderlyingAsset['xrp:zaru']),
+  ofcXrpToken(
+    'cc4e5d2c-ee3b-4573-97d4-b6134345a58b',
+    'ofcxrp:aus',
+    'Aviva Investors US Dollar Liquidity Fund',
+    0,
+    UnderlyingAsset['xrp:aus']
+  ), // CSHLD-2301
   tofcXrpToken('0c22d8ef-4c27-4088-bd3d-eb76484d5edf', 'ofctxrp:xsgd', 'XSGB', 15, UnderlyingAsset['txrp:xsgd']),
   ofcArbethErc20(
     'df2296e6-366e-4707-bab0-bf16ce592601',
@@ -5071,6 +5078,13 @@ export const ofcCoins = [
     UnderlyingAsset['xlm:SPXU-GDJBVX3QA5HJPBSAU5VIX2W6MC37NU4UFXPKEGK42SJCYN6AEQ4Z6COM'],
     undefined,
     ACCOUNT_COIN_DEFAULT_FEATURES_TRUST_ONLY
+  ),
+  ofcStellarToken(
+    '9ee233b0-b571-4d60-a5e0-f3358e1f9a12', // CSHLD-2301
+    'ofcxlm:crdt',
+    'WisdomTree Private Credit and Alternative Income Digital Fund',
+    7,
+    UnderlyingAsset['xlm:CRDT-GBWMQUGPPLSC62YPGD5CEHATOQRQMNLNAV2TMEXJ4ZYOTY4TJD6J2P45']
   ),
   ofcStellarToken(
     '66c55a71-3352-407b-945a-ceed3fdc7487',
