@@ -41,7 +41,6 @@
   },
   "dependencies": {
     "@bitgo/abstract-cosmos": "^11.21.11",
-    "@bitgo/sdk-api": "^4.0.2",
     "@bitgo/sdk-core": "^40.13.0",
     "@bitgo/statics": "^59.37.0",
     "@cosmjs/amino": "^0.29.5",
@@ -50,6 +49,7 @@
     "bignumber.js": "^9.1.1"
   },
   "devDependencies": {
+    "@bitgo/sdk-api": "^4.0.2",
     "@bitgo/sdk-test": "^9.1.103"
   },
   "files": [
