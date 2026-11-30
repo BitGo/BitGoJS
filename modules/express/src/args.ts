@@ -117,7 +117,7 @@ parser.addArgument(['--signerRegistryFilePath'], {
 });
 
 parser.addArgument(['--allowedHosts'], {
-  help: 'Comma separated extra hosts allowed in the Host header in signer mode (e.g. signer.corp.example,signer:3080)',
+  help: 'Comma separated extra hostnames allowed in the Host header in signer mode, on any port (e.g. signer.corp.example,signer.ns.svc.cluster.local)',
 });
 
 parser.addArgument(['--allowedOrigins'], {

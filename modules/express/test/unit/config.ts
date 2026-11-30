@@ -370,10 +370,10 @@ describe('Config:', () => {
     }
   });
 
-  it('should split comma separated allowedHosts/allowedOrigins and default to empty', () => {
+  it('should split comma separated allowedHosts/allowedOrigins, trim entries and drop empty ones', () => {
     const envStub = sinon.stub(process, 'env').value({
-      BITGO_ALLOWED_HOSTS: 'a.example,b.example,c.example:3080',
-      BITGO_ALLOWED_ORIGINS: 'https://x.example',
+      BITGO_ALLOWED_HOSTS: 'a.example, b.example ,c.example:3080,',
+      BITGO_ALLOWED_ORIGINS: ' https://x.example ,,',
     });
     try {
       const { config: envConfig } = proxyquire('../../src/config', { './args': { args: () => ({}) } });
@@ -381,9 +381,10 @@ describe('Config:', () => {
       envConfig().allowedOrigins.should.eql(['https://x.example']);
 
       const { config: argConfig } = proxyquire('../../src/config', {
-        './args': { args: () => ({ allowedHosts: 'd.example' }) },
+        './args': { args: () => ({ allowedHosts: 'd.example, e.example', allowedOrigins: ',' }) },
       });
-      argConfig().allowedHosts.should.eql(['d.example']);
+      argConfig().allowedHosts.should.eql(['d.example', 'e.example']);
+      argConfig().allowedOrigins.should.eql([]);
     } finally {
       envStub.restore();
     }

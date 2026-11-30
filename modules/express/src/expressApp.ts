@@ -306,7 +306,10 @@ function checkPreconditions(config: Config) {
 
 export function setupRoutes(app: express.Application, config: Config): void {
   if (config.signerMode) {
-    app.use(createHostValidationMiddleware(config));
+    // A Unix socket listener (--ipc) is not reachable from a browser, so its Host header is not checked.
+    if (!config.ipc) {
+      app.use(createHostValidationMiddleware(config));
+    }
     clientRoutes.setupSigningRoutes(app, config);
   } else {
     if (config.lightningSignerFileSystemPath) {

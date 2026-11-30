@@ -84,8 +84,14 @@ export const ArgConfig = (args): Partial<Config> => ({
   signerMode: args.signerMode,
   signerFileSystemPath: args.signerFileSystemPath,
   signerRegistryFilePath: args.signerRegistryFilePath,
-  allowedHosts: args.allowedHosts?.split(','),
-  allowedOrigins: args.allowedOrigins?.split(','),
+  allowedHosts: args.allowedHosts
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  allowedOrigins: args.allowedOrigins
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   enforceHostValidation: args.enforceHostValidation,
   lightningSignerFileSystemPath: args.lightningSignerFileSystemPath,
   keepAliveTimeout: args.keepalivetimeout,
@@ -128,8 +134,14 @@ export const EnvConfig = (): Partial<Config> => {
     signerMode: readEnvVar('BITGO_SIGNER_MODE') ? true : undefined,
     signerFileSystemPath: readEnvVar('BITGO_SIGNER_FILE_SYSTEM_PATH'),
     signerRegistryFilePath: readEnvVar('BITGO_SIGNER_REGISTRY_FILE_PATH'),
-    allowedHosts: readEnvVar('BITGO_ALLOWED_HOSTS')?.split(','),
-    allowedOrigins: readEnvVar('BITGO_ALLOWED_ORIGINS')?.split(','),
+    allowedHosts: readEnvVar('BITGO_ALLOWED_HOSTS')
+      ?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    allowedOrigins: readEnvVar('BITGO_ALLOWED_ORIGINS')
+      ?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     enforceHostValidation: readBooleanEnvVar('BITGO_ENFORCE_HOST_VALIDATION'),
     lightningSignerFileSystemPath: readEnvVar('BITGO_LIGHTNING_SIGNER_FILE_SYSTEM_PATH'),
     keepAliveTimeout: Number(readEnvVar('BITGO_KEEP_ALIVE_TIMEOUT')),

@@ -528,6 +528,19 @@ describe('Bitgo Express', function () {
         }
       });
 
+      it('should not validate Host when the signer listens on an IPC socket', async () => {
+        const warnStub = sinon.stub(console, 'warn');
+        try {
+          const res = await request(signerApp({ ipc: 'expressIPC', enforceHostValidation: true }))
+            .post('/api/v2/tbtc/sign')
+            .set('Host', '%2Fvar%2Frun%2Fbitgo.sock');
+          res.status.should.equal(404);
+          warnStub.called.should.be.false();
+        } finally {
+          warnStub.restore();
+        }
+      });
+
       it('should not validate Host when not running in signer mode', async () => {
         const warnStub = sinon.stub(console, 'warn');
         try {

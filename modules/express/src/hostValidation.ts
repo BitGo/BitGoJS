@@ -11,7 +11,7 @@ const debug = debugLib('bitgo:express');
 
 // Loopback, RFC 1918 and IPv6 unique-local addresses (a subset of Node 24.21+ `net.BlockList.PRIVATE_RANGES`).
 const localNetworks = new net.BlockList();
-localNetworks.addAddress('127.0.0.1');
+localNetworks.addSubnet('127.0.0.0', 8);
 localNetworks.addAddress('::1', 'ipv6');
 localNetworks.addSubnet('10.0.0.0', 8);
 localNetworks.addSubnet('172.16.0.0', 12);
@@ -19,15 +19,29 @@ localNetworks.addSubnet('192.168.0.0', 16);
 localNetworks.addSubnet('fc00::', 7, 'ipv6');
 
 /**
- * Parse a Host header value or allowedHosts entry (`hostname[:port]`) with the runtime's WHATWG URL parser.
+ * Parse with the runtime's WHATWG URL parser; null if it cannot be parsed.
+ * `new URL` with try/catch, because static `URL.parse` is missing on Node 22.0.
+ */
+function parseUrl(input: string): URL | null {
+  try {
+    return new URL(input);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parse a Host header value or allowedHosts entry. Only `hostname[:port]` is accepted:
+ * null if it has userinfo, a path, a query or a fragment.
  */
 function parseHost(host: string): URL | null {
-  return URL.parse(`http://${host}`);
+  const url = parseUrl(`http://${host}`);
+  return url && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash ? url : null;
 }
 
 /**
  * Returns true if the Host header value is a loopback, private-network, single-label or explicitly allowed host.
- * `allowedHosts` entries are normalized: a hostname matches any port, a host:port matches only that port.
+ * Ports are ignored: `allowedHosts` entries are hostnames and match the Host header on any port.
  */
 export function isAllowedHost(host: string | undefined, allowedHosts: string[], bind?: string): boolean {
   const url = host ? parseHost(host) : null;
@@ -43,8 +57,7 @@ export function isAllowedHost(host: string | undefined, allowedHosts: string[], 
     (bindHost !== undefined && (bindHost === hostname || bindHost === bare)) ||
     (net.isIP(bare) !== 0 && localNetworks.check(bare, net.isIPv6(bare) ? 'ipv6' : 'ipv4')) ||
     /^[a-z0-9_-]+$/.test(hostname) ||
-    allowedHosts.includes(hostname) ||
-    allowedHosts.includes(url.host)
+    allowedHosts.includes(hostname)
   );
 }
 
@@ -58,7 +71,7 @@ export function isAllowedOrigin(
   allowedOrigins: string[],
   bind?: string
 ): boolean {
-  const url = URL.parse(origin);
+  const url = parseUrl(origin);
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
     return false;
   }
@@ -84,10 +97,10 @@ export function createHostValidationMiddleware(config: {
         `Invalid allowedHosts entry ${JSON.stringify(entry)}: expected a hostname or hostname:port`
       );
     }
-    return url.port ? url.host : url.hostname;
+    return url.hostname;
   });
   const allowedOrigins = (config.allowedOrigins ?? []).map((entry) => {
-    const url = URL.parse(entry);
+    const url = parseUrl(entry);
     if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
       throw new ExternalSignerConfigError(
         `Invalid allowedOrigins entry ${JSON.stringify(

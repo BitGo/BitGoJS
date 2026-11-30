@@ -12,6 +12,8 @@ describe('hostValidation', function () {
       'LOCALHOST:3080',
       '127.0.0.1',
       '127.0.0.1:3080',
+      '127.0.1.1:3080',
+      '127.255.255.254',
       '[::1]',
       '[::1]:3080',
       '10.1.2.3:3080',
@@ -48,6 +50,11 @@ describe('hostValidation', function () {
       'localhost.',
       '127.0.0.1.unlisted.example',
       '10.0.0.1.nip.io',
+      'signer.example@127.0.0.1',
+      'user:pw@localhost:3080',
+      'localhost/path',
+      'localhost:3080?q',
+      'localhost#f',
     ];
     for (const host of rejected) {
       it(`rejects ${JSON.stringify(host)}`, function () {
@@ -61,21 +68,17 @@ describe('hostValidation', function () {
       isAllowedHost('signer.corp.example:3080', []).should.be.false();
     });
 
-    it('matches allowlist entries on any port, or only the listed port', function () {
-      isAllowedHost('signer.internal:3080', ['signer.internal']).should.be.true();
-      isAllowedHost('SIGNER.INTERNAL', ['signer.internal']).should.be.true();
+    it('matches allowlist hostnames on any port', function () {
+      for (const host of ['signer.internal', 'signer.internal:443', 'signer.internal:3080', 'SIGNER.INTERNAL:80']) {
+        isAllowedHost(host, ['signer.internal']).should.be.true();
+      }
       isAllowedHost('other.signer.internal', ['signer.internal']).should.be.false();
-      isAllowedHost('signer.internal:3080', ['signer.internal:3080']).should.be.true();
-      isAllowedHost('signer.internal:9999', ['signer.internal:3080']).should.be.false();
-      isAllowedHost('signer.internal', ['signer.internal:3080']).should.be.false();
     });
 
     it('normalizes hosts with the WHATWG URL parser', function () {
       isAllowedHost('127.1', []).should.be.true();
       isAllowedHost('0x7f.0.0.1:3080', []).should.be.true();
       isAllowedHost('[FD12:3456::1]:3080', []).should.be.true();
-      isAllowedHost('signer.internal:80', ['signer.internal:80']).should.be.false();
-      isAllowedHost('signer.internal:80', ['signer.internal']).should.be.true();
     });
   });
 
@@ -103,8 +106,16 @@ describe('hostValidation', function () {
   });
 
   describe('createHostValidationMiddleware', function () {
-    it('rejects allowlist entries the URL parser cannot parse at startup', function () {
-      for (const allowedHosts of [['a b'], ['host:abc'], ['']]) {
+    it('rejects allowlist entries that are not a plain hostname[:port] or http(s) origin at startup', function () {
+      for (const allowedHosts of [
+        ['a b'],
+        ['host:abc'],
+        [''],
+        ['https://signer.corp.example'],
+        ['signer.corp.example/path'],
+        ['user@signer.corp.example'],
+        ['signer.corp.example?x'],
+      ]) {
         (() => createHostValidationMiddleware({ allowedHosts })).should.throw(/^Invalid allowedHosts entry/);
       }
       for (const allowedOrigins of [['ops.example.com'], ['file:///etc'], ['null']]) {
@@ -112,7 +123,7 @@ describe('hostValidation', function () {
       }
     });
 
-    it('normalizes valid allowlist entries', async function () {
+    it('normalizes valid allowlist entries and ignores their ports', async function () {
       const app = express();
       app.use(
         createHostValidationMiddleware({
@@ -122,10 +133,11 @@ describe('hostValidation', function () {
         })
       );
       app.get('/', (req, res) => res.json({ ok: true }));
-      const res = await request(app)
-        .get('/')
-        .set('Host', 'signer.internal:443')
-        .set('Origin', 'https://ops.example.com');
+      for (const host of ['signer.internal', 'signer.internal:443', 'signer.internal:9999']) {
+        const res = await request(app).get('/').set('Host', host).set('Origin', 'https://ops.example.com');
+        res.status.should.equal(200);
+      }
+      const res = await request(app).get('/').set('Host', 'localhost').set('Origin', 'https://signer.internal');
       res.status.should.equal(200);
     });
 
