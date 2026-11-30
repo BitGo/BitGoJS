@@ -1,4 +1,5 @@
-import { defaultAbiCoder, hexConcat } from 'ethers/lib/utils';
+import { defaultAbiCoder } from '@ethersproject/abi';
+import { hexConcat } from '@ethersproject/bytes';
 
 export class ContractCall {
   private _methodId: string;

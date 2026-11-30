@@ -1,6 +1,8 @@
 import { addHexPrefix, bufferToHex, toBuffer } from 'ethereumjs-util';
 import EthereumAbi from 'ethereumjs-abi';
-import { ethers } from 'ethers';
+import { AbiCoder } from '@ethersproject/abi';
+import { getAddress } from '@ethersproject/address';
+import { BytesLike, hexDataLength, hexlify, isHexString } from '@ethersproject/bytes';
 import { confidentialTransferNoProofMethodId, confidentialTransferNoProofTypes } from './walletUtil';
 
 // ---------------------------------------------------------------------------
@@ -129,7 +131,7 @@ export function assertWrapAmountFitsUint64(amount: string | number | bigint, rat
 export function buildApproveCalldata(wrapperAddress: string, amount: string | number | bigint): string {
   let checksummedWrapper: string;
   try {
-    checksummedWrapper = ethers.utils.getAddress(wrapperAddress);
+    checksummedWrapper = getAddress(wrapperAddress);
   } catch {
     throw new Error(`buildApproveCalldata: invalid wrapper address '${wrapperAddress}'`);
   }
@@ -164,10 +166,10 @@ export function decodeApproveCalldata(data: string): { spender: string; amount: 
   if (data.length !== 2 + 8 + 2 * 64) {
     throw new Error(`decodeApproveCalldata: expected 68 bytes of calldata, got ${(data.length - 2) / 2}`);
   }
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
   const decoded = abiCoder.decode([...approveTypes], '0x' + data.slice(10));
   return {
-    spender: ethers.utils.getAddress(decoded[0]),
+    spender: getAddress(decoded[0]),
     amount: decoded[1].toString(),
   };
 }
@@ -195,7 +197,7 @@ export function buildWrapCalldata(
 ): string {
   let checksummedTo: string;
   try {
-    checksummedTo = ethers.utils.getAddress(to);
+    checksummedTo = getAddress(to);
   } catch {
     throw new Error(`buildWrapCalldata: invalid to address '${to}'`);
   }
@@ -229,10 +231,10 @@ export function decodeWrapCalldata(data: string): { to: string; amount: string }
   if (!data.toLowerCase().startsWith(wrapMethodId.toLowerCase())) {
     throw new Error(`decodeWrapCalldata: expected wrap selector ${wrapMethodId}, got ${data.slice(0, 10)}`);
   }
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
   const decoded = abiCoder.decode([...wrapTypes], '0x' + data.slice(10));
   return {
-    to: ethers.utils.getAddress(decoded[0]),
+    to: getAddress(decoded[0]),
     amount: decoded[1].toString(),
   };
 }
@@ -258,20 +260,20 @@ export function buildUnwrapCalldata(from: string, to: string, encryptedAmount: s
   let checksummedFrom: string;
   let checksummedTo: string;
   try {
-    checksummedFrom = ethers.utils.getAddress(from);
+    checksummedFrom = getAddress(from);
   } catch {
     throw new Error(`buildUnwrapCalldata: invalid from address '${from}'`);
   }
   try {
-    checksummedTo = ethers.utils.getAddress(to);
+    checksummedTo = getAddress(to);
   } catch {
     throw new Error(`buildUnwrapCalldata: invalid to address '${to}'`);
   }
 
-  if (!ethers.utils.isHexString(encryptedAmount) || ethers.utils.hexDataLength(encryptedAmount) !== 32) {
+  if (!isHexString(encryptedAmount) || hexDataLength(encryptedAmount) !== 32) {
     throw new Error(`buildUnwrapCalldata: encryptedAmount must be a 32-byte hex string, got '${encryptedAmount}'`);
   }
-  if (!ethers.utils.isHexString(inputProof) || ethers.utils.hexDataLength(inputProof) === 0) {
+  if (!isHexString(inputProof) || hexDataLength(inputProof) === 0) {
     throw new Error(`buildUnwrapCalldata: inputProof must be a non-empty hex string, got '${inputProof}'`);
   }
 
@@ -297,13 +299,13 @@ export function decodeUnwrapCalldata(data: string): {
   if (!data.toLowerCase().startsWith(unwrapMethodId.toLowerCase())) {
     throw new Error(`decodeUnwrapCalldata: expected unwrap selector ${unwrapMethodId}, got ${data.slice(0, 10)}`);
   }
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
   const decoded = abiCoder.decode([...unwrapTypes], '0x' + data.slice(10));
   return {
-    from: ethers.utils.getAddress(decoded[0]),
-    to: ethers.utils.getAddress(decoded[1]),
-    encryptedAmount: ethers.utils.hexlify(decoded[2]),
-    inputProof: ethers.utils.hexlify(decoded[3]),
+    from: getAddress(decoded[0]),
+    to: getAddress(decoded[1]),
+    encryptedAmount: hexlify(decoded[2]),
+    inputProof: hexlify(decoded[3]),
   };
 }
 
@@ -327,7 +329,7 @@ export function buildFinalizeUnwrapCalldata(
   cleartextAmount: string | number | bigint,
   decryptionProof: string
 ): string {
-  if (!ethers.utils.isHexString(requestId) || ethers.utils.hexDataLength(requestId) !== 32) {
+  if (!isHexString(requestId) || hexDataLength(requestId) !== 32) {
     throw new Error(`buildFinalizeUnwrapCalldata: requestId must be a 32-byte hex string, got '${requestId}'`);
   }
 
@@ -344,7 +346,7 @@ export function buildFinalizeUnwrapCalldata(
     throw new Error('buildFinalizeUnwrapCalldata: cleartextAmount exceeds uint64');
   }
 
-  if (!ethers.utils.isHexString(decryptionProof) || ethers.utils.hexDataLength(decryptionProof) === 0) {
+  if (!isHexString(decryptionProof) || hexDataLength(decryptionProof) === 0) {
     throw new Error(
       `buildFinalizeUnwrapCalldata: decryptionProof must be a non-empty hex string, got '${decryptionProof}'`
     );
@@ -376,12 +378,12 @@ export function decodeFinalizeUnwrapCalldata(data: string): {
       )}`
     );
   }
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
   const decoded = abiCoder.decode([...finalizeUnwrapTypes], '0x' + data.slice(10));
   return {
-    requestId: ethers.utils.hexlify(decoded[0]),
+    requestId: hexlify(decoded[0]),
     cleartextAmount: decoded[1].toString(),
-    decryptionProof: ethers.utils.hexlify(decoded[2]),
+    decryptionProof: hexlify(decoded[2]),
   };
 }
 
@@ -446,10 +448,7 @@ export function buildMulticallDelegationCalldata(
   // for bytes[], producing malformed calldata that on-chain ABI decoders reject.
   // Use ethers AbiCoder which correctly emits the head offset words.
   const outerMethod = EthereumAbi.methodID('multicall', [...aclMulticallTypes]);
-  const outerArgs = Buffer.from(
-    new ethers.utils.AbiCoder().encode([...aclMulticallTypes], [innerCalls]).slice(2),
-    'hex'
-  );
+  const outerArgs = Buffer.from(new AbiCoder().encode([...aclMulticallTypes], [innerCalls]).slice(2), 'hex');
   return addHexPrefix(Buffer.concat([outerMethod, outerArgs]).toString('hex'));
 }
 
@@ -494,7 +493,7 @@ export function wrapInCallFromParent(targetAddress: string, calldata: string): s
 export function decodeTokenAddressesFromDelegationCalldata(calldata: string): string[] {
   const data = calldata.startsWith('0x') ? calldata : '0x' + calldata;
   const methodId = data.slice(0, 10);
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
 
   let multicallHex: string;
 
@@ -503,7 +502,7 @@ export function decodeTokenAddressesFromDelegationCalldata(calldata: string): st
     // ethers v5 returns `bytes` as a hex string; use hexlify to normalise to a 0x-prefixed hex string
     // regardless of whether the runtime returns a string or a Uint8Array.
     const decoded = abiCoder.decode([...callFromParentTypes], '0x' + data.slice(10));
-    multicallHex = ethers.utils.hexlify(decoded[2]);
+    multicallHex = hexlify(decoded[2]);
   } else if (methodId === aclMulticallMethodId) {
     multicallHex = data;
   } else {
@@ -521,7 +520,7 @@ export function decodeTokenAddressesFromDelegationCalldata(calldata: string): st
 
   const tokenAddresses: string[] = [];
   for (const innerCall of innerCalls) {
-    const innerHex = ethers.utils.hexlify(innerCall as ethers.utils.BytesLike).slice(2); // strip 0x
+    const innerHex = hexlify(innerCall as BytesLike).slice(2); // strip 0x
     const innerMethodId = '0x' + innerHex.slice(0, 8);
     if (innerMethodId !== delegateForUserDecryptionMethodId) {
       continue;
@@ -583,7 +582,7 @@ export interface DecodedDelegation {
 export function decodeDelegationCallsFromCalldata(calldata: string): DecodedDelegation {
   const data = calldata.startsWith('0x') ? calldata : '0x' + calldata;
   const methodId = data.slice(0, 10);
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
 
   const delegation: DecodedDelegation = { shape: 'aclMulticall', calls: [] };
   let multicallHex: string;
@@ -595,7 +594,7 @@ export function decodeDelegationCallsFromCalldata(calldata: string): DecodedDele
     delegation.shape = 'callFromParent';
     delegation.callFromParentTarget = (outerDecoded[0] as string).toLowerCase();
     delegation.callFromParentValue = BigInt(outerDecoded[1].toString());
-    multicallHex = ethers.utils.hexlify(outerDecoded[2]);
+    multicallHex = hexlify(outerDecoded[2]);
   } else if (methodId === aclMulticallMethodId) {
     multicallHex = data;
   } else {
@@ -612,7 +611,7 @@ export function decodeDelegationCallsFromCalldata(calldata: string): DecodedDele
   const innerCalls: unknown[] = outerDecoded[0];
 
   for (const innerCall of innerCalls) {
-    const innerHex = ethers.utils.hexlify(innerCall as ethers.utils.BytesLike).slice(2); // strip 0x
+    const innerHex = hexlify(innerCall as BytesLike).slice(2); // strip 0x
     const innerMethodId = '0x' + innerHex.slice(0, 8);
     if (innerMethodId !== delegateForUserDecryptionMethodId) {
       throw new Error(
@@ -693,11 +692,11 @@ export function decodeFlushERC7984ForwarderTokenCalldata(data: string): {
     );
   }
 
-  const abiCoder = new ethers.utils.AbiCoder();
+  const abiCoder = new AbiCoder();
   const outerDecoded = abiCoder.decode([...callFromParentTypes], '0x' + data.slice(10));
   const tokenContractAddress: string = outerDecoded[0];
   const callFromParentValue = BigInt(outerDecoded[1].toString());
-  const innerCalldata: string = ethers.utils.hexlify(outerDecoded[2]);
+  const innerCalldata: string = hexlify(outerDecoded[2]);
 
   if (!innerCalldata.startsWith(confidentialTransferNoProofMethodId)) {
     throw new Error(

@@ -1,5 +1,5 @@
 import { BuildTransactionError, InvalidParameterValueError } from '@bitgo/sdk-core';
-import { hexlify, hexZeroPad } from 'ethers/lib/utils';
+import { hexlify, hexZeroPad } from '@ethersproject/bytes';
 
 import { ContractCall } from '../contractCall';
 import { decodeERC1155TransferData, isValidEthAddress, sendMultiSigData } from '../utils';
