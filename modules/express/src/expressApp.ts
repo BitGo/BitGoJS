@@ -31,6 +31,7 @@ import { envRequiresBitgoPubGpgKeyConfig } from '@bitgo/sdk-core';
 import * as clientRoutes from './clientRoutes';
 import { isSameFilePath } from './consumedSharesRegistry';
 import { getBitGoTlsPolicy } from './tlsPolicy';
+import { createHostValidationMiddleware } from './hostValidation';
 
 /**
  * Set up the logging middleware provided by morgan
@@ -305,6 +306,7 @@ function checkPreconditions(config: Config) {
 
 export function setupRoutes(app: express.Application, config: Config): void {
   if (config.signerMode) {
+    app.use(createHostValidationMiddleware(config));
     clientRoutes.setupSigningRoutes(app, config);
   } else {
     if (config.lightningSignerFileSystemPath) {

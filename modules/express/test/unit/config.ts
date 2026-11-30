@@ -130,6 +130,9 @@ describe('Config:', () => {
       BITGO_LIGHTNING_SIGNER_FILE_SYSTEM_PATH: 'envlightningSignerFileSystemPath',
       BITGO_KEEP_ALIVE_TIMETOUT: 'envkeepalivetimeout',
       BITGO_HEADERS_TIMETOUT: 'envheaderstimeout',
+      BITGO_ALLOWED_HOSTS: 'envhost.example',
+      BITGO_ALLOWED_ORIGINS: 'https://envorigin.example',
+      BITGO_ENFORCE_HOST_VALIDATION: 'false',
     });
 
     const { config: proxyConfig } = proxyquire('../../src/config', {
@@ -157,6 +160,9 @@ describe('Config:', () => {
             signerMode: 'argsignerMode',
             signerFileSystemPath: 'argsignerFileSystemPath',
             signerRegistryFilePath: 'argsignerRegistryFilePath',
+            allowedHosts: 'arghost.example,other.example',
+            allowedOrigins: 'https://argorigin.example',
+            enforceHostValidation: true,
             lightningSignerFileSystemPath: 'arglightningSignerFileSystemPath',
             keepalivetimeout: 'argkeepalivetimeout',
             headerstimeout: 'argheaderstimeout',
@@ -187,6 +193,9 @@ describe('Config:', () => {
       signerMode: 'argsignerMode',
       signerFileSystemPath: 'argsignerFileSystemPath',
       signerRegistryFilePath: 'argsignerRegistryFilePath',
+      allowedHosts: ['arghost.example', 'other.example'],
+      allowedOrigins: ['https://argorigin.example'],
+      enforceHostValidation: true,
       lightningSignerFileSystemPath: 'arglightningSignerFileSystemPath',
       keepAliveTimeout: 'argkeepalivetimeout',
       headersTimeout: 'argheaderstimeout',
@@ -356,6 +365,58 @@ describe('Config:', () => {
     const argvStub = sinon.stub(process, 'argv').value([process.argv[0], process.argv[1], '--argon2concurrency', '2']);
     try {
       assert.strictEqual(args.args().argon2concurrency, 2);
+    } finally {
+      argvStub.restore();
+    }
+  });
+
+  it('should split comma separated allowedHosts/allowedOrigins and default to empty', () => {
+    const envStub = sinon.stub(process, 'env').value({
+      BITGO_ALLOWED_HOSTS: 'a.example,b.example,c.example:3080',
+      BITGO_ALLOWED_ORIGINS: 'https://x.example',
+    });
+    try {
+      const { config: envConfig } = proxyquire('../../src/config', { './args': { args: () => ({}) } });
+      envConfig().allowedHosts.should.eql(['a.example', 'b.example', 'c.example:3080']);
+      envConfig().allowedOrigins.should.eql(['https://x.example']);
+
+      const { config: argConfig } = proxyquire('../../src/config', {
+        './args': { args: () => ({ allowedHosts: 'd.example' }) },
+      });
+      argConfig().allowedHosts.should.eql(['d.example']);
+    } finally {
+      envStub.restore();
+    }
+
+    const emptyEnvStub = sinon.stub(process, 'env').value({});
+    try {
+      const { config: defaultConfig } = proxyquire('../../src/config', { './args': { args: () => ({}) } });
+      defaultConfig().allowedHosts.should.eql([]);
+      defaultConfig().allowedOrigins.should.eql([]);
+    } finally {
+      emptyEnvStub.restore();
+    }
+  });
+
+  it('should default enforceHostValidation to false and honor BITGO_ENFORCE_HOST_VALIDATION and --enforceHostValidation', () => {
+    for (const [env, expected] of [
+      [{}, false],
+      [{ BITGO_ENFORCE_HOST_VALIDATION: 'true' }, true],
+      [{ BITGO_ENFORCE_HOST_VALIDATION: '1' }, true],
+      [{ BITGO_ENFORCE_HOST_VALIDATION: 'false' }, false],
+    ] as const) {
+      const envStub = sinon.stub(process, 'env').value(env);
+      try {
+        const { config: proxyConfig } = proxyquire('../../src/config', { './args': { args: () => ({}) } });
+        proxyConfig().enforceHostValidation.should.equal(expected);
+      } finally {
+        envStub.restore();
+      }
+    }
+
+    const argvStub = sinon.stub(process, 'argv').value([process.argv[0], process.argv[1], '--enforceHostValidation']);
+    try {
+      args.args().enforceHostValidation.should.equal(true);
     } finally {
       argvStub.restore();
     }

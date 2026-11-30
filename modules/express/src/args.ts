@@ -116,6 +116,20 @@ parser.addArgument(['--signerRegistryFilePath'], {
   help: 'Optional path for the consumed-share registry file (defaults to <signerFileSystemPath>.consumedShares.json). Useful when the key-file directory is read-only.',
 });
 
+parser.addArgument(['--allowedHosts'], {
+  help: 'Comma separated extra hosts allowed in the Host header in signer mode (e.g. signer.corp.example,signer:3080)',
+});
+
+parser.addArgument(['--allowedOrigins'], {
+  help: 'Comma separated origins allowed in the Origin header in signer mode (e.g. https://ops.example.com)',
+});
+
+parser.addArgument(['--enforceHostValidation'], {
+  action: 'storeConst',
+  constant: true,
+  help: 'In signer mode, reject requests whose Host or Origin header is not allowlisted with HTTP 403 (default: log a warning and allow)',
+});
+
 parser.addArgument(['--lightningSignerFileSystemPath'], {
   help: 'Local path specifying where an Express machine keeps lightning signer urls.',
 });
