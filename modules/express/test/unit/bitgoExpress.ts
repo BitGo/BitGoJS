@@ -6,6 +6,7 @@ import '../lib/asserts';
 import * as sinon from 'sinon';
 import * as nock from 'nock';
 import proxyquire from 'proxyquire';
+import request from 'supertest';
 
 import debugLib from 'debug';
 import { Environments } from 'bitgo';
@@ -483,6 +484,77 @@ describe('Bitgo Express', function () {
       app(args);
       setupSigningRoutesStub.should.have.been.calledOnce();
       setupAPIRoutesStub.called.should.be.false();
+    });
+
+    describe('signer mode Host/Origin validation', function () {
+      before(() => nock.enableNetConnect('127.0.0.1'));
+      after(() => nock.disableNetConnect());
+
+      const signerApp = (overrides: Partial<Config> = {}) => {
+        const { app } = proxyquire('../../src/expressApp', {
+          './clientRoutes': {
+            setupAPIRoutes: sinon.stub(),
+            setupSigningRoutes: sinon.stub(),
+            setupLightningSignerNodeRoutes: sinon.stub(),
+          },
+          fs: { readFileSync: () => validPrvJSON },
+        });
+        const args: Partial<Config> = {
+          env: 'test',
+          signerMode: true,
+          signerFileSystemPath: 'signerFileSystemPath',
+          ...overrides,
+        };
+        return app(args);
+      };
+
+      it('should reject an unallowlisted Host with 403 when enforceHostValidation is set', async () => {
+        const res = await request(signerApp({ enforceHostValidation: true }))
+          .post('/api/v2/tbtc/sign')
+          .set('Host', 'unlisted.example:3080');
+        res.status.should.equal(403);
+        res.body.should.eql({ error: 'Forbidden: Host header not allowed' });
+      });
+
+      it('should warn and let an unallowlisted Host through by default', async () => {
+        const warnStub = sinon.stub(console, 'warn');
+        try {
+          const res = await request(signerApp()).post('/api/v2/tbtc/sign').set('Host', 'unlisted.example:3080');
+          res.status.should.equal(404);
+          warnStub.should.have.been.calledOnce();
+          (warnStub.firstCall.args[0] as string).should.startWith('[SECURITY WARNING] Request Host is not allowlisted');
+        } finally {
+          warnStub.restore();
+        }
+      });
+
+      it('should not validate Host when the signer listens on an IPC socket', async () => {
+        const warnStub = sinon.stub(console, 'warn');
+        try {
+          const res = await request(signerApp({ ipc: 'expressIPC', enforceHostValidation: true }))
+            .post('/api/v2/tbtc/sign')
+            .set('Host', '%2Fvar%2Frun%2Fbitgo.sock');
+          res.status.should.equal(404);
+          warnStub.called.should.be.false();
+        } finally {
+          warnStub.restore();
+        }
+      });
+
+      it('should not validate Host when not running in signer mode', async () => {
+        const warnStub = sinon.stub(console, 'warn');
+        try {
+          const res = await request(
+            signerApp({ signerMode: undefined, signerFileSystemPath: undefined, enforceHostValidation: true })
+          )
+            .post('/api/v2/tbtc/sign')
+            .set('Host', 'unlisted.example:3080');
+          res.status.should.equal(404);
+          warnStub.called.should.be.false();
+        } finally {
+          warnStub.restore();
+        }
+      });
     });
 
     it('should require a signerFileSystemPath and signerMode are both set when running in signer mode', function () {
