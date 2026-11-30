@@ -1,5 +1,5 @@
 import { InvalidTransactionError, TransactionType } from '@bitgo/sdk-core';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import BigNumber from 'bignumber.js';
 import { CosmosUtils } from '@bitgo/abstract-cosmos';
 import * as constants from './constants';
