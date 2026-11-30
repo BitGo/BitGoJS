@@ -10,7 +10,7 @@ import {
 } from '@bitgo/sdk-core';
 import { DeprecatedTransaction } from './deprecatedTransaction';
 import { KeyPair } from './keyPair';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import utils from './utils';
 import { DecodedUtxoObj, DeprecatedTx } from './iface';
 import { Tx as PVMTx } from 'avalanche/dist/apis/platformvm';

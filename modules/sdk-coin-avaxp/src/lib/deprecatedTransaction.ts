@@ -20,7 +20,7 @@ import {
 } from './iface';
 import { AddDelegatorTx, AmountInput, BaseTx as PVMBaseTx, ExportTx, ImportTx } from 'avalanche/dist/apis/platformvm';
 import { ExportTx as EVMExportTx, ImportTx as EVMImportTx } from 'avalanche/dist/apis/evm';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import utils from './utils';
 import { Credential } from 'avalanche/dist/common';
 import { Buffer } from 'buffer';

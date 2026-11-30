@@ -1,7 +1,7 @@
 import { AtomicTransactionBuilder } from './atomicTransactionBuilder';
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
 import utils from './utils';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import { BuildTransactionError } from '@bitgo/sdk-core';
 import { Tx as EVMTx } from 'avalanche/dist/apis/evm/tx';
 import { DeprecatedTransaction } from './deprecatedTransaction';

@@ -1,6 +1,6 @@
 import { BuildTransactionError, NotSupported, TransactionType } from '@bitgo/sdk-core';
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import {
   AmountOutput,
   EVMConstants,

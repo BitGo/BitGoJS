@@ -15,7 +15,7 @@ import {
   Tx as PVMTx,
   UnsignedTx,
 } from 'avalanche/dist/apis/platformvm';
-import { BinTools, BN } from 'avalanche';
+import { BinTools, BN } from './avalanchePrimitives';
 import { SECP256K1_Transfer_Output, DeprecatedTx, DeprecatedBaseTx, SECP256K1_STAKEABLE_LOCK_OUT } from './iface';
 import utils from './utils';
 import { Credential } from 'avalanche/dist/common';

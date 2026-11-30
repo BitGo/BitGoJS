@@ -12,7 +12,7 @@ import {
   AmountInput,
 } from 'avalanche/dist/apis/evm';
 import { costImportTx } from 'avalanche/dist/utils';
-import { BN } from 'avalanche';
+import { BN } from './avalanchePrimitives';
 import { Credential } from 'avalanche/dist/common';
 import { deprecatedRecoverUtxos, utxoToInput } from './utxoEngine';
 import { DeprecatedBaseTx, DeprecatedTx } from './iface';

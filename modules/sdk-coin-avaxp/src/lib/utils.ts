@@ -9,7 +9,7 @@ import {
   ParseTransactionError,
 } from '@bitgo/sdk-core';
 import { AvalancheNetwork } from '@bitgo/statics';
-import { BinTools, BN, Buffer as BufferAvax } from 'avalanche';
+import { BinTools, BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import { EVMOutput } from 'avalanche/dist/apis/evm';
 import {
   AmountOutput,

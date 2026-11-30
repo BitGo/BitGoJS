@@ -8,7 +8,7 @@ import {
 } from '@bitgo-forks/avalanchejs';
 import { BaseTransactionBuilderFactory, NotSupported } from '@bitgo/sdk-core';
 import { AvalancheNetwork, BaseCoin as CoinConfig } from '@bitgo/statics';
-import { Buffer as BufferAvax } from 'avalanche';
+import { Buffer as BufferAvax } from './avalanchePrimitives';
 import { Tx as EVMTx } from 'avalanche/dist/apis/evm';
 import { Tx as PVMTx } from 'avalanche/dist/apis/platformvm';
 import { DeprecatedTransactionBuilder } from './deprecatedTransactionBuilder';

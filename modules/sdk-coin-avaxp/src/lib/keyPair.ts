@@ -10,7 +10,7 @@ import {
 } from '@bitgo/sdk-core';
 import createHash from 'create-hash';
 import { Buffer as SafeBuffer } from 'safe-buffer';
-import { Buffer as BufferAvax } from 'avalanche';
+import { Buffer as BufferAvax } from './avalanchePrimitives';
 import { SECP256k1KeyPair } from 'avalanche/dist/common';
 import { bip32, ECPair } from '@bitgo/secp256k1';
 import { randomBytes } from 'crypto';

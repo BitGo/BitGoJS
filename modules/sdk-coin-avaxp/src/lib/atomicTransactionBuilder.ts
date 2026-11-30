@@ -1,5 +1,5 @@
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import utils from './utils';
 import { DeprecatedTransactionBuilder } from './deprecatedTransactionBuilder';
 import {

@@ -9,7 +9,7 @@ import {
   Tx as PVMTx,
   UnsignedTx,
 } from 'avalanche/dist/apis/platformvm';
-import { BN } from 'avalanche';
+import { BN } from './avalanchePrimitives';
 import { AmountOutput } from 'avalanche/dist/apis/evm/outputs';
 import utils from './utils';
 import { deprecatedRecoverUtxos } from './utxoEngine';

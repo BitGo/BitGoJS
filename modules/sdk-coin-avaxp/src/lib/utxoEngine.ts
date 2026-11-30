@@ -1,5 +1,5 @@
 import { DecodedUtxoObj, SECP256K1_STAKEABLE_LOCK_OUT, SECP256K1_Transfer_Output } from './iface';
-import { BN, Buffer as BufferAvax } from 'avalanche';
+import { BN, Buffer as BufferAvax } from './avalanchePrimitives';
 import { Signature } from 'avalanche/dist/common';
 import utils from './utils';
 import { BuildTransactionError } from '@bitgo/sdk-core';

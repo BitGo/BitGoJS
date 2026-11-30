@@ -3,7 +3,7 @@ import { BuildTransactionError, NotSupported, TransactionType } from '@bitgo/sdk
 import { AtomicTransactionBuilder } from './atomicTransactionBuilder';
 import { ImportTx, PlatformVMConstants, Tx as PVMTx, UnsignedTx } from 'avalanche/dist/apis/platformvm';
 import utils from './utils';
-import { BN } from 'avalanche';
+import { BN } from './avalanchePrimitives';
 import { deprecatedRecoverUtxos } from './utxoEngine';
 import { DeprecatedTx, DeprecatedBaseTx } from './iface';
 
