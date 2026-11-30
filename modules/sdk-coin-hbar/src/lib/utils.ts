@@ -2,7 +2,7 @@ import * as _ from 'lodash';
 import { AccountId, PrivateKey, PublicKey, TokenId, TransactionId } from '@hashgraph/sdk';
 import { proto } from '@hashgraph/proto';
 import BigNumber from 'bignumber.js';
-import * as stellar from 'stellar-sdk';
+import { StrKey } from 'stellar-base';
 import { AddressDetails } from './iface';
 import url from 'url';
 import { toHex, toUint8Array, UtilsError } from '@bitgo/sdk-core';
@@ -213,11 +213,11 @@ export function createRawKey(prv: string): PrivateKey {
  * @returns {string}
  */
 export function convertFromStellarPub(stellarPub: string): string {
-  if (!stellar.StrKey.isValidEd25519PublicKey(stellarPub)) {
+  if (!StrKey.isValidEd25519PublicKey(stellarPub)) {
     throw new Error('Not a valid stellar pub.');
   }
 
-  const rawKey: Buffer = stellar.StrKey.decodeEd25519PublicKey(stellarPub);
+  const rawKey: Buffer = StrKey.decodeEd25519PublicKey(stellarPub);
   return rawKey.toString('hex');
 }
 
