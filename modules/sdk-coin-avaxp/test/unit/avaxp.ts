@@ -9,7 +9,8 @@ import * as testData from '../resources/avaxp';
 import { keychains } from '../resources/keychains';
 import { Utils as KeyPairUtils } from '../../src/lib/utils';
 import { KeyPair } from '../../src/lib';
-import { Buffer as BufferAvax } from 'avalanche';
+import { Buffer as BufferAvax, BN } from 'avalanche';
+import { SECPTransferOutput } from 'avalanche/dist/apis/platformvm';
 import * as _ from 'lodash';
 
 import { HalfSignedAccountTransaction, TransactionType } from '@bitgo/sdk-core';
@@ -526,7 +527,9 @@ describe('Avaxp', function () {
       const txParams = {
         recipients: [
           {
-            address: EXPORT_P_2_C_VERIFY.receiveAddress,
+            // The tx's actual C-chain destination (fixture `to`); the previous test
+            // passed a mismatched address because the destination was never checked.
+            address: IMPORT_C.to,
             amount: '1',
           },
         ],
@@ -543,7 +546,7 @@ describe('Avaxp', function () {
         txInfo: {},
       };
       const txParams = {
-        recipients: [],
+        recipients: [{ address: IMPORT_P.pAddresses.join('~'), amount: IMPORT_P.amount }],
         type: 'Import',
         locktime: 0,
         unspents: ['e8ixKnba52yufXrTVKrTXVQTj5cd5e6o6Lc3rVkhahDGEs72L:0'],
@@ -571,6 +574,410 @@ describe('Avaxp', function () {
         .should.be.rejectedWith(
           'Transaction should not contain the UTXO: e8ixKnba52yufXrTVKrTXVQTj5cd5e6o6Lc3rVkhahDGEs72L:0'
         );
+    });
+
+    it('should reject an import in C transaction with an attacker destination (CECHO-2808)', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_C.fullsigntxHex,
+        txInfo: {},
+      };
+      const attackerAddress = '0x0000000000000000000000000000000000000001';
+      const txParams = {
+        recipients: [{ address: attackerAddress, amount: '1' }],
+        type: 'Import',
+        locktime: 0,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith(/Import destination .* does not match the expected recipient/);
+    });
+
+    it('should verify an import in C transaction with a lowercase recipient address (case-insensitive)', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_C.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [{ address: IMPORT_C.to.toLowerCase(), amount: '1' }],
+        type: 'Import',
+        locktime: 0,
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild });
+      isVerified.should.equal(true);
+    });
+
+    it('should verify an import to P transaction against the wallet rootAddress when no recipients are given', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [],
+        type: 'Import',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({ rootAddress: IMPORT_P.pAddresses.join('~') }),
+        receiveAddress: () => undefined,
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, wallet });
+      isVerified.should.equal(true);
+    });
+
+    it('should reject an import to P transaction with an attacker owner set (CECHO-2808)', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const attackerAddress = 'P-fuji1xv5mulgpe5lt4tnx2ntnylwe79azu9vpja6lut';
+      const txParams = {
+        recipients: [{ address: attackerAddress, amount: IMPORT_P.amount }],
+        type: 'Import',
+        locktime: 0,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith(/Import destination .* does not match the expected wallet destination/);
+    });
+
+    it('should reject an import to P transaction when the wallet rootAddress does not match the output', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [],
+        type: 'Import',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({ rootAddress: 'P-fuji1cgpnd2v0a0qxevncn4m7st2lychuyn7czpd5k9' }),
+        receiveAddress: () => undefined,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild, wallet })
+        .should.be.rejectedWith(/Import destination .* does not match the expected wallet destination/);
+    });
+
+    it('should fail closed when an import to P transaction has no destination intent at all', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [],
+        type: 'Import',
+        locktime: 0,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith(
+          'Unable to verify import destination: no expected address provided in txParams.recipients or wallet rootAddress'
+        );
+    });
+
+    it('should enforce the type gate for ImportToC instead of skipping it', async () => {
+      // Previously 'ImportToC' was exempt from the type-match gate, so a prebuild of
+      // any other type slipped past the gate when the caller asked for an import.
+      const txPrebuild = {
+        txHex: EXPORT_P_2_C_VERIFY.txHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [
+          {
+            address: '',
+            amount: EXPORT_P_2_C_VERIFY.amount,
+          },
+        ],
+        type: 'ImportToC',
+        locktime: 0,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith('Tx type does not match with expected txParams type');
+    });
+
+    it('should accept the lowercase importtoc intent alias for import transactions', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_C.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [{ address: IMPORT_C.to, amount: '1' }],
+        type: 'importtoc',
+        locktime: 0,
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild });
+      isVerified.should.equal(true);
+    });
+
+    it('should reject the lowercase export intent until the export-side binding lands', async () => {
+      // The lowercase WP intent only reaches verifyTransaction via the TSS path
+      // (avaxp never uses it), and the Export branch does not bind destinations yet —
+      // so it must stay rejected, with a clear error instead of the generic gate one.
+      const txPrebuild = {
+        txHex: EXPORT_P_2_C_VERIFY.txHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [{ address: EXPORT_P_2_C_VERIFY.receiveAddress, amount: EXPORT_P_2_C_VERIFY.amount }],
+        type: 'export',
+        locktime: 0,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith(/Intent type 'export' is a known wallet-platform intent/);
+    });
+
+    it('should reject the stake intent with a clear unsupported-intent error', async () => {
+      // avaxp permissionless staking is validator-only and no WP avaxp staking
+      // intent has been evidenced — 'stake' must not be silently aliased.
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        type: 'stake',
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild })
+        .should.be.rejectedWith(/Intent type 'stake' is a known wallet-platform intent/);
+    });
+
+    it('should bind the C-chain import to the caller intent even when a wallet is supplied', async () => {
+      // Contract test: the C-chain branch binds prebuild -> txParams.recipients,
+      // NOT prebuild -> wallet — a wallet whose P rootAddress differs from the C
+      // recipient must not affect C-import verification. Fixing this in test form
+      // documents that the recipients source (the user's request, never the
+      // prebuild) is what makes the binding meaningful.
+      const txPrebuild = {
+        txHex: IMPORT_C.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [{ address: IMPORT_C.to, amount: '1' }],
+        type: 'ImportToC',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({ rootAddress: IMPORT_P.pAddresses.join('~') }),
+        receiveAddress: () => IMPORT_P.pAddresses.join('~'),
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, wallet });
+      isVerified.should.equal(true);
+    });
+
+    it('should reject a C-chain import that burns over half the consumed value as fee', () => {
+      // inputs 100, output 40 — 60% burned. The C fee is dynamic with no client-side
+      // fee-rate reference, but no legitimate import spends more on gas than it
+      // delivers (the fixture burns 1.2%).
+      const maliciousExplanation = {
+        inputs: [{ address: '', value: '100000000' }],
+        outputs: [{ address: IMPORT_C.to, amount: '40000000' }],
+      };
+      assert.throws(
+        () => basecoin.validateImportFeeSanity(maliciousExplanation),
+        /C-chain import burns .* of .* consumed \(over half\) as fee/
+      );
+    });
+
+    it('should reject a C-chain import whose output is zero or exceeds the consumed inputs', () => {
+      const fullyBurned = {
+        inputs: [{ address: '', value: '100000000' }],
+        outputs: [{ address: IMPORT_C.to, amount: '0' }],
+      };
+      assert.throws(() => basecoin.validateImportFeeSanity(fullyBurned), /C-chain import output 0 must be positive/);
+      const underflowed = {
+        inputs: [{ address: '', value: '100000000' }],
+        outputs: [{ address: IMPORT_C.to, amount: '150000000' }],
+      };
+      assert.throws(
+        () => basecoin.validateImportFeeSanity(underflowed),
+        /C-chain import output 150000000 must be positive and not exceed consumed inputs 100000000/
+      );
+    });
+
+    it('should accept a C-chain import fee within the sanity bound', () => {
+      // Fixture shape: 24,999,925 consumed, 24,694,075 delivered — 1.2% burned.
+      const explanation = {
+        inputs: [{ address: '', value: '24999925' }],
+        outputs: [{ address: IMPORT_C.to, amount: '24694075' }],
+      };
+      assert.doesNotThrow(() => basecoin.validateImportFeeSanity(explanation));
+    });
+
+    it('should reject an import to P transaction when recipients conflict with the wallet rootAddress', async () => {
+      // Both intent sources present but disagreeing must fail closed rather than
+      // silently preferring one.
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [{ address: IMPORT_P.pAddresses.join('~'), amount: IMPORT_P.amount }],
+        type: 'Import',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({ rootAddress: 'P-fuji1cgpnd2v0a0qxevncn4m7st2lychuyn7czpd5k9' }),
+        receiveAddress: () => undefined,
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild, wallet })
+        .should.be.rejectedWith(/Import destination intent conflict/);
+    });
+
+    it('should verify an import to P transaction via wallet receiveAddress when rootAddress is absent', async () => {
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [],
+        type: 'Import',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({}),
+        receiveAddress: () => IMPORT_P.pAddresses.join('~'),
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, wallet });
+      isVerified.should.equal(true);
+    });
+
+    it('should fall back to receiveAddress when the wallet rootAddress is not in P-chain form', async () => {
+      // An ill-formed rootAddress (e.g. a C-chain 0x value) must not block P-chain
+      // imports — it is treated as absent and the receiveAddress anchor is used.
+      const txPrebuild = {
+        txHex: IMPORT_P.fullsigntxHex,
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [],
+        type: 'Import',
+        locktime: 0,
+      };
+      const wallet = {
+        coinSpecific: () => ({ rootAddress: '0x3e0f43f6a69b2c1cd6c9d2e1e1a9e62b28d55d54' }),
+        receiveAddress: () => IMPORT_P.pAddresses.join('~'),
+      };
+      const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, wallet });
+      isVerified.should.equal(true);
+    });
+
+    it('should reject an import to P output with a future locktime', () => {
+      // Wallet-owned destination and matching owner set — but a time-locked output
+      // would freeze the funds. Raw-SECPTransferOutput fixture: the policy reads the
+      // raw tx only.
+      const maliciousTx = {
+        avaxPTransaction: {
+          getOuts: () => [
+            { getOutput: () => new SECPTransferOutput(new BN(1000), [BufferAvax.alloc(20, 1)], new BN(3600), 2) },
+          ],
+          getImportInputs: () => [{}],
+          getIns: () => [],
+        },
+      };
+      assert.throws(() => basecoin.validateImportOutputPolicy(maliciousTx), /Import output locktime 3600 must be 0/);
+    });
+
+    it('should reject an import to P output whose threshold is structurally invalid', () => {
+      const maliciousTx = {
+        avaxPTransaction: {
+          getOuts: () => [
+            { getOutput: () => new SECPTransferOutput(new BN(1000), [BufferAvax.alloc(20, 1)], new BN(0), 2) },
+          ],
+          getImportInputs: () => [{}],
+          getIns: () => [],
+        },
+      };
+      assert.throws(
+        () => basecoin.validateImportOutputPolicy(maliciousTx),
+        /Import output threshold 2 is invalid for 1 owner/
+      );
+    });
+
+    it('should reject an import to P transaction that consumes no UTXOs', () => {
+      const maliciousTx = {
+        avaxPTransaction: {
+          getOuts: () => [
+            { getOutput: () => new SECPTransferOutput(new BN(1000), [BufferAvax.alloc(20, 1)], new BN(0), 1) },
+          ],
+          getImportInputs: () => [],
+          getIns: () => [],
+        },
+      };
+      assert.throws(() => basecoin.validateImportOutputPolicy(maliciousTx), /consumes no UTXOs/);
+    });
+
+    it('should reject an import to P output of an unsupported type', () => {
+      // instanceof guard: a parser/builder change that swaps the output shape must
+      // fail with a clear error instead of a downstream TypeError.
+      const maliciousTx = {
+        avaxPTransaction: {
+          getOuts: () => [{ getOutput: () => ({ kind: 'fake-output' }) }],
+          getImportInputs: () => [{}],
+          getIns: () => [],
+        },
+      };
+      assert.throws(
+        () => basecoin.validateImportOutputPolicy(maliciousTx),
+        /Unsupported import output type .* refusing to verify/
+      );
+    });
+
+    it('should reject an import to P transaction carrying non-import base inputs', () => {
+      // Base ins are invisible to the explained-inputs fee cap and the unspents
+      // check — a prebuild carrying wallet UTXOs there burns/spends them unchecked.
+      // Legit BitGo P-imports always have empty base ins (the builder hardcodes []).
+      const maliciousTx = {
+        avaxPTransaction: {
+          getOuts: () => [
+            { getOutput: () => new SECPTransferOutput(new BN(1000), [BufferAvax.alloc(20, 1)], new BN(0), 1) },
+          ],
+          getImportInputs: () => [{}],
+          getIns: () => [{}],
+        },
+      };
+      assert.throws(
+        () => basecoin.validateImportOutputPolicy(maliciousTx),
+        /Import transaction consumes non-import P-chain inputs/
+      );
+    });
+
+    it('should reject an import that burns more than maxImportFee as fee', () => {
+      // inputs 50M, output 5M — 45M burned exceeds the 10M network cap.
+      const maliciousExplanation = {
+        inputs: [{ address: '', value: '50000000' }],
+        outputs: [{ address: IMPORT_P.pAddresses.join('~'), amount: '5000000' }],
+      };
+      assert.throws(
+        () => basecoin.validateImportFee(maliciousExplanation),
+        /Import burns .* exceeding the network maxImportFee/
+      );
+    });
+
+    it('should accept an import whose burned fee is within maxImportFee', () => {
+      // Fixture shape: inputs 8,999,975, output 7,999,975 — 1M burned (the flat PVM fee).
+      const explanation = {
+        inputs: [{ address: '', value: '8999975' }],
+        outputs: [{ address: IMPORT_P.pAddresses.join('~'), amount: '7999975' }],
+      };
+      assert.doesNotThrow(() => basecoin.validateImportFee(explanation));
+    });
+
+    it('should reject an import whose output exceeds the consumed inputs', () => {
+      // Negative burned fee: consensus-invalid, but must fail closed rather than
+      // pass the one-sided fee cap.
+      const malformedExplanation = {
+        inputs: [{ address: '', value: '1000000' }],
+        outputs: [{ address: IMPORT_P.pAddresses.join('~'), amount: '2000000' }],
+      };
+      assert.throws(
+        () => basecoin.validateImportFee(malformedExplanation),
+        /Import output 2000000 exceeds consumed inputs 1000000/
+      );
     });
 
     it('should succeed to verify export transaction', async () => {
