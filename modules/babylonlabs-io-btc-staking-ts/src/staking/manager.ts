@@ -1,9 +1,14 @@
-import { btccheckpoint, btcstaking, btcstakingtx } from '@babylonlabs-io/babylon-proto-ts';
+import { TransactionKey } from '@babylonlabs-io/babylon-proto-ts/dist/generated/babylon/btccheckpoint/v1/btccheckpoint.js';
+import { InclusionProof as BabylonInclusionProof } from '@babylonlabs-io/babylon-proto-ts/dist/generated/babylon/btcstaking/v1/btcstaking.js';
 import {
   BIP322Sig,
   BTCSigType,
-  ProofOfPossessionBTC,
-} from '@babylonlabs-io/babylon-proto-ts/dist/generated/babylon/btcstaking/v1/pop';
+  type ProofOfPossessionBTC,
+} from '@babylonlabs-io/babylon-proto-ts/dist/generated/babylon/btcstaking/v1/pop.js';
+import {
+  MsgBtcStakeExpand,
+  MsgCreateBTCDelegation,
+} from '@babylonlabs-io/babylon-proto-ts/dist/generated/babylon/btcstaking/v1/tx.js';
 import { Psbt, Transaction, networks } from 'bitcoinjs-lib';
 import type { Emitter } from 'nanoevents';
 
@@ -1057,7 +1062,7 @@ export class BabylonBtcStakingManager {
     stakerBtcInfo: StakerInfo,
     params: StakingParams,
     options?: {
-      inclusionProof?: btcstaking.InclusionProof;
+      inclusionProof?: BabylonInclusionProof;
       delegationExpansionInfo?: {
         previousStakingTx: Transaction;
         fundingTx: Transaction;
@@ -1065,7 +1070,7 @@ export class BabylonBtcStakingManager {
     }
   ): Promise<{
     typeUrl: string;
-    value: btcstakingtx.MsgCreateBTCDelegation | btcstakingtx.MsgBtcStakeExpand;
+    value: MsgCreateBTCDelegation | MsgBtcStakeExpand;
   }> {
     if (!params.slashing) {
       throw new StakingError(
@@ -1212,7 +1217,7 @@ export class BabylonBtcStakingManager {
     // If the delegation is an expansion, we use the MsgBtcStakeExpand message
     if (options?.delegationExpansionInfo) {
       const fundingTx = Uint8Array.from(options.delegationExpansionInfo.fundingTx.toBuffer());
-      const msg = btcstakingtx.MsgBtcStakeExpand.fromPartial({
+      const msg = MsgBtcStakeExpand.fromPartial({
         ...commonMsg,
         previousStakingTxHash: options.delegationExpansionInfo.previousStakingTx.getId(),
         fundingTx,
@@ -1224,7 +1229,7 @@ export class BabylonBtcStakingManager {
     }
 
     // Otherwise, it's a new staking delegation
-    const msg: btcstakingtx.MsgCreateBTCDelegation = btcstakingtx.MsgCreateBTCDelegation.fromPartial({
+    const msg: MsgCreateBTCDelegation = MsgCreateBTCDelegation.fromPartial({
       ...commonMsg,
       stakingTxInclusionProof: options?.inclusionProof,
     });
@@ -1241,16 +1246,16 @@ export class BabylonBtcStakingManager {
    * @param inclusionProof - The inclusion proof.
    * @returns The inclusion proof.
    */
-  private getInclusionProof(inclusionProof: InclusionProof): btcstaking.InclusionProof {
+  private getInclusionProof(inclusionProof: InclusionProof): BabylonInclusionProof {
     const { pos, merkle, blockHashHex } = inclusionProof;
     const proofHex = deriveMerkleProof(merkle);
 
     const hash = reverseBuffer(Uint8Array.from(Buffer.from(blockHashHex, 'hex')));
-    const inclusionProofKey: btccheckpoint.TransactionKey = btccheckpoint.TransactionKey.fromPartial({
+    const inclusionProofKey: TransactionKey = TransactionKey.fromPartial({
       index: pos,
       hash,
     });
-    return btcstaking.InclusionProof.fromPartial({
+    return BabylonInclusionProof.fromPartial({
       key: inclusionProofKey,
       proof: Uint8Array.from(Buffer.from(proofHex, 'hex')),
     });
