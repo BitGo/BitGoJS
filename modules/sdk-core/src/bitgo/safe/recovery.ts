@@ -6,7 +6,7 @@
 import { Buffer } from 'buffer';
 import { randomBytes } from 'crypto';
 import { bip32 } from '@bitgo/utxo-lib';
-import { MAX_BIP32_INDEX } from '@bitgo/statics';
+import { coins, MAX_BIP32_INDEX, UtxoCoin } from '@bitgo/statics';
 import type { RootKeyType } from '@bitgo/public-types';
 import {
   buildSafeBip44Path,
@@ -136,18 +136,33 @@ export type DerivedSafeWalletKeysWithExternal =
   | { slot: 'secp256k1Multisig'; path: string; keys: Secp256k1ExternalBackupChildKeys }
   | { slot: 'ed25519Multisig'; path: string; keys: Ed25519ExternalBackupChildKeys };
 
-export type SecpSafeRecoverKeyParams = {
-  slot: 'secp256k1Multisig';
-  userKey: string;
-  backupKey: string;
-  bitgoKey: string;
-  walletPassphrase?: string;
-  /**
-   * An address recorded for the wallet, passed through to `coin.recover()`; coins that derive
-   * addresses from the keys (UTXO) use it to fail closed on wrong key material.
-   */
-  walletAddress?: string;
-};
+export type SecpSafeRecoverKeyParams =
+  | {
+      slot: 'secp256k1Multisig';
+      /** Absent for signed and unsigned params; present only on the KRS member, so `mode` narrows. */
+      mode?: undefined;
+      userKey: string;
+      backupKey: string;
+      bitgoKey: string;
+      walletPassphrase?: string;
+      /**
+       * An address recorded for the wallet, passed through to `coin.recover()`; coins that derive
+       * addresses from the keys (UTXO) use it to fail closed on wrong key material.
+       */
+      walletAddress?: string;
+    }
+  | {
+      slot: 'secp256k1Multisig';
+      mode: 'krs';
+      /** Re-encrypted user child xprv (SJCL v1 under `walletPassphrase`). */
+      userKey: string;
+      /** Backup child xpub: the provider holds the private key. */
+      backupKey: string;
+      bitgoKey: string;
+      walletPassphrase: string;
+      krsProvider: 'coincover';
+      walletAddress?: string;
+    };
 
 /**
  * Safe recovery key params for the MPC slots (`ecdsaMpc`, `eddsaMpc`). A discriminated union on
@@ -192,6 +207,9 @@ export type EddsaMpcSafeRecoverKeyParams = MpcSafeRecoverKeyParams<'eddsaMpc'>;
  * address should cross-check it themselves. For HBAR this field is omitted so the caller's
  * network-assigned account ID is neither overwritten nor re-derived; the same goes for XLM, whose
  * base address is network-assigned too. For both, the caller must pass `rootAddress` to `recover()`.
+ *
+ * KRS mode carries the encrypted user seed, the encoded backup pub and `krsProvider`, and never a
+ * signer, so `coin.recover()` takes its KRS path.
  */
 export type Ed25519SafeRecoverKeyParams =
   | {
@@ -215,6 +233,18 @@ export type Ed25519SafeRecoverKeyParams =
       userKey: string;
       backupKey: string;
       bitgoKey: string;
+      rootAddress?: string;
+    }
+  | {
+      slot: 'ed25519Multisig';
+      mode: 'krs';
+      /** Re-encrypted user child seed in the coin's seed encoding, under `walletPassphrase`. */
+      userKey: string;
+      /** Backup child pub in the coin's pub encoding: the provider holds the private key. */
+      backupKey: string;
+      bitgoKey: string;
+      walletPassphrase: string;
+      krsProvider: 'coincover';
       rootAddress?: string;
     };
 
@@ -547,6 +577,15 @@ export async function deriveSafeWalletKeys(params: {
 
 const ED25519_32_BYTE_HEX = /^[0-9a-f]{64}$/i;
 
+/** The KRS provider that holds provider-issued Safe backup roots. */
+const SAFE_KRS_PROVIDER = 'coincover' as const;
+
+/** ed25519Multisig coins whose `recover()` has a KRS (half-signed) path. ALGO and HBAR do not. */
+const SAFE_KRS_ED25519_COINS: ReadonlySet<string> = new Set(['xlm', 'txlm']);
+
+/** `krs`: user child re-encrypted, backup child public only, for a KRS provider to countersign. */
+export type SafeRecoverMode = 'signed' | 'unsigned' | 'krs';
+
 /**
  * The request shape for `buildSafeRecoverKeyParams`. The `slot` literal is the discriminant that
  * ties each slot to its own `keys` shape, so TypeScript narrows `params.keys` automatically and a
@@ -555,7 +594,7 @@ const ED25519_32_BYTE_HEX = /^[0-9a-f]{64}$/i;
 export type SafeRecoverKeyParamsRequest = {
   bitgo: BitGoBase;
   coin: string;
-  mode: 'signed' | 'unsigned';
+  mode: SafeRecoverMode;
 } & (
   | { slot: 'secp256k1Multisig'; keys: Secp256k1ExternalBackupChildKeys; walletAddress?: string }
   | {
@@ -579,6 +618,15 @@ export type SafeRecoverKeyParamsRequest = {
  * `rootAddress` is derived from the child keys, not independently verified; otherwise it is
  * omitted so the caller can supply it. MPC-slot params always carry `broadcast: false` so Safe
  * recovery never auto-broadcasts.
+ *
+ * KRS mode re-encrypts only the user child and returns the backup child public key with
+ * `krsProvider: 'coincover'`; it applies to `secp256k1Multisig` UTXO coins (half-signed PSBT) and
+ * to the `ed25519Multisig` coins whose `recover()` has a KRS path (XLM, half-signed XDR). The
+ * derived child keys do not carry the backup root's provider, so the caller must confirm the safe's
+ * backup root was issued by CoinCover (the keycard's external backup entry) before using KRS mode.
+ *
+ * In signed and KRS modes the fresh `walletPassphrase` is returned so `coin.recover()` can decrypt
+ * the re-encrypted keys; treat the encrypted keys together with it as the plaintext keys.
  */
 export async function buildSafeRecoverKeyParams(
   params: Extract<SafeRecoverKeyParamsRequest, { slot: 'secp256k1Multisig' }>
@@ -597,7 +645,7 @@ export async function buildSafeRecoverKeyParams(params: SafeRecoverKeyParamsRequ
   const { bitgo, mode } = params;
 
   // Untyped (JS) callers can pass values the types forbid; fail closed rather than fall through.
-  if (mode !== 'signed' && mode !== 'unsigned') {
+  if (mode !== 'signed' && mode !== 'unsigned' && mode !== 'krs') {
     throw new Error(`buildSafeRecoverKeyParams: unknown mode '${mode}'`);
   }
 
@@ -606,10 +654,16 @@ export async function buildSafeRecoverKeyParams(params: SafeRecoverKeyParamsRequ
   }
 
   if (params.slot === 'ecdsaMpc') {
+    if (mode === 'krs') {
+      throw new Error('buildSafeRecoverKeyParams: KRS recovery does not apply to the ecdsaMpc slot');
+    }
     return buildMpcRecoverKeyParams(bitgo, 'ecdsaMpc', params.keys, mode);
   }
 
   if (params.slot === 'eddsaMpc') {
+    if (mode === 'krs') {
+      throw new Error('buildSafeRecoverKeyParams: KRS recovery does not apply to the eddsaMpc slot');
+    }
     return buildMpcRecoverKeyParams(bitgo, 'eddsaMpc', params.keys, mode);
   }
 
@@ -629,6 +683,37 @@ export async function buildSafeRecoverKeyParams(params: SafeRecoverKeyParamsRequ
       userKey: keys.user.pub,
       backupKey: keys.backup.pub,
       bitgoKey: keys.bitgo.pub,
+      ...walletAddress,
+    };
+  }
+
+  if (mode === 'krs') {
+    // Gate on the statics UtxoCoin class: those coins share abstract-utxo's backupKeyRecovery, whose
+    // KRS path builds the half-signed PSBT the provider countersigns. Other secp coins either have no
+    // KRS path in `recover()` or no agreed transaction format with the provider.
+    if (!(coins.getOrUndefined(params.coin) instanceof UtxoCoin)) {
+      throw new Error(`buildSafeRecoverKeyParams: KRS recovery is not supported for coin '${params.coin}'`);
+    }
+    const userPrv = bip32.fromBase58(keys.user.prv);
+    if (!userPrv.privateKey) {
+      throw new Error('buildSafeRecoverKeyParams: keys.user.prv must be a private xprv');
+    }
+    if (bip32.fromBase58(keys.backup.pub).privateKey) {
+      throw new Error('buildSafeRecoverKeyParams: keys.backup.pub must be a public xpub');
+    }
+    if (bip32.fromBase58(keys.bitgo.pub).privateKey) {
+      throw new Error('buildSafeRecoverKeyParams: keys.bitgo.pub must be a public xpub');
+    }
+    const walletPassphrase = randomBytes(32).toString('hex');
+    const userKey = await bitgo.encrypt({ input: keys.user.prv, password: walletPassphrase, encryptionVersion: 1 });
+    return {
+      slot: 'secp256k1Multisig',
+      mode: 'krs',
+      userKey,
+      backupKey: keys.backup.pub,
+      bitgoKey: keys.bitgo.pub,
+      walletPassphrase,
+      krsProvider: SAFE_KRS_PROVIDER,
       ...walletAddress,
     };
   }
@@ -694,12 +779,21 @@ async function buildEd25519MultisigRecoverKeyParams(
   bitgo: BitGoBase,
   coin: string,
   keys: Ed25519ExternalBackupChildKeys,
-  mode: 'signed' | 'unsigned',
+  mode: SafeRecoverMode,
   externalBackupSigner?: ExternalEd25519Signer
 ): Promise<Ed25519SafeRecoverKeyParams> {
   const encoders = getEd25519MultisigCoinEncoders(coin);
   if (!encoders) {
     throw new Error(`buildSafeRecoverKeyParams: coin '${coin}' ed25519Multisig is not supported yet`);
+  }
+  if (mode === 'krs') {
+    if (!SAFE_KRS_ED25519_COINS.has(coin)) {
+      throw new Error(`buildSafeRecoverKeyParams: KRS recovery is not supported for coin '${coin}'`);
+    }
+    // The provider signs the backup leg itself, so a local backup signer is a caller mistake.
+    if (externalBackupSigner !== undefined) {
+      throw new Error('buildSafeRecoverKeyParams: externalBackupSigner does not apply to KRS recovery');
+    }
   }
 
   for (const pub of [keys.user.pub, keys.backup.pub, keys.bitgo.pub]) {
@@ -745,6 +839,19 @@ async function buildEd25519MultisigRecoverKeyParams(
     password: walletPassphrase,
     encryptionVersion: 1,
   });
+
+  if (mode === 'krs') {
+    return {
+      slot: 'ed25519Multisig',
+      mode: 'krs',
+      userKey,
+      backupKey: encoders.encodePub(backupPub),
+      bitgoKey: encoders.encodePub(bitgoPub),
+      walletPassphrase,
+      krsProvider: SAFE_KRS_PROVIDER,
+      ...rootAddressParams,
+    };
+  }
 
   // An external backup child has no key material here: the holder's own signer must cover it.
   if (keys.backup.kind === 'external') {

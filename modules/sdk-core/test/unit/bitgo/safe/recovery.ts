@@ -544,6 +544,91 @@ describe('buildSafeRecoverKeyParams', () => {
     noAnchor.should.not.have.property('walletAddress');
   });
 
+  it('krs mode re-encrypts only the user child and returns the backup xpub with krsProvider', async function () {
+    const encrypt = sinon
+      .stub()
+      .callsFake(async ({ input, password, encryptionVersion }) => `enc(${input}:${password}:${encryptionVersion})`);
+    const bitgo = { encrypt } as unknown as BitGoBase;
+
+    const result = await buildSafeRecoverKeyParams({
+      bitgo,
+      coin: 'btc',
+      slot: 'secp256k1Multisig',
+      keys,
+      mode: 'krs',
+      walletAddress: 'bcrt1qanchor',
+    });
+    assert.strictEqual(result.mode, 'krs');
+
+    result.should.deepEqual({
+      slot: 'secp256k1Multisig',
+      mode: 'krs',
+      userKey: `enc(${keys.user.prv}:${result.walletPassphrase}:1)`,
+      backupKey: keys.backup.pub,
+      bitgoKey: keys.bitgo.pub,
+      walletPassphrase: result.walletPassphrase,
+      krsProvider: 'coincover',
+      walletAddress: 'bcrt1qanchor',
+    });
+    result.walletPassphrase.should.match(/^[0-9a-f]{64}$/);
+    encrypt.callCount.should.equal(1);
+  });
+
+  it('krs mode rejects a non-private user child and a private backup or BitGo child', async function () {
+    const encrypt = sinon.stub();
+    const bitgo = { encrypt } as unknown as BitGoBase;
+
+    await buildSafeRecoverKeyParams({
+      bitgo,
+      coin: 'btc',
+      slot: 'secp256k1Multisig',
+      keys: { ...keys, user: { prv: keys.user.pub, pub: keys.user.pub } },
+      mode: 'krs',
+    }).should.be.rejectedWith(/keys.user.prv must be a private xprv/);
+
+    await buildSafeRecoverKeyParams({
+      bitgo,
+      coin: 'btc',
+      slot: 'secp256k1Multisig',
+      keys: { ...keys, backup: { prv: keys.backup.prv, pub: keys.backup.prv } },
+      mode: 'krs',
+    }).should.be.rejectedWith(/keys.backup.pub must be a public xpub/);
+
+    await buildSafeRecoverKeyParams({
+      bitgo,
+      coin: 'btc',
+      slot: 'secp256k1Multisig',
+      keys: { ...keys, bitgo: { pub: keys.user.prv } },
+      mode: 'krs',
+    }).should.be.rejectedWith(/keys.bitgo.pub must be a public xpub/);
+
+    encrypt.callCount.should.equal(0);
+  });
+
+  it('krs mode rejects secp256k1Multisig coins without a half-signed PSBT path', async function () {
+    const encrypt = sinon.stub();
+    const bitgo = { encrypt } as unknown as BitGoBase;
+    for (const coin of ['eth', 'hteth', 'xtz', 'stx', 'not-a-coin']) {
+      await buildSafeRecoverKeyParams({
+        bitgo,
+        coin,
+        slot: 'secp256k1Multisig',
+        keys,
+        mode: 'krs',
+      }).should.be.rejectedWith(new RegExp(`KRS recovery is not supported for coin '${coin}'`));
+    }
+    encrypt.callCount.should.equal(0);
+  });
+
+  it('krs mode accepts every UTXO coin family that backupKeyRecovery serves', async function () {
+    const bitgo = { encrypt: sinon.stub().resolves('enc') } as unknown as BitGoBase;
+    for (const coin of ['btc', 'tbtc', 'bch', 'zec', 'ltc', 'doge', 'dash']) {
+      const result = await buildSafeRecoverKeyParams({ bitgo, coin, slot: 'secp256k1Multisig', keys, mode: 'krs' });
+      assert.strictEqual(result.mode, 'krs');
+      result.krsProvider.should.equal('coincover');
+    }
+  });
+
   // WRW passes these requests over IPC, so the real untyped input is parsed JSON (`any`), which
   // type-checks without a suppression directive or cast.
   function untypedRequest(bitgo: BitGoBase, fields: Record<string, unknown>) {
@@ -720,6 +805,7 @@ describe('buildSafeRecoverKeyParams', () => {
             result.should.not.have.property('externalBackupSigner');
             sinon.assert.notCalled(encrypt);
           } else {
+            assert.strictEqual(result.mode, 'signed');
             const encodedSeed = '302e020100300506032b657004220420' + edKeys.user.seed;
             result.userKey.should.equal(`enc(${encodedSeed})`);
             result.should.not.have.property('backupKey');
@@ -763,6 +849,7 @@ describe('buildSafeRecoverKeyParams', () => {
             result.should.not.have.property('externalBackupSigner');
             sinon.assert.notCalled(encrypt);
           } else {
+            assert.strictEqual(result.mode, 'signed');
             const encodedSeed = 'SAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDBNT';
             result.userKey.should.equal(`enc(${encodedSeed})`);
             result.should.not.have.property('backupKey');
@@ -778,6 +865,73 @@ describe('buildSafeRecoverKeyParams', () => {
         });
       }
     }
+
+    for (const coin of ['xlm', 'txlm']) {
+      it(`${coin} krs mode encrypts the user seed and returns the Stellar backup pub with krsProvider`, async function () {
+        const encrypt = sinon.stub().callsFake(async ({ input }) => `enc(${input})`);
+        const bitgo = { encrypt } as unknown as BitGoBase;
+
+        const result = await buildSafeRecoverKeyParams({
+          bitgo,
+          coin,
+          slot: 'ed25519Multisig',
+          keys: edKeys,
+          mode: 'krs',
+        });
+        if (result.mode !== 'krs') {
+          throw new Error('expected krs ed25519Multisig key params');
+        }
+
+        const encodedSeed = 'SAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDBNT';
+        result.should.deepEqual({
+          slot: 'ed25519Multisig',
+          mode: 'krs',
+          userKey: `enc(${encodedSeed})`,
+          backupKey: 'GBIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVDV3D',
+          bitgoKey: 'GBQWCYLBMFQWCYLBMFQWCYLBMFQWCYLBMFQWCYLBMFQWCYLBMFQWDRY7',
+          walletPassphrase: result.walletPassphrase,
+          krsProvider: 'coincover',
+        });
+        result.should.not.have.property('externalBackupSigner');
+        assert(!('rootAddress' in result));
+        result.walletPassphrase.should.match(/^[0-9a-f]{64}$/);
+        sinon.assert.calledOnce(encrypt);
+        sinon.assert.calledWithExactly(encrypt, {
+          input: encodedSeed,
+          password: result.walletPassphrase,
+          encryptionVersion: 1,
+        });
+      });
+    }
+
+    it('krs mode rejects ed25519 coins without a KRS recovery path', async function () {
+      const encrypt = sinon.stub();
+      const bitgo = { encrypt } as unknown as BitGoBase;
+      for (const coin of ['algo', 'talgo', 'hbar', 'thbar']) {
+        await buildSafeRecoverKeyParams({
+          bitgo,
+          coin,
+          slot: 'ed25519Multisig',
+          keys: edKeys,
+          mode: 'krs',
+        }).should.be.rejectedWith(/KRS recovery is not supported for coin/);
+      }
+      encrypt.callCount.should.equal(0);
+    });
+
+    it('krs mode rejects an externalBackupSigner', async function () {
+      const encrypt = sinon.stub().resolves('enc');
+      const bitgo = { encrypt } as unknown as BitGoBase;
+      await buildSafeRecoverKeyParams({
+        bitgo,
+        coin: 'txlm',
+        slot: 'ed25519Multisig',
+        keys: edKeys,
+        mode: 'krs',
+        externalBackupSigner: { publicKey: edKeys.backup.pub, sign: async () => ({ signature: '00'.repeat(64) }) },
+      }).should.be.rejectedWith(/externalBackupSigner does not apply to KRS recovery/);
+      encrypt.callCount.should.equal(0);
+    });
 
     it('rejects slot-2 coins that have no registry entry yet', async function () {
       const bitgo = { encrypt: sinon.stub() } as unknown as BitGoBase;
@@ -865,6 +1019,16 @@ describe('buildSafeRecoverKeyParams', () => {
         result.should.not.have.property('userKey');
         result.should.not.have.property('backupKey');
         result.should.not.have.property('walletPassphrase');
+        encrypt.callCount.should.equal(0);
+      });
+
+      it('rejects krs mode', async function () {
+        const encrypt = sinon.stub();
+        const bitgo = { encrypt } as unknown as BitGoBase;
+
+        await buildSafeRecoverKeyParams({ bitgo, coin, slot, keys: mpcKeys, mode: 'krs' }).should.be.rejectedWith(
+          new RegExp(`KRS recovery does not apply to the ${slot} slot`)
+        );
         encrypt.callCount.should.equal(0);
       });
     });
@@ -1166,6 +1330,24 @@ describe('external backup roots (BYOK)', () => {
         keys: derived.keys,
         mode: 'signed',
       }).should.be.rejectedWith(/needs the backup private key.*externalBackupRootPrv/);
+    });
+
+    it('krs mode works from a pub-only external backup child', async () => {
+      const derived = await derive();
+      const bitgo = { encrypt: sinon.stub().resolves('enc') } as unknown as BitGoBase;
+
+      const result = await buildSafeRecoverKeyParams({
+        bitgo,
+        coin: 'btc',
+        slot: 'secp256k1Multisig',
+        keys: derived.keys,
+        mode: 'krs',
+      });
+      assert.strictEqual(result.mode, 'krs');
+
+      assert.strictEqual(derived.keys.backup.prv, undefined);
+      result.backupKey.should.equal(derived.keys.backup.pub);
+      result.krsProvider.should.equal('coincover');
     });
   });
 
