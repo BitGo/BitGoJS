@@ -9,7 +9,10 @@ import {
   Signature,
 } from '@bitgo/sdk-core';
 import { Transaction } from './transaction';
-import * as nearAPI from 'near-api-js';
+import { PublicKey } from '@near-js/crypto';
+import { Action, createTransaction, SCHEMA, Transaction as NearTransaction } from '@near-js/transactions';
+import { baseDecode, baseEncode } from '@near-js/utils';
+import { deserialize } from 'borsh';
 import { AddressValidationError } from './errors';
 import utils from './utils';
 import assert from 'assert';
@@ -25,7 +28,7 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   private _recentBlockHash: string;
   private _signer: KeyPair;
   private _signatures: Signature[] = []; // only support single sig for now
-  protected _actions: nearAPI.transactions.Action[];
+  protected _actions: Action[];
 
   constructor(_coinConfig: Readonly<CoinConfig>) {
     super(_coinConfig);
@@ -46,7 +49,7 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
     if (nearTransaction.publicKey.ed25519Key?.data) {
       this._publicKey = hex.encode(nearTransaction.publicKey.ed25519Key.data);
     }
-    this._recentBlockHash = nearAPI.utils.serialize.base_encode(new Uint8Array(nearTransaction.blockHash));
+    this._recentBlockHash = baseEncode(new Uint8Array(nearTransaction.blockHash));
     this._actions = nearTransaction.actions;
   }
 
@@ -109,10 +112,10 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   /** @inheritdoc */
   validateRawTransaction(rawTransaction: any): void {
     try {
-      nearAPI.utils.serialize.deserialize(nearAPI.transactions.SCHEMA.SignedTransaction, rawTransaction);
+      deserialize(SCHEMA.SignedTransaction, rawTransaction);
     } catch {
       try {
-        nearAPI.utils.serialize.deserialize(nearAPI.transactions.SCHEMA.Transaction, rawTransaction);
+        deserialize(SCHEMA.Transaction, rawTransaction);
       } catch {
         throw new BuildTransactionError('invalid raw transaction');
       }
@@ -199,10 +202,10 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   /**
    * Sets the list of actions of this transaction.
    *
-   * @param {nearAPI.transactions.Action[]} value the the list of actions
+   * @param {Action[]} value the the list of actions
    * @returns {TransactionBuilder} This transaction builder
    */
-  protected actions(value: nearAPI.transactions.Action[]): this {
+  protected actions(value: Action[]): this {
     this._actions = value;
     return this;
   }
@@ -210,10 +213,10 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   /**
    * Sets the action for this transaction/
    *
-   * @param {nearAPI.transactions.Action} value the delegate action
+   * @param {Action} value the delegate action
    * @returns {TransactionBuilder} The delegate transaction builder
    */
-  protected action(value: nearAPI.transactions.Action): this {
+  protected action(value: Action): this {
     this._actions ? this._actions.push(value) : (this._actions = [value]);
     return this;
   }
@@ -222,17 +225,17 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
    *
    * @return {Transaction} near sdk transaction
    */
-  protected buildNearTransaction(): nearAPI.transactions.Transaction {
+  protected buildNearTransaction(): NearTransaction {
     assert(this._sender, new BuildTransactionError('sender is required before building'));
     assert(this._recentBlockHash, new BuildTransactionError('recent blockhash is required before building'));
 
-    const tx = nearAPI.transactions.createTransaction(
+    const tx = createTransaction(
       this._sender,
-      nearAPI.utils.PublicKey.fromString(nearAPI.utils.serialize.base_encode(hex.decode(this._publicKey))),
+      PublicKey.fromString(baseEncode(hex.decode(this._publicKey))),
       this._receiverId,
       this._nonce,
       this._actions,
-      nearAPI.utils.serialize.base_decode(this._recentBlockHash)
+      baseDecode(this._recentBlockHash)
     );
 
     return tx;

@@ -1,9 +1,16 @@
 import base58 from 'bs58';
 import { sha256 } from 'js-sha256';
-import * as nearAPI from 'near-api-js';
-import { functionCall, transfer } from 'near-api-js/lib/transaction';
-import { KeyType } from '@near-js/crypto';
-import { Action as TxAction, SignedTransaction, Transaction as UnsignedTransaction } from '@near-js/transactions';
+import { KeyType } from '@near-js/crypto-v2';
+import {
+  actionCreators,
+  SCHEMA,
+  Signature as NearSignature,
+  SignedTransaction,
+  Transaction as UnsignedTransaction,
+} from '@near-js/transactions';
+import { Action as TxAction } from '@near-js/transactions-v2';
+import { baseEncode } from '@near-js/utils';
+import { deserialize, serialize } from 'borsh';
 
 import {
   BaseKey,
@@ -28,18 +35,18 @@ import { KeyPair } from './keyPair';
 import utils from './utils';
 
 export class Transaction extends BaseTransaction {
-  private _nearTransaction: nearAPI.transactions.Transaction;
-  private _nearSignedTransaction: nearAPI.transactions.SignedTransaction;
+  private _nearTransaction: UnsignedTransaction;
+  private _nearSignedTransaction: SignedTransaction;
 
   constructor(coinConfig: Readonly<CoinConfig>) {
     super(coinConfig);
   }
 
-  get nearTransaction(): nearAPI.transactions.Transaction {
+  get nearTransaction(): UnsignedTransaction {
     return this._nearTransaction;
   }
 
-  set nearTransaction(tx: nearAPI.transactions.Transaction) {
+  set nearTransaction(tx: UnsignedTransaction) {
     this._nearTransaction = tx;
     this._id = utils.base58Encode(this.getTransactionHash());
   }
@@ -101,7 +108,7 @@ export class Transaction extends BaseTransaction {
     let publicKey: string | undefined;
     if (this._nearTransaction.publicKey?.ed25519Key) {
       const rawBytes = new Uint8Array(this._nearTransaction.publicKey.ed25519Key.data);
-      const encoded = nearAPI.utils.serialize.base_encode(rawBytes);
+      const encoded = baseEncode(rawBytes);
       publicKey = `ed25519:${encoded}`;
     }
 
@@ -133,22 +140,19 @@ export class Transaction extends BaseTransaction {
   fromRawTransaction(rawTx: string): void {
     const bufferRawTransaction = HEX_REGEX.test(rawTx) ? Buffer.from(rawTx, 'hex') : Buffer.from(rawTx, 'base64');
     try {
-      const signedTx = nearAPI.utils.serialize.deserialize(
-        nearAPI.transactions.SCHEMA.SignedTransaction,
-        bufferRawTransaction
-      ) as SignedTransaction;
+      const signedTx = deserialize(SCHEMA.SignedTransaction, bufferRawTransaction) as SignedTransaction;
       signedTx.transaction.actions = signedTx.transaction.actions.map((a) => {
         const action = new TxAction(a);
         switch (action.enum) {
           case 'transfer': {
             if (action.transfer?.deposit) {
-              return transfer(BigInt(action.transfer.deposit));
+              return actionCreators.transfer(BigInt(action.transfer.deposit));
             }
             break;
           }
           case 'functionCall': {
             if (action.functionCall) {
-              return functionCall(
+              return actionCreators.functionCall(
                 action.functionCall.methodName,
                 new Uint8Array(action.functionCall.args),
                 BigInt(action.functionCall.gas),
@@ -165,22 +169,19 @@ export class Transaction extends BaseTransaction {
       this._id = utils.base58Encode(this.getTransactionHash());
     } catch (e) {
       try {
-        const unsignedTx = nearAPI.utils.serialize.deserialize(
-          nearAPI.transactions.SCHEMA.Transaction,
-          bufferRawTransaction
-        ) as UnsignedTransaction;
+        const unsignedTx = deserialize(SCHEMA.Transaction, bufferRawTransaction) as UnsignedTransaction;
         unsignedTx.actions = unsignedTx.actions.map((a) => {
           const action = new TxAction(a);
           switch (action.enum) {
             case 'transfer': {
               if (action.transfer?.deposit) {
-                return transfer(BigInt(action.transfer.deposit));
+                return actionCreators.transfer(BigInt(action.transfer.deposit));
               }
               break;
             }
             case 'functionCall': {
               if (action.functionCall) {
-                return functionCall(
+                return actionCreators.functionCall(
                   action.functionCall.methodName,
                   new Uint8Array(action.functionCall.args),
                   BigInt(action.functionCall.gas),
@@ -214,9 +215,9 @@ export class Transaction extends BaseTransaction {
     }
     const serializedTxHash = this.getTransactionHash();
     const signature = signer.signMessageinUint8Array(serializedTxHash);
-    this._nearSignedTransaction = new nearAPI.transactions.SignedTransaction({
+    this._nearSignedTransaction = new SignedTransaction({
       transaction: this._nearTransaction,
-      signature: new nearAPI.transactions.Signature({
+      signature: new NearSignature({
         keyType: this._nearTransaction.publicKey.keyType,
         data: signature,
       }),
@@ -619,10 +620,7 @@ export class Transaction extends BaseTransaction {
   }
 
   private getTransactionHash(): Uint8Array {
-    const serializedTx = nearAPI.utils.serialize.serialize(
-      nearAPI.transactions.SCHEMA.Transaction,
-      this._nearTransaction
-    );
+    const serializedTx = serialize(SCHEMA.Transaction, this._nearTransaction);
     return new Uint8Array(sha256.array(serializedTx));
   }
 
@@ -642,9 +640,9 @@ export class Transaction extends BaseTransaction {
    * @param {Buffer} signature The signature to be added to a near transaction
    */
   constructSignedPayload(signature: Buffer): void {
-    this._nearSignedTransaction = new nearAPI.transactions.SignedTransaction({
+    this._nearSignedTransaction = new SignedTransaction({
       transaction: this._nearTransaction,
-      signature: new nearAPI.transactions.Signature({
+      signature: new NearSignature({
         keyType: this._nearTransaction.publicKey.keyType,
         data: signature,
       }),
