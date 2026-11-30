@@ -1,5 +1,6 @@
 import { RLP } from '@ethereumjs/rlp';
-import { arrayify, keccak256 } from 'ethers/lib/utils';
+import { arrayify } from '@ethersproject/bytes';
+import { keccak256 } from '@ethersproject/keccak256';
 import request from 'superagent';
 import {
   CommitmentType,
