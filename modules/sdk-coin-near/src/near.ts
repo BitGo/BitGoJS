@@ -6,7 +6,7 @@ import assert from 'assert';
 import * as _ from 'lodash';
 import BigNumber from 'bignumber.js';
 import * as base58 from 'bs58';
-import * as nearAPI from 'near-api-js';
+import { baseEncode } from '@near-js/utils';
 import * as request from 'superagent';
 
 import { auditEddsaPrivateKey } from '@bitgo/sdk-lib-mpc';
@@ -457,7 +457,7 @@ export class Near extends BaseCoin {
       }
 
       // first build the unsigned txn
-      const bs58EncodedPublicKey = nearAPI.utils.serialize.base_encode(new Uint8Array(Buffer.from(accountId, 'hex')));
+      const bs58EncodedPublicKey = baseEncode(new Uint8Array(Buffer.from(accountId, 'hex')));
       const { nonce, blockHash } = await this.getAccessKey({ accountId, bs58EncodedPublicKey });
       const gasPrice = await this.getGasPrice(blockHash);
       const gasPriceFirstBlock = new BigNumber(gasPrice);
@@ -529,7 +529,7 @@ export class Near extends BaseCoin {
     isUnsignedSweep: boolean
   ): Promise<MPCTx | MPCSweepTxs> {
     const factory = new TransactionBuilderFactory(token);
-    const bs58EncodedPublicKey = nearAPI.utils.serialize.base_encode(new Uint8Array(Buffer.from(senderAddress, 'hex')));
+    const bs58EncodedPublicKey = baseEncode(new Uint8Array(Buffer.from(senderAddress, 'hex')));
     const { nonce, blockHash } = await this.getAccessKey({ accountId: senderAddress, bs58EncodedPublicKey });
     const txBuilder = factory
       .getFungibleTokenTransferBuilder()
