@@ -27,7 +27,7 @@ import {
 } from '@bitgo/sdk-core';
 import { BaseCoin as StaticsBaseCoin, CoinFamily } from '@bitgo/statics';
 import { bip32 } from '@bitgo/secp256k1';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import { BigNumber } from 'bignumber.js';
 import { Buffer } from 'buffer';
 import { createHash, Hash, randomBytes } from 'crypto';

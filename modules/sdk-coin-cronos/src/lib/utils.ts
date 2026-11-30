@@ -1,6 +1,6 @@
 import { CosmosUtils } from '@bitgo/abstract-cosmos';
 import { InvalidTransactionError } from '@bitgo/sdk-core';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import BigNumber from 'bignumber.js';
 import * as constants from './constants';
 import { NetworkType } from '@bitgo/statics';
