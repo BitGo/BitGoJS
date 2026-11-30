@@ -46,9 +46,9 @@
     "@cosmjs/amino": "^0.29.5",
     "@cosmjs/encoding": "^0.29.5",
     "@cosmjs/proto-signing": "^0.29.5",
+    "@ethersproject/transactions": "^5.8.0",
     "bignumber.js": "^9.1.1",
     "cosmjs-types": "^0.6.1",
-    "ethers": "^5.7.2",
     "keccak": "3.0.3",
     "protobufjs": "^7.5.8"
   },
