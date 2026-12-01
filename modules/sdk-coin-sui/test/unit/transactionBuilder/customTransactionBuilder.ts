@@ -1,11 +1,22 @@
 import { coins } from '@bitgo/statics';
 import { CustomTransaction } from '../../../src/lib/customTransaction';
-import { CUSTOM_TX_PUBLIC_TRANSFER, CUSTOM_TX_STAKING_POOL_SPLIT, UNSUPPORTED_TX } from '../../resources/sui';
+import {
+  CUSTOM_TX_PUBLIC_TRANSFER,
+  CUSTOM_TX_STAKING_POOL_SPLIT,
+  UNSUPPORTED_TX,
+  gasData,
+  gasDataHavingDifferentOwner,
+  recipients,
+  feePayer,
+  requestWalrusWithdrawFull,
+  sender,
+} from '../../resources/sui';
 import { TransactionType } from '@bitgo/sdk-core';
 import should from 'should';
 import { getBuilderFactory } from '../getBuilderFactory';
 import { Transaction as SuiTransaction } from '../../../src';
 import { SuiTransactionType } from '../../../src/lib/iface';
+import { ProgrammableTransaction } from '../../../src/lib/mystenlab/types';
 
 describe('Sui Custom Transaction Builder', () => {
   const coinName = 'tsui';
@@ -105,6 +116,190 @@ describe('Sui Custom Transaction Builder', () => {
       const deserialized = (await factory.from(rawTx).build()) as CustomTransaction;
       should.deepEqual(deserialized, tx);
       deserialized.toBroadcastFormat().should.equal(rawTx);
+    });
+
+    it('should preserve ValidDuring expiration of the raw tx', async function () {
+      const GENESIS_CHAIN_ID = 'GAFpCCcRCxTdFfUEMbQbkLBaZy2RNiGAfvFBhMNpq2kT';
+      const source = factory.getWalrusRequestWithdrawStakeBuilder();
+      source.type(SuiTransactionType.WalrusRequestWithdrawStake);
+      source.sender(sender.address);
+      source.requestWithdrawStake(requestWalrusWithdrawFull);
+      source.gasData({ ...gasData, payment: [] });
+      source.expiration({
+        ValidDuring: {
+          minEpoch: { Some: 1156 },
+          maxEpoch: { Some: 1157 },
+          minTimestamp: { None: null },
+          maxTimestamp: { None: null },
+          chain: GENESIS_CHAIN_ID,
+          nonce: 12345678,
+        },
+      });
+      const rawTx = (await source.build()).toBroadcastFormat();
+
+      const customBuilder = factory.getCustomTransactionBuilder();
+      customBuilder.type(SuiTransactionType.CustomTx);
+      customBuilder.sender(sender.address);
+      customBuilder.gasData({ ...gasData, payment: [] });
+      customBuilder.rawTransaction(rawTx);
+      const tx = (await customBuilder.build()) as CustomTransaction;
+
+      const validDuring = (tx.toJson().expiration as { ValidDuring?: { nonce: number; chain: string } }).ValidDuring;
+      should.exist(validDuring);
+      Number(validDuring?.nonce).should.equal(12345678);
+      validDuring?.chain.should.equal(GENESIS_CHAIN_ID);
+      should.exist((tx.getTxData().expiration as { ValidDuring?: unknown }).ValidDuring);
+      tx.toBroadcastFormat().should.equal(rawTx);
+      tx.signablePayload.should.deepEqual((await factory.from(rawTx).build()).signablePayload);
+    });
+
+    it('should apply the builder gas data instead of the raw tx gas data', async function () {
+      const source = factory.getWalrusRequestWithdrawStakeBuilder();
+      source.type(SuiTransactionType.WalrusRequestWithdrawStake);
+      source.sender(sender.address);
+      source.requestWithdrawStake(requestWalrusWithdrawFull);
+      source.gasData(gasData);
+      const sourceTx = await source.build();
+      const rawTx = sourceTx.toBroadcastFormat();
+
+      const customBuilder = factory.getCustomTransactionBuilder();
+      customBuilder.type(SuiTransactionType.CustomTx);
+      customBuilder.sender(sender.address);
+      customBuilder.gasData(gasDataHavingDifferentOwner);
+      customBuilder.rawTransaction(rawTx);
+      const tx = (await customBuilder.build()) as CustomTransaction;
+
+      const json = tx.toJson();
+      json.sender.should.equal(sender.address);
+      json.gasData.owner.should.equal(gasDataHavingDifferentOwner.owner);
+      json.gasData.payment.should.deepEqual(gasDataHavingDifferentOwner.payment);
+      json.gasData.budget.should.equal(gasDataHavingDifferentOwner.budget);
+      const original = new CustomTransaction(coins.get('tsui'));
+      original.fromRawTransaction(rawTx);
+      json.kind.ProgrammableTransaction.should.deepEqual(original.toJson().kind.ProgrammableTransaction);
+
+      tx.id.should.not.equal(sourceTx.id);
+      should.equal(json.id, tx.id);
+      const rebuilt = await factory.from(tx.toBroadcastFormat()).build();
+      rebuilt.id.should.equal(tx.id);
+      rebuilt.toJson().gasData.owner.should.equal(gasDataHavingDifferentOwner.owner);
+      tx.signablePayload.should.deepEqual(rebuilt.signablePayload);
+    });
+
+    it('should reject a sender that differs from the sender of the raw tx', async function () {
+      const customBuilder = factory.getCustomTransactionBuilder();
+      customBuilder.type(SuiTransactionType.CustomTx);
+      customBuilder.sender(feePayer.address);
+      customBuilder.gasData(gasData);
+      customBuilder.rawTransaction(CUSTOM_TX_STAKING_POOL_SPLIT);
+      await customBuilder.build().should.be.rejectedWith('sender does not match the sender of the raw transaction');
+    });
+
+    it('should apply an expiration set on the builder', async function () {
+      const customBuilder = factory.getCustomTransactionBuilder();
+      customBuilder.type(SuiTransactionType.CustomTx);
+      customBuilder.sender('0xce724b63fdfe875a7eeb425e42785c7c05be95bc4f00fbc5c6c75e0dc264abe2');
+      customBuilder.gasData({
+        ...gasData,
+        owner: '0xce724b63fdfe875a7eeb425e42785c7c05be95bc4f00fbc5c6c75e0dc264abe2',
+      });
+      customBuilder.rawTransaction(CUSTOM_TX_PUBLIC_TRANSFER);
+      customBuilder.expiration({ Epoch: 1234 });
+      const tx = (await customBuilder.build()) as CustomTransaction;
+      String((tx.toJson().expiration as { Epoch: number }).Epoch).should.equal('1234');
+      const rebuilt = await factory.from(tx.toBroadcastFormat()).build();
+      String((rebuilt.toJson().expiration as { Epoch: number }).Epoch).should.equal('1234');
+      rebuilt.id.should.equal(tx.id);
+    });
+
+    it('should reject a custom tx with a gas owner other than the sender that spends the GasCoin', async function () {
+      const source = factory.getTransferBuilder();
+      source.type(SuiTransactionType.Transfer);
+      source.sender(sender.address);
+      source.send(recipients);
+      source.gasData(gasData);
+      const rawTx = (await source.build()).toBroadcastFormat();
+
+      const sponsored = factory.getCustomTransactionBuilder();
+      sponsored.type(SuiTransactionType.CustomTx);
+      sponsored.sender(sender.address);
+      sponsored.gasData(gasDataHavingDifferentOwner);
+      sponsored.rawTransaction(rawTx);
+      await sponsored
+        .build()
+        .should.be.rejectedWith('a transaction with a gas owner other than the sender cannot use the GasCoin');
+
+      const selfPaid = factory.getCustomTransactionBuilder();
+      selfPaid.type(SuiTransactionType.CustomTx);
+      selfPaid.sender(sender.address);
+      selfPaid.gasData(gasData);
+      selfPaid.rawTransaction(rawTx);
+      const tx = await selfPaid.build();
+      tx.toBroadcastFormat().should.equal(rawTx);
+    });
+
+    describe('Gas owner other than the sender', () => {
+      type Input = { kind?: string; value?: Record<string, unknown> } & Record<string, unknown>;
+
+      // A token transfer funded from the address balance of the sender, optionally rewritten to withdraw from the sponsor
+      const tokenTransferRaw = async (withdrawFrom?: { Sponsor: null }): Promise<string> => {
+        const tokenBuilder = getBuilderFactory('tsui:deep').getTokenTransferBuilder();
+        tokenBuilder.type(SuiTransactionType.TokenTransfer);
+        tokenBuilder.sender(sender.address);
+        tokenBuilder.send([{ address: recipients[0].address, amount: '1000' }]);
+        tokenBuilder.gasData(gasData);
+        tokenBuilder.fundsInAddressBalance('450000000');
+        const tx = await tokenBuilder.build();
+        if (withdrawFrom) {
+          const suiTx = (tx as SuiTransaction<ProgrammableTransaction>).suiTransaction;
+          const inputs = (suiTx.tx.inputs as Input[]).map((input) => {
+            const callArg = (input.kind === 'Input' ? input.value : input) as Record<string, unknown>;
+            if (typeof callArg !== 'object' || !('BalanceWithdrawal' in callArg)) {
+              return input;
+            }
+            const rewritten = {
+              BalanceWithdrawal: { ...(callArg.BalanceWithdrawal as Record<string, unknown>), withdrawFrom },
+            };
+            return input.kind === 'Input' ? { ...input, value: rewritten } : rewritten;
+          });
+          (tx as SuiTransaction<ProgrammableTransaction>).setSuiTransaction({
+            ...suiTx,
+            tx: { ...suiTx.tx, inputs } as never,
+          });
+        }
+        return tx.toBroadcastFormat();
+      };
+
+      const customBuilder = (rawTx: string, gas: typeof gasData) => {
+        const custom = factory.getCustomTransactionBuilder();
+        custom.type(SuiTransactionType.CustomTx);
+        custom.sender(sender.address);
+        custom.gasData(gas);
+        custom.rawTransaction(rawTx);
+        return custom;
+      };
+
+      it('should reject a withdrawal from the address balance of the gas owner', async function () {
+        const rawTx = await tokenTransferRaw({ Sponsor: null });
+        await customBuilder(rawTx, gasDataHavingDifferentOwner)
+          .build()
+          .should.be.rejectedWith(
+            'a transaction with a gas owner other than the sender cannot withdraw from the address balance of the gas owner'
+          );
+      });
+
+      it('should accept a withdrawal from the address balance of the sender', async function () {
+        const rawTx = await tokenTransferRaw();
+        const tx = await customBuilder(rawTx, gasDataHavingDifferentOwner).build();
+        tx.toJson().gasData.owner.should.equal(gasDataHavingDifferentOwner.owner);
+        tx.toJson().sender.should.equal(sender.address);
+      });
+
+      it('should accept a withdrawal named Sponsor when the sender pays for its own gas', async function () {
+        const rawTx = await tokenTransferRaw({ Sponsor: null });
+        const tx = await customBuilder(rawTx, gasData).build();
+        tx.toJson().gasData.owner.should.equal(gasData.owner);
+      });
     });
 
     it('should reject a custom tx with unsupported txn type', async function () {

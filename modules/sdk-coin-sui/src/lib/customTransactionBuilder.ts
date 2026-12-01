@@ -6,6 +6,25 @@ import { BuildTransactionError, InvalidTransactionError, TransactionType } from 
 import { Transaction } from './transaction';
 import assert from 'assert';
 import utils from './utils';
+import { CallArg, normalizeSuiAddress } from './mystenlab/types';
+
+function referencesGasCoin(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(referencesGasCoin);
+  }
+  if (value && typeof value === 'object') {
+    return (
+      (value as { kind?: unknown }).kind === 'GasCoin' ||
+      Object.values(value as Record<string, unknown>).some(referencesGasCoin)
+    );
+  }
+  return false;
+}
+
+// Any withdrawal that is not from the Sender is treated as drawing on the gas owner, the safe default
+function withdrawsFromGasOwner(inputs: CallArg[]): boolean {
+  return inputs.some((input) => 'BalanceWithdrawal' in input && !('Sender' in input.BalanceWithdrawal.withdrawFrom));
+}
 
 export class CustomTransactionBuilder extends TransactionBuilder<CustomProgrammableTransaction> {
   protected _rawTransaction: string;
@@ -47,6 +66,8 @@ export class CustomTransactionBuilder extends TransactionBuilder<CustomProgramma
   protected async buildImplementation(): Promise<Transaction<CustomProgrammableTransaction>> {
     this.transaction.setSuiTransaction(this.buildSuiTransaction());
     this.transaction.transactionType(this.transactionType);
+    // refresh the tx id, which depends on the gas data applied in buildSuiTransaction
+    this.transaction.serialize();
 
     if (this._signer) {
       this.transaction.sign(this._signer);
@@ -116,10 +137,35 @@ export class CustomTransactionBuilder extends TransactionBuilder<CustomProgramma
   }
 
   /**
-   * Build the SuiTransaction object
+   * Build the SuiTransaction object. The commands, inputs and sender come from the raw transaction, and a
+   * sender set on the builder must match it. The gas data (owner, payment, price, budget) comes from the builder.
+   * The expiration of the raw transaction is kept unless one is set on the builder.
    */
   protected buildSuiTransaction(): SuiTransaction<CustomProgrammableTransaction> {
     this.validateTransactionFields();
-    return Transaction.deserializeSuiTransaction(this._rawTransaction) as SuiTransaction<CustomProgrammableTransaction>;
+    const suiTransaction = Transaction.deserializeSuiTransaction(
+      this._rawTransaction
+    ) as SuiTransaction<CustomProgrammableTransaction>;
+    // The inputs of the raw transaction belong to its sender, so another sender would sign something else
+    assert(
+      normalizeSuiAddress(this._sender) === normalizeSuiAddress(suiTransaction.sender),
+      new BuildTransactionError('sender does not match the sender of the raw transaction')
+    );
+    // When the gas owner is not the sender, the transaction must not spend the gas owner's funds
+    if (normalizeSuiAddress(this._gasData.owner) !== normalizeSuiAddress(suiTransaction.sender)) {
+      if (referencesGasCoin(suiTransaction.tx.transactions)) {
+        throw new BuildTransactionError('a transaction with a gas owner other than the sender cannot use the GasCoin');
+      }
+      if (withdrawsFromGasOwner(suiTransaction.tx.inputs as CallArg[])) {
+        throw new BuildTransactionError(
+          'a transaction with a gas owner other than the sender cannot withdraw from the address balance of the gas owner'
+        );
+      }
+    }
+    suiTransaction.gasData = { ...this._gasData };
+    if (this._expiration) {
+      suiTransaction.expiration = this._expiration;
+    }
+    return suiTransaction;
   }
 }
