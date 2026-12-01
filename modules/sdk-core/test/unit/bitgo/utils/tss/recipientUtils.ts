@@ -74,6 +74,7 @@ describe('recipientUtils', function () {
         'cantonEndInvestorOnboardingCancel',
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
+        'cantonGovernanceLockCreate',
         'pledge',
         // Avalanche / Flare cross-chain atomic imports
         'import',
@@ -95,6 +96,30 @@ describe('recipientUtils', function () {
   });
 
   describe('resolveEffectiveTxParams', function () {
+    it('propagates the persisted CIP-0127 create-lock intent when signing carries no txParams', function () {
+      const intent = {
+        intentType: 'cantonGovernanceLockCreate',
+        lockKind: 'sv-lock',
+        lockSubject: 'Example-SV-1',
+        amount: '10000',
+      };
+      const result = resolveEffectiveTxParams(
+        makeTxRequest({ intent: intent as unknown as PopulatedIntent }),
+        undefined
+      );
+      assert.strictEqual(result.type, 'cantonGovernanceLockCreate');
+      assert.deepStrictEqual(result.cantonGovernanceLockIntent, intent);
+    });
+
+    it('does not override a caller-supplied CIP-0127 intent', function () {
+      const stored = { intentType: 'cantonGovernanceLockCreate', amount: '1' };
+      const supplied = { intentType: 'cantonGovernanceLockCreate', amount: '2' };
+      const result = resolveEffectiveTxParams(makeTxRequest({ intent: stored as unknown as PopulatedIntent }), {
+        cantonGovernanceLockIntent: supplied,
+      });
+      assert.strictEqual(result.cantonGovernanceLockIntent, supplied);
+    });
+
     it('passes through txParams.recipients when present', function () {
       const txRequest = makeTxRequest();
       const txParams = { recipients: [{ address: '0xabc', amount: '100' }] };

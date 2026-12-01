@@ -1056,6 +1056,17 @@
     monocle-ts "^2.3.13"
     newtype-ts "^0.3.5"
 
+"@bitgo/public-types@7.6.0":
+  version "7.6.0"
+  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.6.0.tgz#4e4bc12c105b5785928df3cc7c4288a3c8089e63"
+  integrity sha512-QHjU8Xj++gCU86AZv9uHEhh68ulYSiER15Sg7GtzZwpox0J7++SelytyQJ4PUwNETJ57spDeiNqAismwqmAzQA==
+  dependencies:
+    fp-ts "^2.0.0"
+    io-ts "npm:@bitgo-forks/io-ts@2.1.4"
+    io-ts-types "^0.5.16"
+    monocle-ts "^2.3.13"
+    newtype-ts "^0.3.5"
+
 "@bitgo/wasm-dot@^1.7.0":
   version "1.7.0"
   resolved "https://registry.npmjs.org/@bitgo/wasm-dot/-/wasm-dot-1.7.0.tgz"

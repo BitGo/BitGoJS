@@ -7,6 +7,8 @@ export { AllocationAllocateWithdrawnBuilder } from './allocationAllocateWithdraw
 export { AllocationRejectBuilder } from './allocationRejectBuilder';
 export { AllocationRequestBuilder } from './allocationRequestBuilder';
 export { BroadridgeSettlementAuthorizationBuilder } from './broadridgeSettlementAuthorizationBuilder';
+export { GovernanceLockCreateBuilder } from './governanceLockCreateBuilder';
+export * from './governanceLock';
 export { EndInvestorOnboardingOfferBuilder } from './endInvestorOnboardingOfferBuilder';
 export { CosignDelegationAcceptBuilder } from './cosignDelegationAcceptBuilder';
 export { CosignDelegationProposalBuilder } from './cosignDelegationProposalBuilder';

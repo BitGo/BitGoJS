@@ -100,6 +100,8 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'cantonEndInvestorOnboardingCancel',
   'cantonEndInvestorOffboarding',
   'cantonParticipantOnboardingRequest',
+  // CIP-0127 create-lock: the lock-manager receiver is fixed and verified by Canton.verifyTransaction.
+  'cantonGovernanceLockCreate',
 
   'pledge',
 
@@ -233,6 +235,15 @@ export function resolveEffectiveTxParams(
     typeof (txRequest.intent as PopulatedIntent)?.executorPartyId === 'string'
   ) {
     effectiveTxParams.executorPartyId = (txRequest.intent as PopulatedIntent).executorPartyId;
+  }
+
+  // CIP-0127 create-lock is verified against the typed intent: Canton.verifyTransaction re-derives the memo, receiver
+  // and amount from it. Signing paths that carry no txParams must still reach that verifier.
+  if (
+    effectiveTxParams.cantonGovernanceLockIntent === undefined &&
+    (txRequest.intent as PopulatedIntent | undefined)?.intentType === 'cantonGovernanceLockCreate'
+  ) {
+    effectiveTxParams.cantonGovernanceLockIntent = txRequest.intent;
   }
 
   // Canton split (fanout) is verified against the intent's split count, which the prebuilt transaction alone cannot prove.
