@@ -1,9 +1,15 @@
 import { TransactionBuilder } from './transactionBuilder';
-import { CustomProgrammableTransaction, SuiTransaction, SuiTransactionType } from './iface';
+import {
+  CustomProgrammableTransaction,
+  HashiProgrammableTransaction,
+  SuiTransaction,
+  SuiTransactionType,
+} from './iface';
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
 import { CustomTransaction } from './customTransaction';
 import { BuildTransactionError, InvalidTransactionError, TransactionType } from '@bitgo/sdk-core';
 import { Transaction } from './transaction';
+import { HashiTransaction } from './hashiTransaction';
 import assert from 'assert';
 import utils from './utils';
 import { CallArg, normalizeSuiAddress } from './mystenlab/types';
@@ -22,7 +28,7 @@ function referencesGasCoin(value: unknown): boolean {
 }
 
 // Any withdrawal that is not from the Sender is treated as drawing on the gas owner, the safe default
-function withdrawsFromGasOwner(inputs: CallArg[]): boolean {
+function withdrawsFromNonSender(inputs: CallArg[]): boolean {
   return inputs.some((input) => 'BalanceWithdrawal' in input && !('Sender' in input.BalanceWithdrawal.withdrawFrom));
 }
 
@@ -95,8 +101,25 @@ export class CustomTransactionBuilder extends TransactionBuilder<CustomProgramma
       return;
     }
     this.validateTransactionFields();
+    this.assertSupportedCommands(this.transaction.suiTransaction);
+  }
+
+  /**
+   * Every command must be a supported one. A call to the pinned Hashi package is accepted only when the whole
+   * transaction is a canonical Hashi mint or redeem, so it cannot carry other commands past this check.
+   */
+  private assertSupportedCommands(suiTransaction: SuiTransaction<CustomProgrammableTransaction>): void {
     try {
-      this.transaction.suiTransaction.tx.transactions.forEach((tx) => {
+      if (
+        suiTransaction.type === SuiTransactionType.HashiMint ||
+        suiTransaction.type === SuiTransactionType.HashiRedeem
+      ) {
+        new HashiTransaction(this._coinConfig).setSuiTransaction(
+          suiTransaction as unknown as SuiTransaction<HashiProgrammableTransaction>
+        );
+        return;
+      }
+      suiTransaction.tx.transactions.forEach((tx) => {
         utils.getSuiTransactionType(tx);
       });
     } catch (e) {
@@ -146,6 +169,7 @@ export class CustomTransactionBuilder extends TransactionBuilder<CustomProgramma
     const suiTransaction = Transaction.deserializeSuiTransaction(
       this._rawTransaction
     ) as SuiTransaction<CustomProgrammableTransaction>;
+    this.assertSupportedCommands(suiTransaction);
     // The inputs of the raw transaction belong to its sender, so another sender would sign something else
     assert(
       normalizeSuiAddress(this._sender) === normalizeSuiAddress(suiTransaction.sender),
@@ -156,7 +180,7 @@ export class CustomTransactionBuilder extends TransactionBuilder<CustomProgramma
       if (referencesGasCoin(suiTransaction.tx.transactions)) {
         throw new BuildTransactionError('a transaction with a gas owner other than the sender cannot use the GasCoin');
       }
-      if (withdrawsFromGasOwner(suiTransaction.tx.inputs as CallArg[])) {
+      if (withdrawsFromNonSender(suiTransaction.tx.inputs as CallArg[])) {
         throw new BuildTransactionError(
           'a transaction with a gas owner other than the sender cannot withdraw from the address balance of the gas owner'
         );

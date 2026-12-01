@@ -22,6 +22,8 @@ export enum SuiTransactionType {
   WalrusStakeWithPool = 'WalrusStakeWithPool',
   WalrusRequestWithdrawStake = 'WalrusRequestWithdrawStake',
   WalrusWithdrawStake = 'WalrusWithdrawStake',
+  HashiMint = 'HashiMint',
+  HashiRedeem = 'HashiRedeem',
 }
 
 export interface TransactionExplanation extends BaseTransactionExplanation {
@@ -35,7 +37,8 @@ export type SuiProgrammableTransaction =
   | CustomProgrammableTransaction
   | TokenTransferProgrammableTransaction
   | WalrusStakingProgrammableTransaction
-  | WalrusWithdrawStakeProgrammableTransaction;
+  | WalrusWithdrawStakeProgrammableTransaction
+  | HashiProgrammableTransaction;
 
 export interface TxData {
   id?: string;
@@ -92,6 +95,13 @@ export type WalrusStakingProgrammableTransaction =
     };
 
 export type WalrusWithdrawStakeProgrammableTransaction =
+  | ProgrammableTransaction
+  | {
+      inputs: CallArg[] | TransactionBlockInput[];
+      transactions: TransactionType[];
+    };
+
+export type HashiProgrammableTransaction =
   | ProgrammableTransaction
   | {
       inputs: CallArg[] | TransactionBlockInput[];
@@ -182,6 +192,34 @@ export enum MethodNames {
    * @see https://docs.sui.io/concepts/sui-move-concepts/address-balance
    */
   RedeemFunds = '::coin::redeem_funds',
+  /**
+   * Hashi: builds the identifier of a Bitcoin outpoint from its txid and vout.
+   */
+  HashiUtxoId = '::utxo::utxo_id',
+  /**
+   * Hashi: builds a Bitcoin UTXO value from an outpoint, an amount in satoshis and an optional recipient.
+   */
+  HashiUtxo = '::utxo::utxo',
+  /**
+   * Hashi: registers a Bitcoin deposit so that hBTC is minted to the recipient once it is confirmed.
+   */
+  HashiDeposit = '::deposit::deposit',
+  /**
+   * Hashi: escrows hBTC against a Bitcoin address to withdraw BTC.
+   */
+  HashiRequestWithdrawal = '::withdraw::request_withdrawal',
+  /**
+   * Redeem funds from the address balance system into a Balance<T> value.
+   */
+  BalanceRedeemFunds = '::balance::redeem_funds',
+  /**
+   * Convert a Coin<T> into a Balance<T> value.
+   */
+  CoinIntoBalance = '::coin::into_balance',
+  /**
+   * Send a Coin<T> value to an address balance.
+   */
+  CoinSendFunds = '::coin::send_funds',
 }
 
 export interface SuiObjectInfo extends SuiObjectRef {

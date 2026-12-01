@@ -17,6 +17,11 @@ import { getBuilderFactory } from '../getBuilderFactory';
 import { Transaction as SuiTransaction } from '../../../src';
 import { SuiTransactionType } from '../../../src/lib/iface';
 import { ProgrammableTransaction } from '../../../src/lib/mystenlab/types';
+import { HashiTransaction } from '../../../src/lib';
+import { getHashiTestnetConfig } from '../../../src/lib/hashi/config';
+import { TransactionBlock } from '../../../src/lib/mystenlab/builder';
+import { toB64 } from '@mysten/bcs';
+import { testnetHashiObjectFields } from '../../resources/hashiObject';
 
 describe('Sui Custom Transaction Builder', () => {
   const coinName = 'tsui';
@@ -299,6 +304,80 @@ describe('Sui Custom Transaction Builder', () => {
         const rawTx = await tokenTransferRaw({ Sponsor: null });
         const tx = await customBuilder(rawTx, gasData).build();
         tx.toJson().gasData.owner.should.equal(gasData.owner);
+      });
+    });
+
+    describe('Hashi transactions with a gas owner other than the sender', () => {
+      const hashiRedeem = async (): Promise<HashiTransaction> =>
+        (await factory
+          .getHashiBuilder()
+          .sender(sender.address)
+          .gasData(gasData)
+          .hashiObject(testnetHashiObjectFields)
+          .redeem({ amountSats: '5000', btcAddress: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx' })
+          .fundsInAddressBalance('5000')
+          .build()) as HashiTransaction;
+
+      const sponsoredCustom = (rawTx: string) => {
+        const custom = factory.getCustomTransactionBuilder();
+        custom.type(SuiTransactionType.CustomTx);
+        custom.sender(sender.address);
+        custom.gasData(gasDataHavingDifferentOwner);
+        custom.rawTransaction(rawTx);
+        return custom;
+      };
+
+      it('should accept a Hashi redeem', async function () {
+        const rawTx = (await hashiRedeem()).toBroadcastFormat();
+        const tx = await sponsoredCustom(rawTx).build();
+        tx.toJson().gasData.owner.should.equal(gasDataHavingDifferentOwner.owner);
+      });
+
+      const extendedRedeem = async (extra: unknown): Promise<string> => {
+        const tx = await hashiRedeem();
+        const suiTx = tx.suiTransaction;
+        // HashiTransaction.setSuiTransaction rejects non-canonical transactions, so go through the base class
+        SuiTransaction.prototype.setSuiTransaction.call(tx, {
+          ...suiTx,
+          tx: { ...suiTx.tx, transactions: [...suiTx.tx.transactions, extra] as never },
+        });
+        return tx.toBroadcastFormat();
+      };
+
+      it('should reject a Hashi redeem extended to spend the GasCoin', async function () {
+        const rawTx = await extendedRedeem({
+          kind: 'TransferObjects',
+          objects: [{ kind: 'GasCoin' }],
+          address: { kind: 'Input', index: 0 },
+        });
+        await sponsoredCustom(rawTx)
+          .build()
+          .should.be.rejectedWith(/Invalid Hashi transaction/);
+      });
+
+      it('should reject a Hashi redeem extended with an unsupported MoveCall', async function () {
+        const rawTx = await extendedRedeem({
+          kind: 'MoveCall',
+          target: `0x${'ab'.repeat(32)}::evil::drain`,
+          typeArguments: [],
+          arguments: [],
+        });
+        await sponsoredCustom(rawTx)
+          .build()
+          .should.be.rejectedWith(/Invalid Hashi transaction/);
+      });
+
+      it('should reject a raw tx that mixes a Hashi call with an unsupported MoveCall', async function () {
+        const txBlock = new TransactionBlock();
+        txBlock.moveCall({ target: `${getHashiTestnetConfig().originalPackageId}::deposit::deposit`, arguments: [] });
+        txBlock.moveCall({ target: `0x${'ab'.repeat(32)}::evil::drain`, arguments: [] });
+        txBlock.setSender(sender.address);
+        txBlock.setGasOwner(gasData.owner);
+        txBlock.setGasPayment(gasData.payment);
+        txBlock.setGasPrice(gasData.price);
+        txBlock.setGasBudget(gasData.budget);
+        const rawTx = toB64(await txBlock.build());
+        await sponsoredCustom(rawTx).build().should.be.rejected();
       });
     });
 
