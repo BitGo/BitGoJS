@@ -138,6 +138,13 @@ describe('IrysCommitmentTransactionBuilder', function () {
       prehash.length.should.equal(32);
     });
 
+    it('should match the keccak256 of the empty RLP list', function () {
+      const prehash = builder.computePrehash(new Uint8Array([0xc0]));
+      Buffer.from(prehash)
+        .toString('hex')
+        .should.equal('1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347');
+    });
+
     it('should produce deterministic output', function () {
       const rlpEncoded = new Uint8Array([0xc8, 0x02, 0x01, 0x02, 0x03]);
       const hash1 = builder.computePrehash(rlpEncoded);
@@ -264,6 +271,11 @@ describe('IrysCommitmentTransactionBuilder', function () {
       const txId = IrysCommitmentTransactionBuilder.computeTxId(fakeSignature);
       txId.should.be.a.String();
       txId.length.should.be.greaterThan(0);
+    });
+
+    it('should match a known transaction ID', function () {
+      const txId = IrysCommitmentTransactionBuilder.computeTxId(new Uint8Array(65).fill(0xab));
+      txId.should.equal('27fdxkoPhCyRMCPrACXV3G37fzuMoxrgiftoRcQ8jaSC');
     });
 
     it('should produce deterministic output', function () {
