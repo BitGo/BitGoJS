@@ -1,4 +1,4 @@
-import { KeyType } from '@near-js/crypto-v2';
+import { KeyType } from '@near-js/crypto';
 import { TransactionType, TransactionExplanation as BaseTransactionExplanation } from '@bitgo/sdk-core';
 
 export interface TransactionExplanation extends BaseTransactionExplanation {

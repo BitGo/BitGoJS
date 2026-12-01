@@ -1,14 +1,14 @@
 import base58 from 'bs58';
 import { sha256 } from 'js-sha256';
-import { KeyType } from '@near-js/crypto-v2';
+import { KeyType } from '@near-js/crypto';
 import {
+  Action as TxAction,
   actionCreators,
   SCHEMA,
   Signature as NearSignature,
   SignedTransaction,
   Transaction as UnsignedTransaction,
 } from '@near-js/transactions';
-import { Action as TxAction } from '@near-js/transactions-v2';
 import { baseEncode } from '@near-js/utils';
 import { deserialize, serialize } from 'borsh';
 
