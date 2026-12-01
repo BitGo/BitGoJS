@@ -2178,34 +2178,40 @@ describe('verifyTransaction – confidential consolidation (FlushERC7984Forwarde
       result.should.equal(true);
     });
 
-    it('should verify a consolidation whose txHex is an unsigned EIP-1559 signable (TSS signableHex form)', async function () {
-      // The TSS txRequest flow passes unsignedTx.signableHex as txHex; lock in that both
-      // the builder round trip and ethers parseTransaction accept the unsigned forms.
-      const inner = buildConfidentialTransferByHandleCalldata(CONSOLIDATION_BASE_ADDRESS, CONSOLIDATION_HANDLE);
-      const calldata = wrapInCallFromParent(CTEST1_TOKEN_ADDRESS, inner);
-      const unsignedTx = {
-        type: 2,
-        chainId: 560048, // Hoodi
-        nonce: 1,
-        gasLimit: 200000,
-        maxFeePerGas: 1000000000,
-        maxPriorityFeePerGas: 1000000,
-        to: CONSOLIDATION_FORWARDER,
-        value: 0,
-        data: calldata,
-      };
-      const txHex = ethers.utils.serializeTransaction(unsignedTx);
-      const wallet = new Wallet(bitgo, coin, {
-        coinSpecific: { baseAddress: CONSOLIDATION_BASE_ADDRESS },
-      });
+    const feeMarketFormats = [
+      { name: 'an unsigned EIP-1559 signable', signed: false, unprefixed: false },
+      { name: 'a signed EIP-1559 transaction', signed: true, unprefixed: false },
+      { name: 'an unprefixed signed EIP-1559 transaction', signed: true, unprefixed: true },
+    ];
+    for (const { name, signed, unprefixed } of feeMarketFormats) {
+      it(`should verify a consolidation whose txHex is ${name}`, async function () {
+        const inner = buildConfidentialTransferByHandleCalldata(CONSOLIDATION_BASE_ADDRESS, CONSOLIDATION_HANDLE);
+        const tx = {
+          type: 2,
+          chainId: 560048, // Hoodi
+          nonce: 1,
+          gasLimit: 200000,
+          maxFeePerGas: 1000000000,
+          maxPriorityFeePerGas: 1000000,
+          to: CONSOLIDATION_FORWARDER,
+          value: 0,
+          data: wrapInCallFromParent(CTEST1_TOKEN_ADDRESS, inner),
+        };
+        const signer = new ethers.Wallet(ethers.utils.HDNode.fromExtendedKey(testData.PRIVATE_KEY).privateKey);
+        const serialized = signed ? await signer.signTransaction(tx) : ethers.utils.serializeTransaction(tx);
+        const txHex = unprefixed ? serialized.slice(2) : serialized;
+        const wallet = new Wallet(bitgo, coin, {
+          coinSpecific: { baseAddress: CONSOLIDATION_BASE_ADDRESS },
+        });
 
-      const result = await coin.verifyTransaction({
-        txParams: { type: 'consolidate' } as any,
-        txPrebuild: { consolidateId: 'abc123', txHex } as any,
-        wallet,
+        const result = await coin.verifyTransaction({
+          txParams: { type: 'consolidate' } as any,
+          txPrebuild: { consolidateId: 'abc123', txHex } as any,
+          wallet,
+        });
+        result.should.equal(true);
       });
-      result.should.equal(true);
-    });
+    }
 
     it('should reject an unsigned legacy EIP-155 signable at the pre-existing builder round trip', async function () {
       // The unsigned EIP-155 serialization (v = chainId, r = s = 0) is not parseable by

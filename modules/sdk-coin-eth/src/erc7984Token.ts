@@ -47,7 +47,7 @@ import {
   TransactionPrebuild,
 } from '@bitgo/abstract-eth';
 import { bip32 } from '@bitgo/secp256k1';
-import { ethers } from 'ethers';
+import { parse, type Transaction } from '@ethersproject/transactions';
 import { addHexPrefix } from 'ethereumjs-util';
 import * as _ from 'lodash';
 import { BigNumber } from 'bignumber.js';
@@ -683,7 +683,7 @@ export class Erc7984Token extends Eth {
     originalTxHex: string
   ): void {
     let originalTo: string | undefined;
-    let originalValue: ethers.BigNumber;
+    let originalValue: Transaction['value'];
     let tokenContractAddress: string;
     let parentAddress: string;
     let encryptedHandle: string;
@@ -695,9 +695,7 @@ export class Erc7984Token extends Eth {
       // addHexPrefix: TransactionBuilder.from() accepts unprefixed serialized txHex
       // (RAW_TX_HEX_REGEX), so a producer (e.g. a TSS serializedTxHex) may send it;
       // ethers v5 parseTransaction requires the 0x prefix. addHexPrefix is idempotent.
-      const originalTx: { to?: string; value: ethers.BigNumber; data?: string } = ethers.utils.parseTransaction(
-        addHexPrefix(originalTxHex)
-      );
+      const originalTx = parse(addHexPrefix(originalTxHex));
       originalTo = originalTx.to;
       originalValue = originalTx.value;
       const originalData: string = originalTx.data ?? '0x';

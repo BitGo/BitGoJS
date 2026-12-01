@@ -1,6 +1,8 @@
 import { InvalidParameterValueError, InvalidSignatureError } from '@bitgo/sdk-core';
 import { isValidEthAddress } from '../utils';
-import { joinSignature, solidityKeccak256, SigningKey } from 'ethers/lib/utils';
+import { joinSignature } from '@ethersproject/bytes';
+import { SigningKey } from '@ethersproject/signing-key';
+import { keccak256 as solidityKeccak256 } from '@ethersproject/solidity';
 import { BaseCoin } from '@bitgo/statics';
 
 export abstract class BaseNFTTransferBuilder {
