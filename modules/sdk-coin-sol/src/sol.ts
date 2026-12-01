@@ -84,6 +84,7 @@ import {
   AtaClose,
   AtaRecoverNested,
   ExtraAccountMeta,
+  StakingDeactivate,
   TransactionExplanation as SolLibTransactionExplanation,
 } from './lib/iface';
 import { InstructionBuilderTypes, MEMO_PROGRAM_PK } from './lib/constants';
@@ -718,6 +719,63 @@ export class Sol extends BaseCoin {
     }
   }
 
+  /**
+   * Whether the outputs of a staking transaction are only those its type produces: at most one. A deactivation has no
+   * output at all (full unstake, Jito unstake) or one, the rent that funds the new unstaking account of a partial
+   * unstake, and that output must go to that unstaking account. Anything else, such as a transfer to another address
+   * appended to a deactivation, is not an expected output.
+   */
+  private stakingOutputsAreExpected(transaction: Transaction, outputs: { address: string }[]): boolean {
+    if (outputs.length > 1) {
+      return false;
+    }
+    if (outputs.length === 0 || transaction.type !== TransactionType.StakingDeactivate) {
+      return true;
+    }
+    const deactivate = transaction
+      .toJson()
+      .instructionsData.find((instruction) => instruction.type === InstructionBuilderTypes.StakingDeactivate) as
+      | StakingDeactivate
+      | undefined;
+    return (
+      deactivate?.params.unstakingAddress !== undefined && outputs[0].address === deactivate.params.unstakingAddress
+    );
+  }
+
+  /**
+   * Compares the recipients of a Marinade unstake intent with the transfer the transaction makes. The transaction has
+   * no explained outputs (see getMarinadeUnstakeTransfer), so the transfer is the only thing the recipients can name:
+   * exactly one recipient, paid to the transfer's destination, for the transfer's amount, and not a token.
+   */
+  private verifyMarinadeUnstakeRecipient(
+    transfer: NonNullable<ReturnType<typeof getMarinadeUnstakeTransfer>>,
+    recipients: {
+      address: string;
+      amount: string | number;
+      tokenName?: string;
+      tokenAddress?: string;
+      programId?: string;
+    }[]
+  ): void {
+    if (recipients.length !== 1) {
+      throw new Error('Marinade unstake must have exactly one recipient');
+    }
+    const [recipient] = recipients;
+    if (
+      recipient.tokenName !== undefined ||
+      recipient.tokenAddress !== undefined ||
+      recipient.programId !== undefined
+    ) {
+      throw new Error('Marinade unstake recipient must not be a token transfer');
+    }
+    if (recipient.address !== transfer.toPubkey.toString()) {
+      throw new Error('Marinade unstake recipient does not match the transaction transfer');
+    }
+    if (!new BigNumber(String(recipient.amount)).isEqualTo(new BigNumber(transfer.lamports.toString()))) {
+      throw new Error('Marinade unstake recipient amount does not match the transaction transfer');
+    }
+  }
+
   async verifyTransaction(params: SolVerifyTransactionOptions): Promise<boolean> {
     // asset name to transfer amount map
     const totalAmount: Record<string, BigNumber> = {};
@@ -774,6 +832,20 @@ export class Sol extends BaseCoin {
     if (isConsolidationByTxParamsType && explainedTx.outputs.length === 0) {
       throw new Error('Consolidation transaction must contain at least one output');
     }
+    // A stake activation, a partial unstake (split + deactivate) and a claim (withdraw) each have one output, but their
+    // intent has no recipient to name: staking intents carry `recipients: []`, and the TSS signing step passes that on
+    // as an empty list, not as undefined. Comparing an empty list with that output can never match, so it is treated as
+    // "no recipients", exactly like a staking intent without a recipients field. That is allowed only while the
+    // outputs are the ones the transaction type itself produces (see stakingOutputsAreExpected): a deactivation may
+    // legitimately carry a transfer, so an extra output must still reach the strict comparison below. Every other
+    // transaction type keeps the strict comparison, and a non-empty list is still compared.
+    const isStakingWithoutRecipients =
+      (transaction.type === TransactionType.StakingActivate ||
+        transaction.type === TransactionType.StakingDeactivate ||
+        transaction.type === TransactionType.StakingWithdraw) &&
+      Array.isArray(txParams.recipients) &&
+      txParams.recipients.length === 0 &&
+      this.stakingOutputsAreExpected(transaction, explainedTx.outputs);
 
     // CustomTx-specific verification (CHALO-2055):
     //
@@ -795,11 +867,32 @@ export class Sol extends BaseCoin {
 
     // A Marinade unstake produces no explained outputs, so the only thing tying its transfer to this wallet
     // is the source. The source is the wallet root, not the fee payer, since sponsored fee payers exist.
-    if (transaction.type === TransactionType.StakingDeactivate) {
-      const marinadeTransfer = getMarinadeUnstakeTransfer(transaction.solTransaction.instructions);
-      if (marinadeTransfer && marinadeTransfer.fromPubkey.toString() !== walletRootAddress) {
-        throw new Error('Marinade unstake transfer must be sent from the wallet root address');
-      }
+    const marinadeUnstakeTransfer =
+      transaction.type === TransactionType.StakingDeactivate
+        ? getMarinadeUnstakeTransfer(transaction.solTransaction.instructions)
+        : undefined;
+    if (marinadeUnstakeTransfer && marinadeUnstakeTransfer.fromPubkey.toString() !== walletRootAddress) {
+      throw new Error('Marinade unstake transfer must be sent from the wallet root address');
+    }
+    // The intent of a Marinade unstake names the order address and amount it pays as its one recipient, but the
+    // transaction explains with no outputs, so the strict comparison below can never match it. Its transfer is
+    // compared with the recipient directly instead: a genuine Marinade unstake (see getMarinadeUnstakeTransfer) with a
+    // recipients list must carry exactly one recipient that is the transfer's destination and amount. A list that does
+    // not match is rejected here, and every other transaction type keeps the strict comparison.
+    const marinadeUnstakeRecipients =
+      marinadeUnstakeTransfer !== undefined && Array.isArray(txParams.recipients) && txParams.recipients.length > 0
+        ? txParams.recipients
+        : undefined;
+    const isMarinadeUnstakeWithRecipient = marinadeUnstakeRecipients !== undefined;
+    if (marinadeUnstakeTransfer && marinadeUnstakeRecipients) {
+      this.verifyMarinadeUnstakeRecipient(marinadeUnstakeTransfer, marinadeUnstakeRecipients);
+    }
+    // The PrepareForRevoke memo carries the user and the unstake amount, which the transfer checks above do not
+    // bind. The signing step hands the intent's memo in through txParams (resolveEffectiveTxParams), not through the
+    // top-level memo compared below, so compare it here whenever it is present.
+    const intentMemo = txParams.memo?.value;
+    if (marinadeUnstakeTransfer && intentMemo !== undefined && intentMemo !== explainedTx.memo) {
+      throw new Error('Marinade unstake memo does not match the transaction memo');
     }
 
     if (txParams.type === 'enabletoken' && verificationOptions?.verifyTokenEnablement) {
@@ -825,7 +918,9 @@ export class Sol extends BaseCoin {
       txParams.recipients !== undefined &&
       !isTokenEnablementTx &&
       !isCloseAssociatedTokenAccountTx &&
-      !isConsolidationByTxParamsType
+      !isConsolidationByTxParamsType &&
+      !isStakingWithoutRecipients &&
+      !isMarinadeUnstakeWithRecipient
     ) {
       const filteredRecipients = txParams.recipients?.map((recipient) =>
         _.pick(recipient, ['address', 'amount', 'tokenName', 'tokenAddress', 'programId'])
@@ -938,7 +1033,9 @@ export class Sol extends BaseCoin {
       txParams.recipients &&
       !isTokenEnablementTx &&
       !isCloseAssociatedTokenAccountTx &&
-      !isConsolidationByTxParamsType
+      !isConsolidationByTxParamsType &&
+      !isStakingWithoutRecipients &&
+      !isMarinadeUnstakeWithRecipient
     ) {
       for (const recipients of txParams.recipients) {
         // totalAmount based on each token

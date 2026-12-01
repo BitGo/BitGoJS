@@ -46,6 +46,7 @@ import {
   tofcAdaToken,
   ofcCantonToken,
   tofcCantonToken,
+  OfcCoin,
 } from '../ofc';
 import { UnderlyingAsset, CoinKind, CoinFeature } from '../base';
 
@@ -58,7 +59,15 @@ import {
 } from '../coinFeatures';
 
 export const ofcCoins = [
-  ofc('837f0cab-cad1-4510-a8e4-f2c60e1a8760', 'ofcusd', 'USD', 2, UnderlyingAsset.USD, CoinKind.FIAT),
+  ofc(
+    '837f0cab-cad1-4510-a8e4-f2c60e1a8760',
+    'ofcusd',
+    'USD',
+    2,
+    UnderlyingAsset.USD,
+    CoinKind.FIAT,
+    OfcCoin.DEFAULT_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA)
+  ),
   ofc('798f2a7c-23fd-4e16-9fe5-6bf47ca438a0', 'ofceur', 'Euro', 2, UnderlyingAsset.EUR, CoinKind.FIAT),
   ofc('f37bbb72-adfe-4d06-90dc-afd0aa34aadd', 'ofcgbp', 'Pound Sterling', 2, UnderlyingAsset.GBP, CoinKind.FIAT),
   ofc('5d6ec3ce-b06f-4233-ad8c-27860e2d3cf9', 'ofcinr', 'Indian Rupee', 2, UnderlyingAsset.INR, CoinKind.FIAT),

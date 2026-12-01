@@ -640,6 +640,9 @@ const custodyFeatures: Record<string, { features: CoinFeature[] }> = {
   },
 };
 
+// Coins intentionally not offered under BitGo India custody (CECHO-2954)
+const coinsExcludedFromBitGoIndia = ['dash', 'tdash'];
+
 const coinsWithExcludedFeatures: Record<string, { features: CoinFeature[] }> = {
   'eth:deuro': {
     features: [
@@ -1109,9 +1112,11 @@ coins.forEach((coin, coinName) => {
       it(`should return true for CUSTODY_BITGO_TRUST ${coin.family} coin feature`, () => {
         coin.features.includes(CoinFeature.CUSTODY_BITGO_TRUST).should.eql(true);
       });
-      it(`should return true for CUSTODY_BITGO_INDIA ${coin.family} coin feature`, () => {
-        coin.features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(true);
-      });
+      if (!coinsExcludedFromBitGoIndia.includes(coin.name)) {
+        it(`should return true for CUSTODY_BITGO_INDIA ${coin.family} coin feature`, () => {
+          coin.features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(true);
+        });
+      }
     } else if (coin.family === CoinFamily.FLRP) {
       it('does not require custody', () => {
         coin.features.includes(CoinFeature.CUSTODY).should.eql(false);
@@ -1172,6 +1177,23 @@ describe('WTGXX Trust-only custody', () => {
       nonTrustCustodyFeatures.forEach((feature) => {
         coin.features.includes(feature).should.eql(false);
       });
+    });
+  });
+});
+
+describe('June 18 batch BitGo Singapore gating', () => {
+  [
+    'hoodeth:spcx',
+    'ofchoodeth:spcx',
+    'tempo:syrupusdc',
+    'ofctempo:syrupusdc',
+    'tempo:stcusd',
+    'ofctempo:stcusd',
+  ].forEach((name) => {
+    it(`${name} is not offered by BitGo Singapore but remains offered by BitGo Trust`, function () {
+      const coin = coins.get(name);
+      coin.features.includes(CoinFeature.CUSTODY_BITGO_SINGAPORE).should.eql(false);
+      coin.features.includes(CoinFeature.CUSTODY_BITGO_TRUST).should.eql(true);
     });
   });
 });
@@ -1384,6 +1406,24 @@ describe('ZEC RedPallas otherSupportedKeyCurves (shielded pool DKG)', () => {
   it('TSS should be gated for ZEC only', () => {
     coins.get('tzec').features.includes(CoinFeature.TSS_SUPPORT_GATED).should.eql(false);
     coins.get('zec').features.includes(CoinFeature.TSS_SUPPORT_GATED).should.eql(true);
+  });
+
+  it('privacy coins zec, dash and their testnets should not be available for BitGo India custody', () => {
+    ['zec', 'tzec', 'dash', 'tdash', 'ofczec', 'ofcdash'].forEach((coinName) => {
+      coins.get(coinName).features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(false);
+    });
+  });
+
+  it('sol:gobucks and ofcsol:gobucks should not be available for BitGo India custody', () => {
+    ['sol:gobucks', 'ofcsol:gobucks'].forEach((coinName) => {
+      coins.get(coinName).features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(false);
+    });
+  });
+
+  it('USD, TokenFi and generic NFT placeholders should not be available for BitGo India custody', () => {
+    ['ofcusd', 'token', 'ofctoken', 'erc721:token', 'erc1155:token', 'erc1155:polygontoken'].forEach((coinName) => {
+      coins.get(coinName).features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(false, coinName);
+    });
   });
 
   it('coins without an explicit otherSupportedKeyCurves should leave it undefined', () => {

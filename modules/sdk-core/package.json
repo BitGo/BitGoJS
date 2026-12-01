@@ -40,7 +40,7 @@
     ]
   },
   "dependencies": {
-    "@bitgo/public-types": "7.1.0",
+    "@bitgo/public-types": "7.6.0",
     "@bitgo/sdk-lib-mpc": "^11.7.1",
     "@bitgo/sdk-lib-safes": "^1.11.2",
     "@bitgo/secp256k1": "^1.11.1",

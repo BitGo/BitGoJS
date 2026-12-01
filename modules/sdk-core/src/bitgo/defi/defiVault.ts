@@ -26,15 +26,46 @@ import { BitGoBase } from '../bitgoBase';
 import { decodeWithCodec } from '../utils';
 
 /**
- * Error thrown when a concurrent active deposit already exists for the (wallet, vault) pair.
+ * Error thrown when a concurrent active deposit already exists for the
+ * (wallet, vault) pair.
+ *
+ * Carries everything needed to resume seamlessly — catch it and call
+ * {@link DefiVault.resumeDeposit} with the error's own fields, no extra
+ * API calls:
+ *
+ * ```ts
+ * try {
+ *   result = await wallet.defi.depositToVault({ vaultId, amount, walletPassphrase });
+ * } catch (e) {
+ *   if (e instanceof ActiveOperationExistsError) {
+ *     // same amount already in flight → finish it; different amount → ask the user
+ *     result = await wallet.defi.resumeDeposit({
+ *       operationId: e.operationId,
+ *       vaultId: e.vaultId,
+ *       walletPassphrase,
+ *     });
+ *   } else {
+ *     throw e;
+ *   }
+ * }
+ * ```
+ *
+ * The result has the standard deposit shape either way, so the caller's flow
+ * is identical for fresh and resumed deposits.
  */
 export class ActiveOperationExistsError extends Error {
   public readonly operationId: string;
+  /** The vault the in-flight operation belongs to. */
+  public readonly vaultId: string;
+  /** The in-flight amount, to compare against what the user asked for. */
+  public readonly assetAmount: string;
 
-  constructor(operationId: string) {
-    super(`An active deposit operation already exists: ${operationId}`);
+  constructor(params: { operationId: string; vaultId: string; assetAmount: string }) {
+    super(`An active deposit operation already exists: ${params.operationId}`);
     this.name = 'ActiveOperationExistsError';
-    this.operationId = operationId;
+    this.operationId = params.operationId;
+    this.vaultId = params.vaultId;
+    this.assetAmount = params.assetAmount;
   }
 }
 
@@ -122,6 +153,7 @@ export class DefiVault implements IDefiVault {
     if (!params.amount) {
       throw new Error('amount is required');
     }
+    this.assertDeFiSupportedWallet();
 
     const protocol = await this.getVaultProtocol({ vaultId: params.vaultId });
 
@@ -158,16 +190,24 @@ export class DefiVault implements IDefiVault {
    * calls (approve + deposit) and returns the operationId that links them.
    */
   private async depositToErc4626Vault(params: DepositToVaultOptions): Promise<Erc4626DepositResult> {
-    // TODO(CGD-1709): Re-enable active operation pre-flight check once the
-    // defi-service operations endpoint is deployed and returning active state.
-    // const activeOps: DefiOperationListResult = await this.bitgo
-    //   .get(this.bitgo.microservicesUrl(this.operationsUrl()))
-    //   .query({ vaultId: params.vaultId, state: 'active' })
-    //   .result();
-    //
-    // if (activeOps.items && activeOps.items.length > 0) {
-    //   throw new ActiveOperationExistsError(activeOps.items[0].operationId);
-    // }
+    // Pre-flight: a still-pending DEPOSIT for this wallet+vault means a
+    // partially-completed (or in-flight) deposit — hand the caller everything
+    // needed to resume it seamlessly (see ActiveOperationExistsError). A
+    // pending WITHDRAW must not block a deposit, hence the type filter.
+    const activeOps = await this.listOperations({
+      vaultId: params.vaultId,
+      walletId: this.wallet.id(),
+      state: 'pending',
+      type: 'DEPOSIT',
+    });
+    if (activeOps.operations.length > 0) {
+      const op = activeOps.operations[0];
+      throw new ActiveOperationExistsError({
+        operationId: op.operationId,
+        vaultId: op.vaultId,
+        assetAmount: op.assetAmount,
+      });
+    }
 
     // Step 1: Approve txRequest via sendMany
     const approveResult = await this.wallet.sendMany({
@@ -197,6 +237,8 @@ export class DefiVault implements IDefiVault {
       ...(params.walletPassphrase ? { walletPassphrase: params.walletPassphrase } : {}),
     });
     const depositTxRequestId = this.extractTxRequestId(depositResult);
+    const approvePendingApprovalId = this.extractPendingApprovalId(approveResult);
+    const depositPendingApprovalId = this.extractPendingApprovalId(depositResult);
 
     return {
       operationId,
@@ -204,29 +246,78 @@ export class DefiVault implements IDefiVault {
         approve: approveTxRequestId,
         deposit: depositTxRequestId,
       },
+      ...((approvePendingApprovalId || depositPendingApprovalId) && {
+        pendingApprovalIds: {
+          ...(approvePendingApprovalId && { approve: approvePendingApprovalId }),
+          ...(depositPendingApprovalId && { deposit: depositPendingApprovalId }),
+        },
+      }),
     };
   }
 
   /**
    * Resume a partially-completed deposit. Call this when the SDK process died
-   * between the approve and deposit txRequest creation.
+   * between the approve and deposit txRequest creation, or catch
+   * {@link ActiveOperationExistsError} from {@link depositToVault} and pass
+   * its fields straight through.
+   *
+   * Idempotent: for an operation that is already fully created (both legs
+   * issued — e.g. a crash after both sendMany calls, still awaiting
+   * approvals or on-chain confirmation), returns the existing leg ids
+   * without issuing another deposit. Only an operation with no approve leg
+   * at all is unrecoverable client-side and throws.
+   *
+   * Known limitation: the fully-created path returns leg ids only — the
+   * operation record carries no pending-approval ids, so no
+   * `pendingApprovalIds` are returned even when the legs are gated; callers
+   * discover pending approvals via the wallet's pending-approval listing.
    *
    * @param params.operationId - the operationId from the original depositToVault call
+   * @param params.vaultId - the vault the operation belongs to (from the original call
+   *   or from ActiveOperationExistsError)
    * @param params.walletPassphrase - required for hot wallets, omit for custody
    */
   async resumeDeposit(params: ResumeDepositOptions): Promise<DepositResult> {
-    if (!params.operationId) {
-      throw new Error('operationId is required');
+    if (!params.vaultId || !params.operationId) {
+      throw new Error('vaultId and operationId are required');
     }
+    this.assertDeFiSupportedWallet();
 
     // Fetch the operation to get the vault and amount details
-    const operation = await this.getOperation({ operationId: params.operationId });
+    const operation = await this.getOperation({ vaultId: params.vaultId, operationId: params.operationId });
 
-    if (operation.associatedTxRequestId) {
-      throw new Error('Deposit txRequest already exists for this operation; nothing to resume');
+    if (operation.vaultId !== params.vaultId) {
+      throw new Error(`operation ${params.operationId} does not belong to vault ${params.vaultId}`);
     }
 
-    if (!operation.txRequestId) {
+    if (operation.state === 'cancelled') {
+      throw new Error(`operation ${params.operationId} is cancelled; nothing to resume`);
+    }
+
+    if (operation.walletId !== this.wallet.id()) {
+      throw new Error(`operation ${params.operationId} does not belong to wallet ${this.wallet.id()}`);
+    }
+
+    // defi-service links the legs to the operation as (verified live):
+    // associatedTxRequestId = the approve leg (set as soon as the approve leg
+    // is created); txRequestId = the deposit leg (null until it is issued).
+    const approveTxRequestId = operation.associatedTxRequestId;
+    const depositTxRequestId = operation.txRequestId;
+
+    if (depositTxRequestId && approveTxRequestId) {
+      // Fully created already (crash after both sendMany calls, or the legs
+      // are simply awaiting approvals/on-chain confirmation) — resume must
+      // converge to the standard result shape, not dead-end.
+      return {
+        operationId: params.operationId,
+        txRequestIds: {
+          approve: approveTxRequestId,
+          deposit: depositTxRequestId,
+        },
+      };
+    }
+
+    if (!approveTxRequestId) {
       throw new Error('Approve txRequest not found for this operation; cannot resume');
     }
 
@@ -241,59 +332,71 @@ export class DefiVault implements IDefiVault {
       ...(params.walletPassphrase ? { walletPassphrase: params.walletPassphrase } : {}),
     });
 
+    const depositPendingApprovalId = this.extractPendingApprovalId(depositResult);
+
     return {
       operationId: params.operationId,
       txRequestIds: {
-        approve: operation.txRequestId,
+        approve: approveTxRequestId,
         deposit: this.extractTxRequestId(depositResult),
       },
+      ...(depositPendingApprovalId && { pendingApprovalIds: { deposit: depositPendingApprovalId } }),
     };
   }
 
   /**
-   * Get the current state of a DeFi operation.
+   * Get the current state of a DeFi operation from the vault-scoped
+   * defi-service route.
    *
+   * @param params.vaultId - the vault the operation belongs to
    * @param params.operationId - the operation to retrieve
    */
   async getOperation(params: GetOperationOptions): Promise<DefiOperation> {
-    if (!params.operationId) {
-      throw new Error('operationId is required');
+    if (!params.vaultId || !params.operationId) {
+      throw new Error('vaultId and operationId are required');
     }
 
-    return await this.bitgo.get(this.bitgo.microservicesUrl(this.operationsUrl() + '/' + params.operationId)).result();
+    return await this.bitgo
+      .get(this.bitgo.microservicesUrl(`${this.operationsUrl(params.vaultId)}/${params.operationId}`))
+      .set('enterprise-id', this.wallet.toJSON().enterprise)
+      .result();
   }
 
   /**
-   * List operations for a vault filtered by walletId.
+   * List operations for a vault from the vault-scoped defi-service route.
    *
    * @param params.vaultId - vault to list operations for
-   * @param params.state - optional state filter
+   * @param params.walletId - optional wallet filter
+   * @param params.state - optional state filter (pending | completed | cancelled)
    * @param params.type - optional type filter (DEPOSIT | WITHDRAW)
    * @param params.limit - page size
-   * @param params.cursor - pagination cursor
+   * @param params.nextCursor - pagination cursor from a previous response
    */
   async listOperations(params: ListOperationsOptions): Promise<DefiOperationListResult> {
     if (!params.vaultId) {
       throw new Error('vaultId is required');
     }
 
-    const query: Record<string, string | number> = {
-      vaultId: params.vaultId,
-    };
+    const query: Record<string, string | number> = {};
+    if (params.walletId) query.walletId = params.walletId;
     if (params.state) query.state = params.state;
     if (params.type) query.type = params.type;
     if (params.limit) query.limit = params.limit;
-    if (params.cursor) query.cursor = params.cursor;
+    if (params.nextCursor) query.nextCursor = params.nextCursor;
 
-    return await this.bitgo.get(this.bitgo.microservicesUrl(this.operationsUrl())).query(query).result();
+    return await this.bitgo
+      .get(this.bitgo.microservicesUrl(this.operationsUrl(params.vaultId)))
+      .query(query)
+      .set('enterprise-id', this.wallet.toJSON().enterprise)
+      .result();
   }
 
   /**
    * Withdraw vault shares from a DeFi vault.
    *
    * Issues a single sendMany call (defiWithdraw) and returns the operationId
-   * and txRequestId. The state machine for withdrawal is simpler than deposit:
-   * CREATED → WITHDRAW_TX_REQUESTED → WITHDRAW_SIGNED → WITHDRAW_CONFIRMED → COMPLETED
+   * and txRequestId. The operation the caller observes transitions through the
+   * API states `pending → completed | cancelled` (lowercase).
    *
    * @param params.vaultId - DeFi-service vault identifier
    * @param params.amount - amount in base units of the vault share token
@@ -306,6 +409,7 @@ export class DefiVault implements IDefiVault {
     if (!params.amount) {
       throw new Error('amount is required');
     }
+    this.assertDeFiSupportedWallet();
 
     const withdrawResult = await this.wallet.sendMany({
       type: 'defiWithdraw',
@@ -323,7 +427,8 @@ export class DefiVault implements IDefiVault {
       throw new Error('operationId not found in withdraw txRequest response');
     }
 
-    return { operationId, txRequestId };
+    const pendingApprovalId = this.extractPendingApprovalId(withdrawResult);
+    return { operationId, txRequestId, ...(pendingApprovalId && { pendingApprovalId }) };
   }
 
   /**
@@ -368,6 +473,9 @@ export class DefiVault implements IDefiVault {
    * tracking arrives in milestone M5.
    */
   private async sendWrapIntent(type: 'wrapNative' | 'unwrapNative', params: WrapOptions): Promise<WrapResult> {
+    // Cold wallets can neither sign client-side nor be signed server-side —
+    // reject before the amount/EVM validation or any network call.
+    this.assertDeFiSupportedWallet();
     const vaultId = params.vaultId?.trim();
     if (!vaultId) {
       throw new Error('vaultId is required');
@@ -413,6 +521,32 @@ export class DefiVault implements IDefiVault {
       return sendManyResult.txRequestId as string;
     }
     throw new Error('txRequestId not found in sendMany response');
+  }
+
+  /**
+   * DeFi vault flows require a wallet that can either sign client-side (hot
+   * TSS) or be signed server-side (custodial/custody). Cold wallets can do
+   * neither — reject before any network call. Read-only methods stay
+   * unguarded: inspecting positions from any wallet is harmless.
+   *
+   * Keys off wallet type only. The isCold boolean on wallet data must NOT be
+   * used: custodial wallets also report isCold: true (their keys are held in
+   * cold custody), yet they sign server-side and are fully supported.
+   */
+  private assertDeFiSupportedWallet(): void {
+    if (this.wallet.toJSON().type === 'cold') {
+      throw new Error('DeFi vault flows are not supported for cold wallets');
+    }
+  }
+
+  /**
+   * Extract the pendingApproval id from a sendMany result, if the leg was
+   * gated by wallet policy. Absent for un-gated legs — callers keep their
+   * exact un-gated result shape.
+   */
+  private extractPendingApprovalId(sendManyResult: Record<string, unknown>): string | undefined {
+    const pendingApproval = sendManyResult.pendingApproval as Record<string, unknown> | undefined;
+    return pendingApproval?.id as string | undefined;
   }
 
   /**
@@ -468,7 +602,7 @@ export class DefiVault implements IDefiVault {
     };
   }
 
-  private operationsUrl(): string {
-    return `/api/defi-service/v1/wallets/${this.wallet.id()}/operations`;
+  private operationsUrl(vaultId: string): string {
+    return `/api/defi-service/v1/vaults/${vaultId}/operations`;
   }
 }
