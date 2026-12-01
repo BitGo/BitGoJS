@@ -100,8 +100,9 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'cantonEndInvestorOnboardingCancel',
   'cantonEndInvestorOffboarding',
   'cantonParticipantOnboardingRequest',
-  // CIP-0127 create-lock: the lock-manager receiver is fixed and verified by Canton.verifyTransaction.
+  // CIP-0127 lock-manager requests: the lock-manager receiver is fixed and verified by Canton.verifyTransaction.
   'cantonGovernanceLockCreate',
+  'cantonGovernanceLockUnlock',
 
   'pledge',
 
@@ -118,6 +119,9 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   // SOL: authorize stake account — no transfer recipient.
   'authorize',
 ]);
+
+/** Canton CIP-0127 lock-manager intents whose stored intent the Canton verifier checks at signing. */
+const CANTON_GOVERNANCE_LOCK_INTENT_TYPES = new Set(['cantonGovernanceLockCreate', 'cantonGovernanceLockUnlock']);
 
 /**
  * DeFi vault intents: the kebab-case intentType WP persists → the camelCase
@@ -237,11 +241,11 @@ export function resolveEffectiveTxParams(
     effectiveTxParams.executorPartyId = (txRequest.intent as PopulatedIntent).executorPartyId;
   }
 
-  // CIP-0127 create-lock is verified against the typed intent: Canton.verifyTransaction re-derives the memo, receiver
-  // and amount from it. Signing paths that carry no txParams must still reach that verifier.
+  // CIP-0127 lock requests are verified against the typed intent: Canton.verifyTransaction re-derives the memo,
+  // receiver and amount from it. Signing paths that carry no txParams must still reach that verifier.
   if (
     effectiveTxParams.cantonGovernanceLockIntent === undefined &&
-    (txRequest.intent as PopulatedIntent | undefined)?.intentType === 'cantonGovernanceLockCreate'
+    CANTON_GOVERNANCE_LOCK_INTENT_TYPES.has((txRequest.intent as PopulatedIntent | undefined)?.intentType ?? '')
   ) {
     effectiveTxParams.cantonGovernanceLockIntent = txRequest.intent;
   }

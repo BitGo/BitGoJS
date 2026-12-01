@@ -308,7 +308,7 @@ export interface TransactionParams {
   };
   /** External settlement executor party ID for Canton standing delegation intents. */
   executorPartyId?: string;
-  /** Persisted CIP-0127 create-lock intent (`cantonGovernanceLockCreate`) the Canton verifier checks the prepared transaction against. */
+  /** Persisted CIP-0127 lock intent (`cantonGovernanceLock*`) the Canton verifier checks the prepared transaction against. */
   cantonGovernanceLockIntent?: unknown;
   /** Canton split (fanout): number of equal-value holdings the selected unspents are split into. */
   numberOfSplits?: number;
