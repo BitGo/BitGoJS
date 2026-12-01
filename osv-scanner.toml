@@ -27,4 +27,12 @@ reason = "pacote DoS via addGitSha on malicious spec.rawSpec (CVE-2026-9496); tr
 id = "GHSA-fc5q-39xc-vjpf"
 reason = "picomatch ReDoS via single-branch repeated extglobs (CVE-2026-112366); no upstream fix available (last_affected: 4.0.7, latest release); transitive via anymatch, micromatch, readdirp, and tinyglobby — dev-time tooling only (jest/chokidar/vite glob chains), no published @bitgo/* package depends on picomatch; all glob patterns fed in are code-controlled build/test globs, never user-supplied. Re-evaluate on 2026-12-17: drop this exclusion if picomatch ships a patched release"
 
+[[IgnoredVulns]]
+id = "GHSA-x8j4-g9rr-8j87"
+reason = "react-router polynomial-time ReDoS in matchPath/matchRoutes trailing-slash handling (CVE-2026-139998); only fix is a major bump to 7.18.3 — no 6.x patch exists; resolved via root resolutions react-router/react-router-dom 6.30.4; enters only via cypress peer deps — dev/test tooling only, no published @bitgo/* package depends on react-router, no user-facing routing. Re-evaluate on 2027-01-15: drop this exclusion if a 6.x patch ships or cypress/react moves to router 7"
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+reason = "node-tar UnpackSync PEND/UNPEND imbalance stalls sync extraction after a failing entry (CVE-2026-140252); only fix is the 8.0 major — no 7.x patch exists; resolved via root resolutions **/tar 7.5.22; transitive via node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are build-time toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
 
