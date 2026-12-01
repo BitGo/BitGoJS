@@ -3588,18 +3588,6 @@
     "@emnapi/runtime" "^1.1.0"
     "@tybys/wasm-util" "^0.9.0"
 
-"@near-js/crypto-v2@npm:@near-js/crypto@2.2.6":
-  version "2.2.6"
-  resolved "https://registry.npmjs.org/@near-js/crypto/-/crypto-2.2.6.tgz#70d0047d7084228a22bd7a1a5193c92d434baf76"
-  integrity sha512-T93SW6XWgsd4QnXjeJ5zwLbY1H66K3jv49tdjzoZoiUmNBwwYL2adIJbhLBNutecjub0KZnmgiy3VNGTOZq4Ww==
-  dependencies:
-    "@near-js/types" "2.2.6"
-    "@near-js/utils" "2.2.6"
-    "@noble/curves" "1.8.1"
-    borsh "1.0.0"
-    randombytes "2.1.0"
-    secp256k1 "5.0.1"
-
 "@near-js/crypto@1.4.2":
   version "1.4.2"
   resolved "https://registry.npmjs.org/@near-js/crypto/-/crypto-1.4.2.tgz"
@@ -3607,18 +3595,6 @@
   dependencies:
     "@near-js/types" "0.3.1"
     "@near-js/utils" "1.1.0"
-    "@noble/curves" "1.8.1"
-    borsh "1.0.0"
-    randombytes "2.1.0"
-    secp256k1 "5.0.1"
-
-"@near-js/crypto@2.2.6":
-  version "2.2.6"
-  resolved "https://registry.npmjs.org/@near-js/crypto/-/crypto-2.2.6.tgz"
-  integrity sha512-T93SW6XWgsd4QnXjeJ5zwLbY1H66K3jv49tdjzoZoiUmNBwwYL2adIJbhLBNutecjub0KZnmgiy3VNGTOZq4Ww==
-  dependencies:
-    "@near-js/types" "2.2.6"
-    "@near-js/utils" "2.2.6"
     "@noble/curves" "1.8.1"
     borsh "1.0.0"
     randombytes "2.1.0"
@@ -3641,17 +3617,6 @@
     "@near-js/keystores" "0.2.2"
     "@noble/hashes" "1.3.3"
 
-"@near-js/transactions-v2@npm:@near-js/transactions@2.2.6":
-  version "2.2.6"
-  resolved "https://registry.npmjs.org/@near-js/transactions/-/transactions-2.2.6.tgz#f1d3e5d4aa493fd344922faf20cd021e79353579"
-  integrity sha512-eaog6sed2AzPd/RqZJU5xzNzUt11zOnv/vFHgYANweI5avPHeQBI6ArfXXY9i3KLpVTfog0928NdUmXXPWuGEA==
-  dependencies:
-    "@near-js/crypto" "2.2.6"
-    "@near-js/types" "2.2.6"
-    "@near-js/utils" "2.2.6"
-    "@noble/hashes" "1.7.1"
-    borsh "1.0.0"
-
 "@near-js/transactions@1.3.3":
   version "1.3.3"
   resolved "https://registry.npmjs.org/@near-js/transactions/-/transactions-1.3.3.tgz"
@@ -3669,11 +3634,6 @@
   resolved "https://registry.npmjs.org/@near-js/types/-/types-0.3.1.tgz"
   integrity sha512-8qIA7ynAEAuVFNAQc0cqz2xRbfyJH3PaAG5J2MgPPhD18lu/tCGd6pzYg45hjhtiJJRFDRjh/FUWKS+ZiIIxUw==
 
-"@near-js/types@2.2.6":
-  version "2.2.6"
-  resolved "https://registry.npmjs.org/@near-js/types/-/types-2.2.6.tgz"
-  integrity sha512-UfGGMez5JTnWPTyVP00VKYCHcrAmQjJsdR/qDgtvTMv91ZnpGKzqvxUgusqM74IJPtZJq36Avx1nXbWxovq83Q==
-
 "@near-js/utils@1.1.0":
   version "1.1.0"
   resolved "https://registry.npmjs.org/@near-js/utils/-/utils-1.1.0.tgz"
@@ -3681,16 +3641,6 @@
   dependencies:
     "@near-js/types" "0.3.1"
     "@scure/base" "^1.2.0"
-    depd "2.0.0"
-    mustache "4.0.0"
-
-"@near-js/utils@2.2.6":
-  version "2.2.6"
-  resolved "https://registry.npmjs.org/@near-js/utils/-/utils-2.2.6.tgz"
-  integrity sha512-hj9rE/urCix0oR46CxOSF7u4zsDFEUo97m00ci6Nxg9qgeqLs2SDknE7LcblKzn2kTKbHiFaVQ0wpNhzcAxCXQ==
-  dependencies:
-    "@near-js/types" "2.2.6"
-    "@scure/base" "^1.2.4"
     depd "2.0.0"
     mustache "4.0.0"
 
