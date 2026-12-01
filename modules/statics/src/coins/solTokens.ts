@@ -3,6 +3,7 @@ import { CoinFeature, UnderlyingAsset } from '../base';
 import {
   SOL_TOKEN_FEATURES,
   SOL_TOKEN_FEATURES_EXCLUDE_EUROPE,
+  SOL_TOKEN_FEATURES_EXCLUDE_INDIA,
   SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
   SOL_TOKEN_FEATURES_TRUST_ONLY,
   SOL_TOKEN_FEATURES_WITH_FRANKFURT,
@@ -4212,7 +4213,7 @@ export const solTokens = [
     '2ELq4S7AkesvVTuY7LQAi8WyYTiJTuQY6vHTwkgaUXdT',
     '2ELq4S7AkesvVTuY7LQAi8WyYTiJTuQY6vHTwkgaUXdT',
     UnderlyingAsset['sol:gobucks'],
-    SOL_TOKEN_FEATURES,
+    SOL_TOKEN_FEATURES_EXCLUDE_INDIA,
     ProgramID.Token2022ProgramId
   ),
   solToken(
