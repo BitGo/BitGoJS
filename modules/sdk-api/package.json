@@ -61,12 +61,6 @@
   "devDependencies": {
     "proxy-agent": "6.4.0"
   },
-  "overrides": {
-    "degenerator": "5.0.0"
-  },
-  "resolutions": {
-    "degenerator": "5.0.0"
-  },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c",
   "files": [
     "dist"
