@@ -4995,6 +4995,27 @@ export class Wallet implements IWallet {
         );
         break;
       }
+      case 'cantonGovernanceLockCreate': {
+        if (!params.cantonGovernanceLockParams) {
+          throw new Error('cantonGovernanceLockParams is required for cantonGovernanceLockCreate intent');
+        }
+        const { amount, ...lockParams } = params.cantonGovernanceLockParams;
+        // The intent carries the amount as a plain base-units string (the public-types contract); the
+        // shared { value, symbol } component shape is unwrapped here.
+        const amountString = typeof amount === 'string' ? amount : amount.value;
+        txRequest = await this.tssUtils!.prebuildTxWithIntent(
+          {
+            reqId,
+            intentType: 'cantonGovernanceLockCreate',
+            cantonGovernanceLockParams: { ...lockParams, amount: amountString },
+            sequenceId: params.sequenceId,
+            comment: params.comment,
+          },
+          apiVersion,
+          params.preview
+        );
+        break;
+      }
       case 'cantonCommand': {
         if (!params.cantonCommandParams) {
           throw new Error('cantonCommandParams is required for cantonCommand intent');

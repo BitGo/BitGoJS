@@ -14,7 +14,9 @@ import {
   TokenTransferRecipientParams,
 } from './tss/baseTypes';
 import { envRequiresBitgoPubGpgKeyConfig, isBitgoMpcPubKey } from '../tss/bitgoPubKeys';
+import { CantonGovernanceLockCreateIntent } from '@bitgo/public-types';
 import { coins, NetworkType } from '@bitgo/statics';
+import { decodeOrElse } from './decode';
 
 export interface MpcKeyShare {
   publicShare: string;
@@ -212,6 +214,37 @@ export abstract class MpcUtils {
       );
     }
 
+    if (params.intentType === 'cantonGovernanceLockCreate') {
+      assert(
+        baseCoin.getFamily() === 'canton',
+        `'cantonGovernanceLockCreate' intent is only supported for the canton coin family`
+      );
+      // The backend builds the protocol memo and selects input holdings; the client sends only the lock
+      // parameters. Decoding with the public-types codec rejects an invalid combination (for example a
+      // zero amount without merge) and any caller-supplied memo before a txRequest is created.
+      assert(
+        params.cantonGovernanceLockParams,
+        `'cantonGovernanceLockParams' is required for ${params.intentType} intent`
+      );
+      const { lockKind, lockSubject, amount, merge } = params.cantonGovernanceLockParams;
+      decodeOrElse(
+        'CantonGovernanceLockCreateIntent',
+        CantonGovernanceLockCreateIntent,
+        {
+          intentType: params.intentType,
+          lockKind,
+          lockSubject,
+          amount,
+          merge,
+          sequenceId: params.sequenceId,
+          comment: params.comment,
+        },
+        (errors) => {
+          throw new Error(`invalid cantonGovernanceLockCreate intent: ${errors}`);
+        }
+      );
+    }
+
     if (params.intentType === 'finalizeUnwrap') {
       // WP auto-creates finalizeUnwrap at READY_TO_FINALIZE (CHALO-1139); the client
       // only signs the WP-created txnRequest — there is no client-side create path.
@@ -240,6 +273,7 @@ export abstract class MpcUtils {
         'cantonEndInvestorOnboardingCancel',
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
+        'cantonGovernanceLockCreate',
         'defi-approve',
         'defi-deposit',
         'defi-withdraw',

@@ -4,7 +4,6 @@ import {
   CantonGovernanceLockUnlockIntent,
 } from '@bitgo/public-types';
 import { decodeOrElse } from '@bitgo/sdk-core';
-import BigNumber from 'bignumber.js';
 
 export const CIP_0127_LOCK_MANAGER_PARTY =
   'cip-127_lock-manager::1220000000000000000000000000000000000000000000000000000000000000abcd';
@@ -160,9 +159,4 @@ export function expectedGovernanceLockTransfer(input: unknown): ExpectedGovernan
     default:
       throw new Error('unsupported governance lock intent type');
   }
-}
-
-/** Converts a CC amount into Canton atomic units (10 decimals). */
-export function cantonAmountToAtomicUnits(amount: string): string {
-  return new BigNumber(amount).times(new BigNumber(10).pow(10)).toFixed(0);
 }
