@@ -843,7 +843,8 @@ export const solTokens = [
     'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH',
     'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH',
     UnderlyingAsset.CASH,
-    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN],
+    ProgramID.Token2022ProgramId
   ),
   solToken(
     'ee788c01-dfd6-4192-8636-c237ef49e2d6',
