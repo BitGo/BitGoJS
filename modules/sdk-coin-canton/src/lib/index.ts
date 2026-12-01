@@ -9,6 +9,7 @@ export { AllocationRequestBuilder } from './allocationRequestBuilder';
 export { BroadridgeSettlementAuthorizationBuilder } from './broadridgeSettlementAuthorizationBuilder';
 export { GovernanceLockBuilder } from './governanceLockBuilder';
 export { GovernanceLockCreateBuilder } from './governanceLockCreateBuilder';
+export { GovernanceLockProvisionalUnlockBuilder } from './governanceLockProvisionalUnlockBuilder';
 export { GovernanceLockUnlockBuilder } from './governanceLockUnlockBuilder';
 export * from './governanceLock';
 export { EndInvestorOnboardingOfferBuilder } from './endInvestorOnboardingOfferBuilder';

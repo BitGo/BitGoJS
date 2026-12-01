@@ -1,4 +1,8 @@
-import { CantonGovernanceLockCreateIntent, CantonGovernanceLockUnlockIntent } from '@bitgo/public-types';
+import {
+  CantonGovernanceLockCreateIntent,
+  CantonGovernanceLockProvisionalUnlockIntent,
+  CantonGovernanceLockUnlockIntent,
+} from '@bitgo/public-types';
 import { decodeOrElse } from '@bitgo/sdk-core';
 import BigNumber from 'bignumber.js';
 
@@ -9,6 +13,7 @@ export const CIP_0127_LOCK_MANAGER_PARTY =
 export const CANTON_GOVERNANCE_LOCK_INTENT_TYPES: readonly string[] = [
   'cantonGovernanceLockCreate',
   'cantonGovernanceLockUnlock',
+  'cantonGovernanceLockProvisionalUnlock',
 ];
 
 /** A regular unlock must start vesting in the future, but no more than 24 hours ahead. */
@@ -87,6 +92,23 @@ export function parseCantonGovernanceLockUnlockIntent(
   return intent;
 }
 
+/**
+ * Decodes an untrusted provisional FA unlock intent. Provisional locks return immediately with no vesting,
+ * so the codec requires `lockKind` to be `provisional-fa-lock` and rejects any `vestingStartTime`.
+ */
+export function parseCantonGovernanceLockProvisionalUnlockIntent(
+  input: unknown
+): CantonGovernanceLockProvisionalUnlockIntent {
+  const intent = decodeOrElse(
+    'CantonGovernanceLockProvisionalUnlockIntent',
+    CantonGovernanceLockProvisionalUnlockIntent,
+    input,
+    invalidIntent
+  );
+  assertLockSubject(intent.lockKind, intent.lockSubject);
+  return intent;
+}
+
 /** Canonical CIP-0127 memo, stored in the TSv1 metadata key `splice.lfdecentralizedtrust.org/reason`. */
 export function buildCantonGovernanceLockCreateMemo(intent: CantonGovernanceLockCreateIntent): string {
   return `cip-127/memo:request=create-lock&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`;
@@ -100,13 +122,21 @@ export function buildCantonGovernanceLockUnlockMemo(intent: CantonGovernanceLock
   );
 }
 
+/** Same request as a regular unlock but with no `vesting-start-time`: the funds return immediately. */
+export function buildCantonGovernanceLockProvisionalUnlockMemo(
+  intent: CantonGovernanceLockProvisionalUnlockIntent
+): string {
+  return (
+    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${intent.unlockAmount}` +
+    `&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`
+  );
+}
+
 /** What the prepared TSv1 transfer must carry for a lock intent. */
 export interface ExpectedGovernanceLockTransfer {
   /** Transfer amount in CC. */
   amount: string;
   memo: string;
-  /** A zero-value transfer selects no input holdings. */
-  zeroValue: boolean;
 }
 
 /** Decodes any supported lock intent and derives the transfer the prepared transaction must match. */
@@ -116,16 +146,16 @@ export function expectedGovernanceLockTransfer(input: unknown): ExpectedGovernan
       // Network enablement of provisional FA locks is enforced where the intent is built; here the
       // intent is only the reference the prepared transaction is compared against.
       const intent = parseCantonGovernanceLockCreateIntent(input, { allowProvisionalFaLock: true });
-      return {
-        amount: intent.amount,
-        memo: buildCantonGovernanceLockCreateMemo(intent),
-        zeroValue: intent.merge === true,
-      };
+      return { amount: intent.amount, memo: buildCantonGovernanceLockCreateMemo(intent) };
     }
     case 'cantonGovernanceLockUnlock': {
       // The vesting window was enforced when the request was built; signing happens later.
       const intent = parseCantonGovernanceLockUnlockIntent(input, { checkVestingWindow: false });
-      return { amount: '0', memo: buildCantonGovernanceLockUnlockMemo(intent), zeroValue: true };
+      return { amount: '0', memo: buildCantonGovernanceLockUnlockMemo(intent) };
+    }
+    case 'cantonGovernanceLockProvisionalUnlock': {
+      const intent = parseCantonGovernanceLockProvisionalUnlockIntent(input);
+      return { amount: '0', memo: buildCantonGovernanceLockProvisionalUnlockMemo(intent) };
     }
     default:
       throw new Error('unsupported governance lock intent type');

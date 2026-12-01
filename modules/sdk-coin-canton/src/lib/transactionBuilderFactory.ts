@@ -13,6 +13,7 @@ import { BroadridgeSettlementAuthorizationBuilder } from './broadridgeSettlement
 import { CantonCommandBuilder } from './cantonCommandBuilder';
 import { CantonGovernanceLockCreateValidationOptions } from './governanceLock';
 import { GovernanceLockCreateBuilder } from './governanceLockCreateBuilder';
+import { GovernanceLockProvisionalUnlockBuilder } from './governanceLockProvisionalUnlockBuilder';
 import { GovernanceLockUnlockBuilder } from './governanceLockUnlockBuilder';
 import { EndInvestorOnboardingOfferBuilder } from './endInvestorOnboardingOfferBuilder';
 import { CosignDelegationAcceptBuilder } from './cosignDelegationAcceptBuilder';
@@ -131,6 +132,13 @@ export class TransactionBuilderFactory extends BaseTransactionBuilderFactory {
 
   getGovernanceLockUnlockBuilder(tx?: Transaction): GovernanceLockUnlockBuilder {
     return TransactionBuilderFactory.initializeBuilder(tx, new GovernanceLockUnlockBuilder(this._coinConfig));
+  }
+
+  getGovernanceLockProvisionalUnlockBuilder(tx?: Transaction): GovernanceLockProvisionalUnlockBuilder {
+    return TransactionBuilderFactory.initializeBuilder(
+      tx,
+      new GovernanceLockProvisionalUnlockBuilder(this._coinConfig)
+    );
   }
 
   getEndInvestorOnboardingOfferBuilder(tx?: Transaction): EndInvestorOnboardingOfferBuilder {
