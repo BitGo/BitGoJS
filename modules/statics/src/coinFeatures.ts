@@ -32,6 +32,10 @@ export const ACCOUNT_COIN_DEFAULT_FEATURES = [
   CoinFeature.CUSTODY_BITGO_INDIA,
 ];
 
+export const ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_INDIA = ACCOUNT_COIN_DEFAULT_FEATURES.filter(
+  (feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA
+);
+
 export const ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE = ACCOUNT_COIN_DEFAULT_FEATURES.filter(
   (feature) => feature !== CoinFeature.CUSTODY_BITGO_SINGAPORE
 );
@@ -332,6 +336,9 @@ export const SOL_TOKEN_FEATURES = [
 export const SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE = SOL_TOKEN_FEATURES.filter(
   (feature) => feature !== CoinFeature.CUSTODY_BITGO_SINGAPORE
 );
+export const SOL_TOKEN_FEATURES_EXCLUDE_INDIA = SOL_TOKEN_FEATURES.filter(
+  (feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA
+);
 export const SOL_TOKEN_FEATURES_TRUST_ONLY = SOL_TOKEN_FEATURES.filter(
   (feature) => feature === CoinFeature.CUSTODY_BITGO_TRUST || !BITGO_CUSTODY_JURISDICTIONS.includes(feature)
 );
@@ -529,6 +536,11 @@ export const TOKEN_FEATURES_WITH_NY_GERMANY_FRANKFURT = [
   CoinFeature.CUSTODY_BITGO_NEW_YORK,
   CoinFeature.CUSTODY_BITGO_GERMANY,
   CoinFeature.CUSTODY_BITGO_FRANKFURT,
+];
+// Matches the default erc20 feature set (AccountCoin.DEFAULT_FEATURES + BULK_TRANSACTION) without BitGo India custody
+export const ERC20_TOKEN_FEATURES_EXCLUDE_INDIA = [
+  ...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_INDIA,
+  CoinFeature.BULK_TRANSACTION,
 ];
 export const GENERIC_TOKEN_FEATURES = [
   CoinFeature.ACCOUNT_MODEL,
