@@ -75,6 +75,7 @@ describe('recipientUtils', function () {
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
         'cantonGovernanceLockCreate',
+        'cantonGovernanceLockUnlock',
         'pledge',
         // Avalanche / Flare cross-chain atomic imports
         'import',
@@ -108,6 +109,22 @@ describe('recipientUtils', function () {
         undefined
       );
       assert.strictEqual(result.type, 'cantonGovernanceLockCreate');
+      assert.deepStrictEqual(result.cantonGovernanceLockIntent, intent);
+    });
+
+    it('propagates the persisted CIP-0127 regular unlock intent', function () {
+      const intent = {
+        intentType: 'cantonGovernanceLockUnlock',
+        lockKind: 'fa-lock',
+        lockSubject: 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158',
+        unlockAmount: '5000',
+        vestingStartTime: '2026-12-02T00:00:00.000Z',
+      };
+      const result = resolveEffectiveTxParams(
+        makeTxRequest({ intent: intent as unknown as PopulatedIntent }),
+        undefined
+      );
+      assert.strictEqual(result.type, 'cantonGovernanceLockUnlock');
       assert.deepStrictEqual(result.cantonGovernanceLockIntent, intent);
     });
 

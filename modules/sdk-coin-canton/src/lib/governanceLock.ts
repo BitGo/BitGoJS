@@ -1,9 +1,18 @@
-import { CantonGovernanceLockCreateIntent } from '@bitgo/public-types';
+import { CantonGovernanceLockCreateIntent, CantonGovernanceLockUnlockIntent } from '@bitgo/public-types';
 import { decodeOrElse } from '@bitgo/sdk-core';
 import BigNumber from 'bignumber.js';
 
 export const CIP_0127_LOCK_MANAGER_PARTY =
   'cip-127_lock-manager::1220000000000000000000000000000000000000000000000000000000000000abcd';
+
+/** Intent types the Canton verifier checks against the prepared transaction. */
+export const CANTON_GOVERNANCE_LOCK_INTENT_TYPES: readonly string[] = [
+  'cantonGovernanceLockCreate',
+  'cantonGovernanceLockUnlock',
+];
+
+/** A regular unlock must start vesting in the future, but no more than 24 hours ahead. */
+const MAX_VESTING_START_AHEAD_MS = 24 * 60 * 60 * 1000;
 
 export interface CantonGovernanceLockCreateValidationOptions {
   /** Provisional FA locks exist only on networks running the required Splice release. */
@@ -12,6 +21,19 @@ export interface CantonGovernanceLockCreateValidationOptions {
 
 const SV_SUBJECT = /^[A-Za-z0-9-]+$/;
 const PARTY_SUBJECT = /^[^\s&=:'"]+::[0-9a-fA-F]{68}$/;
+
+const invalidIntent = (errors: string): never => {
+  throw new Error(`invalid governance lock intent: ${errors}`);
+};
+
+// The codec only rejects whitespace, '&' and '='; the memo also needs the subject to be a well-formed
+// SV rights owner name or a full FA provider party id.
+function assertLockSubject(lockKind: string, lockSubject: string): void {
+  const subjectPattern = lockKind === 'sv-lock' ? SV_SUBJECT : PARTY_SUBJECT;
+  if (!subjectPattern.test(lockSubject)) {
+    throw new Error(`invalid lock subject for ${lockKind}`);
+  }
+}
 
 /**
  * Decodes an untrusted create-lock intent with the public-types codec, which enforces the amount grammar,
@@ -22,17 +44,45 @@ export function parseCantonGovernanceLockCreateIntent(
   input: unknown,
   options: CantonGovernanceLockCreateValidationOptions = {}
 ): CantonGovernanceLockCreateIntent {
-  const intent = decodeOrElse('CantonGovernanceLockCreateIntent', CantonGovernanceLockCreateIntent, input, (errors) => {
-    throw new Error(`invalid governance lock intent: ${errors}`);
-  });
+  const intent = decodeOrElse(
+    'CantonGovernanceLockCreateIntent',
+    CantonGovernanceLockCreateIntent,
+    input,
+    invalidIntent
+  );
   if (intent.lockKind === 'provisional-fa-lock' && !options.allowProvisionalFaLock) {
     throw new Error('provisional FA locks are not enabled for this network');
   }
-  // The codec only rejects whitespace, '&' and '='; the memo also needs the subject to be a well-formed
-  // SV rights owner name or a full FA provider party id.
-  const subjectPattern = intent.lockKind === 'sv-lock' ? SV_SUBJECT : PARTY_SUBJECT;
-  if (!subjectPattern.test(intent.lockSubject)) {
-    throw new Error(`invalid lock subject for ${intent.lockKind}`);
+  assertLockSubject(intent.lockKind, intent.lockSubject);
+  return intent;
+}
+
+/**
+ * Decodes an untrusted regular (sv-lock / fa-lock) unlock intent. Provisional FA locks have their own
+ * intent with no vesting start, so they are rejected here. When `checkVestingWindow` is set, the vesting
+ * start must be in the future and no more than 24 hours ahead; the network re-checks it at processing time.
+ */
+export function parseCantonGovernanceLockUnlockIntent(
+  input: unknown,
+  { checkVestingWindow = true }: { checkVestingWindow?: boolean } = {}
+): CantonGovernanceLockUnlockIntent {
+  if ((input as { lockKind?: unknown } | null)?.lockKind === 'provisional-fa-lock') {
+    throw new Error('provisional FA locks unlock through the provisional unlock intent, not the regular unlock');
+  }
+  const intent = decodeOrElse(
+    'CantonGovernanceLockUnlockIntent',
+    CantonGovernanceLockUnlockIntent,
+    input,
+    invalidIntent
+  );
+  assertLockSubject(intent.lockKind, intent.lockSubject);
+  if (checkVestingWindow) {
+    const now = Date.now();
+    const vestingStart = new Date(intent.vestingStartTime).getTime();
+    if (vestingStart <= now) throw new Error('vestingStartTime must be in the future');
+    if (vestingStart > now + MAX_VESTING_START_AHEAD_MS) {
+      throw new Error('vestingStartTime must be no more than 24 hours in the future');
+    }
   }
   return intent;
 }
@@ -40,6 +90,46 @@ export function parseCantonGovernanceLockCreateIntent(
 /** Canonical CIP-0127 memo, stored in the TSv1 metadata key `splice.lfdecentralizedtrust.org/reason`. */
 export function buildCantonGovernanceLockCreateMemo(intent: CantonGovernanceLockCreateIntent): string {
   return `cip-127/memo:request=create-lock&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`;
+}
+
+/** `unlock-amount` in the memo is authoritative; the TSv1 transfer amount is ignored and kept at zero. */
+export function buildCantonGovernanceLockUnlockMemo(intent: CantonGovernanceLockUnlockIntent): string {
+  return (
+    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${intent.unlockAmount}` +
+    `&vesting-start-time=${intent.vestingStartTime}&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`
+  );
+}
+
+/** What the prepared TSv1 transfer must carry for a lock intent. */
+export interface ExpectedGovernanceLockTransfer {
+  /** Transfer amount in CC. */
+  amount: string;
+  memo: string;
+  /** A zero-value transfer selects no input holdings. */
+  zeroValue: boolean;
+}
+
+/** Decodes any supported lock intent and derives the transfer the prepared transaction must match. */
+export function expectedGovernanceLockTransfer(input: unknown): ExpectedGovernanceLockTransfer {
+  switch ((input as { intentType?: unknown } | null)?.intentType) {
+    case 'cantonGovernanceLockCreate': {
+      // Network enablement of provisional FA locks is enforced where the intent is built; here the
+      // intent is only the reference the prepared transaction is compared against.
+      const intent = parseCantonGovernanceLockCreateIntent(input, { allowProvisionalFaLock: true });
+      return {
+        amount: intent.amount,
+        memo: buildCantonGovernanceLockCreateMemo(intent),
+        zeroValue: intent.merge === true,
+      };
+    }
+    case 'cantonGovernanceLockUnlock': {
+      // The vesting window was enforced when the request was built; signing happens later.
+      const intent = parseCantonGovernanceLockUnlockIntent(input, { checkVestingWindow: false });
+      return { amount: '0', memo: buildCantonGovernanceLockUnlockMemo(intent), zeroValue: true };
+    }
+    default:
+      throw new Error('unsupported governance lock intent type');
+  }
 }
 
 /** Converts a CC amount into Canton atomic units (10 decimals). */

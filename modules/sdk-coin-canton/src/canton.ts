@@ -36,10 +36,10 @@ import { BroadridgeCommandParams, CantonCommandKind, TxData } from './lib/iface'
 import { broadridgeDescriptorFromCommand, parseBroadridgeSettlementAuthorization } from './lib/broadridge';
 import { Transaction } from './lib/transaction/transaction';
 import {
-  buildCantonGovernanceLockCreateMemo,
   cantonAmountToAtomicUnits,
+  CANTON_GOVERNANCE_LOCK_INTENT_TYPES,
   CIP_0127_LOCK_MANAGER_PARTY,
-  parseCantonGovernanceLockCreateIntent,
+  expectedGovernanceLockTransfer,
 } from './lib/governanceLock';
 import utils from './lib/utils';
 
@@ -144,12 +144,8 @@ export class Canton extends BaseCoin {
       }
       return this.verifyBroadridgeStandingDelegationTransaction(transaction, executorPartyId);
     }
-    if (txParams.cantonGovernanceLockIntent || txParams.type === 'cantonGovernanceLockCreate') {
-      return this.verifyGovernanceLockCreateTransaction(
-        transaction,
-        txParams.cantonGovernanceLockIntent,
-        params.wallet
-      );
+    if (txParams.cantonGovernanceLockIntent || CANTON_GOVERNANCE_LOCK_INTENT_TYPES.includes(txParams.type ?? '')) {
+      return this.verifyGovernanceLockTransaction(transaction, txParams.cantonGovernanceLockIntent, params.wallet);
     }
     switch (transaction.type) {
       case TransactionType.WalletInitialization:
@@ -272,21 +268,19 @@ export class Canton extends BaseCoin {
     }
   }
   /**
-   * Verifies a CIP-0127 create-lock/top-up/merge prepared transaction against the typed intent. The memo is
-   * re-derived from the intent and compared exactly; it is never split on `?memoId=`.
+   * Verifies a CIP-0127 lock-manager prepared transaction against the typed intent. The expected amount and
+   * memo are re-derived from the intent and compared exactly; the memo is never split on `?memoId=`.
    */
-  private verifyGovernanceLockCreateTransaction(
+  private verifyGovernanceLockTransaction(
     transaction: BaseTransaction,
     intentInput: unknown,
     wallet: VerifyTransactionOptions['wallet']
   ): boolean {
     const fail = (reason: string): never => {
-      throw new Error(`CIP-0127 create-lock verifyTransaction: ${reason}`);
+      throw new Error(`CIP-0127 governance lock verifyTransaction: ${reason}`);
     };
     if (!intentInput) return fail('missing cantonGovernanceLockIntent');
-    // Network enablement of provisional FA locks is enforced where the intent is built; here the
-    // intent is only the reference the prepared transaction is compared against.
-    const lockIntent = parseCantonGovernanceLockCreateIntent(intentInput, { allowProvisionalFaLock: true });
+    const expected = expectedGovernanceLockTransfer(intentInput);
     if (transaction.type !== TransactionType.Send) return fail(`unexpected transaction type ${transaction.type}`);
     const rawPrepared = (transaction as Transaction).prepareCommand?.preparedTransaction;
     if (!rawPrepared) return fail('missing preparedTransaction protobuf');
@@ -302,13 +296,12 @@ export class Canton extends BaseCoin {
       fail(`receiver mismatch: expected '${CIP_0127_LOCK_MANAGER_PARTY}', got '${actual.receiver}'`);
     }
     if (actual.token !== undefined) fail(`asset mismatch: expected native Amulet, got '${actual.token}'`);
-    const expectedAmount = cantonAmountToAtomicUnits(lockIntent.amount);
+    const expectedAmount = cantonAmountToAtomicUnits(expected.amount);
     if (actual.amount !== expectedAmount) {
       fail(`amount mismatch: expected '${expectedAmount}', got '${actual.amount}'`);
     }
-    const expectedMemo = buildCantonGovernanceLockCreateMemo(lockIntent);
-    if (actual.memoId !== expectedMemo) {
-      fail(`memo mismatch: expected '${expectedMemo}', got '${actual.memoId ?? ''}'`);
+    if (actual.memoId !== expected.memo) {
+      fail(`memo mismatch: expected '${expected.memo}', got '${actual.memoId ?? ''}'`);
     }
     return true;
   }
