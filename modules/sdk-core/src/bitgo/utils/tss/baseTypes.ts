@@ -119,6 +119,37 @@ export interface CantonCommandResolveContractSpec {
   resolveAll?: boolean;
 }
 
+/** Client input for a CIP-0127 create-lock, top-up, or explicit zero-value merge (cantonGovernanceLockCreate intent). */
+export interface CantonGovernanceLockCreateParams {
+  lockKind: 'sv-lock' | 'fa-lock' | 'provisional-fa-lock';
+  /** SV rights owner name for `sv-lock`, or the full FA provider party ID. */
+  lockSubject: string;
+  /** Amount in Canton base units (1 CC = 10^10 base units). `'0'` is only valid together with `merge: true`. */
+  amount: string;
+  /** Explicit zero-value merge request. */
+  merge?: boolean;
+}
+
+/** Client input for a CIP-0127 regular (sv-lock / fa-lock) unlock-and-start-vesting (cantonGovernanceLockUnlock intent). */
+export interface CantonGovernanceLockUnlockParams {
+  lockKind: 'sv-lock' | 'fa-lock';
+  /** SV rights owner name for `sv-lock`, or the full FA provider party ID. */
+  lockSubject: string;
+  /** Amount to unlock, in Canton base units (1 CC = 10^10 base units). Memo-level data; the transfer amount is zero. */
+  unlockAmount: string;
+  /** UTC ISO timestamp when vesting starts; must be in the future and no more than 24 hours ahead. */
+  vestingStartTime: string;
+}
+
+/** Client input for a CIP-0127 provisional FA unlock (cantonGovernanceLockProvisionalUnlock intent). Funds return immediately. */
+export interface CantonGovernanceLockProvisionalUnlockParams {
+  lockKind: 'provisional-fa-lock';
+  /** Full FA provider party ID. */
+  lockSubject: string;
+  /** Amount to unlock, in Canton base units (1 CC = 10^10 base units). Memo-level data; the transfer amount is zero. */
+  unlockAmount: string;
+}
+
 export interface CantonCommandParams {
   command: CantonCommand;
   actAs: string[];
@@ -425,6 +456,12 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
   cantonCommandParams?: CantonCommandParams;
   /** External settlement executor party ID (cantonBroadridgeStandingDelegation intent). */
   executorPartyId?: string;
+  /** CIP-0127 create-lock / top-up / merge parameters (cantonGovernanceLockCreate intent). */
+  cantonGovernanceLockParams?: CantonGovernanceLockCreateParams;
+  /** CIP-0127 regular unlock parameters (cantonGovernanceLockUnlock intent). */
+  cantonGovernanceLockUnlockParams?: CantonGovernanceLockUnlockParams;
+  /** CIP-0127 provisional FA unlock parameters (cantonGovernanceLockProvisionalUnlock intent). */
+  cantonGovernanceLockProvisionalUnlockParams?: CantonGovernanceLockProvisionalUnlockParams;
   /** DeFi vault intent fields for defi-* and wrap-native / unwrap-native intents. */
   defiParams?: DefiIntentParams;
   /** ERC-7984 wrap / wrapApprove fields flattened onto the WP intent. */
@@ -549,6 +586,16 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   cantonCommandParams?: CantonCommandParams;
   /** External settlement executor party ID (cantonBroadridgeStandingDelegation intent). */
   executorPartyId?: string;
+  /** CIP-0127 lock kind (cantonGovernanceLockCreate intent). */
+  lockKind?: CantonGovernanceLockCreateParams['lockKind'];
+  /** CIP-0127 lock subject (cantonGovernanceLockCreate intent). */
+  lockSubject?: string;
+  /** Explicit zero-value merge (cantonGovernanceLockCreate intent). */
+  merge?: boolean;
+  /** CIP-0127 unlock amount in base units (unlock intents). Memo-level data; the transfer amount is zero. */
+  unlockAmount?: string;
+  /** CIP-0127 vesting start timestamp (regular unlock intent). Absent for provisional unlocks. */
+  vestingStartTime?: string;
   /** Canton party ID of the end investor to onboard or offboard (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
   endInvestorPartyId?: string;
   /** Reason for rejecting the onboarding offer (cantonEndInvestorOnboardingReject intent). */

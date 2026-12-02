@@ -4,6 +4,7 @@ import 'should';
 import { BitGoAPI } from '@bitgo/sdk-api';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { IWallet, TransactionType, TransactionParams } from '@bitgo/sdk-core';
+import BigNumber from 'bignumber.js';
 import { coins } from '@bitgo/statics';
 
 import { Canton, Tcanton, Transaction, TransactionBuilderFactory } from '../../../../src';
@@ -29,7 +30,7 @@ const svIntent: CreateIntentInput = {
   intentType: 'cantonGovernanceLockCreate',
   lockKind: 'sv-lock',
   lockSubject: SV_SUBJECT,
-  amount: '10000',
+  amount: '100000000000',
   sequenceId: 'client-seq-1',
 };
 
@@ -55,7 +56,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       const request = requestFor(svIntent);
       assert.strictEqual(request.receiverPartyId, CIP_0127_LOCK_MANAGER_PARTY);
       assert.strictEqual(request.senderPartyId, SENDER);
-      assert.strictEqual(request.amount, '10000');
+      assert.strictEqual(request.amount, '100000000000');
       assert.strictEqual(request.sendViaOneStep, false);
       assert.strictEqual(request.isGovernanceLock, true);
       assert.strictEqual(
@@ -88,9 +89,9 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
 
     it('builds a top-up with the same memo as the initial create and a fractional amount', function () {
       const create = requestFor(svIntent);
-      const topUp = requestFor({ ...svIntent, amount: '0.5000000001' });
+      const topUp = requestFor({ ...svIntent, amount: '5000000001' });
       assert.strictEqual(topUp.memoId, create.memoId);
-      assert.strictEqual(topUp.amount, '0.5000000001');
+      assert.strictEqual(topUp.amount, '5000000001');
     });
 
     it('builds an explicit zero-value merge', function () {
@@ -206,7 +207,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       txHexWith({
         sender: SENDER,
         receiver: CIP_0127_LOCK_MANAGER_PARTY,
-        amount: intent.amount.includes('.') ? intent.amount : `${intent.amount}.0000000000`,
+        amount: BigNumber(intent.amount).shiftedBy(-10).toFixed(),
         memo: memoFor(intent),
         ...extra,
       });
@@ -240,7 +241,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
     });
 
     it('rejects an incorrect amount', async function () {
-      await verify(valid(svIntent, { amount: '9999.0000000000' }), svIntent).should.be.rejectedWith(/amount mismatch/);
+      await verify(valid(svIntent, { amount: '9999' }), svIntent).should.be.rejectedWith(/amount mismatch/);
     });
 
     it('rejects a non-Amulet asset', async function () {

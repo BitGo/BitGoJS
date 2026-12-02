@@ -22,6 +22,9 @@ import { IGoStakingWallet, IStakingWallet } from '../staking';
 import { ITradingAccount } from '../trading';
 import {
   CantonCommandParams,
+  CantonGovernanceLockCreateParams,
+  CantonGovernanceLockProvisionalUnlockParams,
+  CantonGovernanceLockUnlockParams,
   CustomCommitmentGeneratingFunction,
   CustomEddsaMPCv2SigningRound1GeneratingFunction,
   CustomEddsaMPCv2SigningRound2GeneratingFunction,
@@ -353,6 +356,19 @@ export interface PrebuildTransactionOptions {
    * Parameters for executing DAML commands on Canton.
    */
   cantonCommandParams?: CantonCommandParams;
+  /**
+   * CIP-0127 create-lock / top-up / merge parameters (cantonGovernanceLockCreate intent). The backend builds the
+   * protocol memo and selects input holdings, so none of those are accepted here. `amount` accepts the shared
+   * `{ value, symbol }` shape or a plain Canton base-units string; the SDK unwraps it before building the intent.
+   */
+  cantonGovernanceLockParams?: CantonGovernanceLockCreateInput;
+  /**
+   * CIP-0127 regular unlock parameters (cantonGovernanceLockUnlock intent). `unlockAmount` accepts the shared
+   * `{ value, symbol }` shape or a plain Canton base-units string; the SDK unwraps it before building the intent.
+   */
+  cantonGovernanceLockUnlockParams?: CantonGovernanceLockUnlockInput;
+  /** CIP-0127 provisional FA unlock parameters (cantonGovernanceLockProvisionalUnlock intent). Same `unlockAmount` shapes. */
+  cantonGovernanceLockProvisionalUnlockParams?: CantonGovernanceLockProvisionalUnlockInput;
   /** External settlement executor party ID (cantonBroadridgeStandingDelegation intent). */
   executorPartyId?: string;
   /** Canton party ID of the end investor to onboard or offboard (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
@@ -371,6 +387,26 @@ export interface PrebuildTransactionOptions {
   clientOnboarder?: string;
   /** Optional ISO 8601 expiration timestamp (cantonParticipantOnboardingRequest intent). */
   expirationIso?: string;
+}
+
+/**
+ * Client input for a CIP-0127 create-lock, top-up, or explicit zero-value merge. Identical to
+ * `CantonGovernanceLockCreateParams` except `amount` also accepts the shared `{ value, symbol }` component
+ * shape (value in Canton base units); the SDK unwraps it to the plain string the intent carries.
+ */
+export interface CantonGovernanceLockCreateInput extends Omit<CantonGovernanceLockCreateParams, 'amount'> {
+  amount: string | { value: string; symbol: string };
+}
+
+/** Client input for a CIP-0127 regular unlock; `unlockAmount` also accepts the shared `{ value, symbol }` component shape. */
+export interface CantonGovernanceLockUnlockInput extends Omit<CantonGovernanceLockUnlockParams, 'unlockAmount'> {
+  unlockAmount: string | { value: string; symbol: string };
+}
+
+/** Client input for a CIP-0127 provisional FA unlock; `unlockAmount` also accepts the shared `{ value, symbol }` component shape. */
+export interface CantonGovernanceLockProvisionalUnlockInput
+  extends Omit<CantonGovernanceLockProvisionalUnlockParams, 'unlockAmount'> {
+  unlockAmount: string | { value: string; symbol: string };
 }
 
 export interface PrebuildAndSignTransactionOptions extends PrebuildTransactionOptions, WalletSignTransactionOptions {

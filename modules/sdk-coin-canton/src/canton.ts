@@ -36,7 +36,6 @@ import { BroadridgeCommandParams, CantonCommandKind, TxData } from './lib/iface'
 import { broadridgeDescriptorFromCommand, parseBroadridgeSettlementAuthorization } from './lib/broadridge';
 import { Transaction } from './lib/transaction/transaction';
 import {
-  cantonAmountToAtomicUnits,
   CANTON_GOVERNANCE_LOCK_INTENT_TYPES,
   CIP_0127_LOCK_MANAGER_PARTY,
   expectedGovernanceLockTransfer,
@@ -296,7 +295,8 @@ export class Canton extends BaseCoin {
       fail(`receiver mismatch: expected '${CIP_0127_LOCK_MANAGER_PARTY}', got '${actual.receiver}'`);
     }
     if (actual.token !== undefined) fail(`asset mismatch: expected native Amulet, got '${actual.token}'`);
-    const expectedAmount = cantonAmountToAtomicUnits(expected.amount);
+    // Intent amounts are in Canton base units, matching the parsed prepared-transaction amount.
+    const expectedAmount = expected.amount;
     if (actual.amount !== expectedAmount) {
       fail(`amount mismatch: expected '${expectedAmount}', got '${actual.amount}'`);
     }
@@ -691,6 +691,29 @@ export class Canton extends BaseCoin {
     }
     if (params.cantonCommandParams) {
       intent.cantonCommandParams = params.cantonCommandParams;
+    }
+    if (params.cantonGovernanceLockParams) {
+      intent.lockKind = params.cantonGovernanceLockParams.lockKind;
+      intent.lockSubject = params.cantonGovernanceLockParams.lockSubject;
+      if (params.intentType === 'cantonGovernanceLockCreate') {
+        // Client amounts are already in Canton base units; the SDK never rescales them.
+        intent.amount = params.cantonGovernanceLockParams.amount;
+        if (params.cantonGovernanceLockParams.merge !== undefined) {
+          intent.merge = params.cantonGovernanceLockParams.merge;
+        }
+      }
+    }
+    if (params.cantonGovernanceLockUnlockParams) {
+      intent.lockKind = params.cantonGovernanceLockUnlockParams.lockKind;
+      intent.lockSubject = params.cantonGovernanceLockUnlockParams.lockSubject;
+      // Client amounts are already in Canton base units; the SDK never rescales them.
+      intent.unlockAmount = params.cantonGovernanceLockUnlockParams.unlockAmount;
+      intent.vestingStartTime = params.cantonGovernanceLockUnlockParams.vestingStartTime;
+    }
+    if (params.cantonGovernanceLockProvisionalUnlockParams) {
+      intent.lockKind = params.cantonGovernanceLockProvisionalUnlockParams.lockKind;
+      intent.lockSubject = params.cantonGovernanceLockProvisionalUnlockParams.lockSubject;
+      intent.unlockAmount = params.cantonGovernanceLockProvisionalUnlockParams.unlockAmount;
     }
     if (params.executorPartyId) {
       (intent as PopulatedIntent & { executorPartyId?: string }).executorPartyId = params.executorPartyId;

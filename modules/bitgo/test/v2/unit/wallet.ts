@@ -3325,6 +3325,189 @@ describe('V2 Wallet:', function () {
         });
       });
 
+      describe('Canton CIP-0127 create-lock intent', function () {
+        const cantonLockWallet = new Wallet(bitgo, bitgo.coin('tcanton'), {
+          id: '598f606cd8fc24710d2ebadb1d9459bb',
+          coin: 'tcanton',
+          coinSpecific: {
+            baseAddress: '12205::12205b4e3537a95126d90604592344d8ad3c3ddccda4f79901954280ee19c576714d',
+          },
+          keys: [
+            '598f606cd8fc24710d2ebad89dce86c2',
+            '598f606cc8e43aef09fcb785221d9dd2',
+            '5935d59cf660764331bafcade1855fd7',
+          ],
+          multisigType: 'tss',
+        });
+
+        it('should create the intent from the lock params only, with no recipients', async function () {
+          const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+          prebuildTxWithIntent.resolves(txRequest);
+
+          await cantonLockWallet.prebuildTransaction({
+            reqId,
+            type: 'cantonGovernanceLockCreate',
+            cantonGovernanceLockParams: {
+              lockKind: 'sv-lock',
+              lockSubject: 'Example-SV-1',
+              amount: '100000000000',
+            },
+            sequenceId: 'client-seq-1',
+          });
+
+          sinon.assert.calledOnce(prebuildTxWithIntent);
+          const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+          callArgs.should.have.property('intentType', 'cantonGovernanceLockCreate');
+          callArgs.should.have.property('cantonGovernanceLockParams');
+          callArgs.cantonGovernanceLockParams!.should.deepEqual({
+            lockKind: 'sv-lock',
+            lockSubject: 'Example-SV-1',
+            amount: '100000000000',
+          });
+          callArgs.should.have.property('sequenceId', 'client-seq-1');
+          callArgs.should.not.have.property('recipients');
+          callArgs.should.not.have.property('memo');
+        });
+
+        it('should pass merge through for an explicit zero-value merge', async function () {
+          const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+          prebuildTxWithIntent.resolves(txRequest);
+
+          await cantonLockWallet.prebuildTransaction({
+            reqId,
+            type: 'cantonGovernanceLockCreate',
+            cantonGovernanceLockParams: {
+              lockKind: 'fa-lock',
+              lockSubject: 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158',
+              amount: '0',
+              merge: true,
+            },
+          });
+
+          const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+          callArgs.cantonGovernanceLockParams!.should.deepEqual({
+            lockKind: 'fa-lock',
+            lockSubject: 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158',
+            amount: '0',
+            merge: true,
+          });
+        });
+
+        it('should accept the shared { value, symbol } amount shape and unwrap it', async function () {
+          const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+          prebuildTxWithIntent.resolves(txRequest);
+
+          await cantonLockWallet.prebuildTransaction({
+            reqId,
+            type: 'cantonGovernanceLockCreate',
+            cantonGovernanceLockParams: {
+              lockKind: 'fa-lock',
+              lockSubject: 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158',
+              amount: { value: '100000000000', symbol: 'tcanton' },
+            },
+          });
+
+          const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+          callArgs.cantonGovernanceLockParams!.should.deepEqual({
+            lockKind: 'fa-lock',
+            lockSubject: 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158',
+            amount: '100000000000',
+          });
+        });
+
+        describe('unlock intents', function () {
+          const faSubject = 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158';
+
+          it('should create a regular unlock intent from the unlock params only', async function () {
+            const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+            prebuildTxWithIntent.resolves(txRequest);
+
+            await cantonLockWallet.prebuildTransaction({
+              reqId,
+              type: 'cantonGovernanceLockUnlock',
+              cantonGovernanceLockUnlockParams: {
+                lockKind: 'sv-lock',
+                lockSubject: 'Example-SV-1',
+                unlockAmount: '50000000000',
+                vestingStartTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+              },
+              sequenceId: 'client-seq-1',
+            });
+
+            const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+            callArgs.should.have.property('intentType', 'cantonGovernanceLockUnlock');
+            callArgs.cantonGovernanceLockUnlockParams!.should.deepEqual({
+              lockKind: 'sv-lock',
+              lockSubject: 'Example-SV-1',
+              unlockAmount: '50000000000',
+              vestingStartTime: callArgs.cantonGovernanceLockUnlockParams!.vestingStartTime,
+            });
+            callArgs.should.not.have.property('recipients');
+          });
+
+          it('should unwrap the shared { value, symbol } unlockAmount shape', async function () {
+            const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+            prebuildTxWithIntent.resolves(txRequest);
+
+            await cantonLockWallet.prebuildTransaction({
+              reqId,
+              type: 'cantonGovernanceLockUnlock',
+              cantonGovernanceLockUnlockParams: {
+                lockKind: 'fa-lock',
+                lockSubject: faSubject,
+                unlockAmount: { value: '50000000000', symbol: 'tcanton' },
+                vestingStartTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+              },
+            });
+
+            const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+            callArgs.cantonGovernanceLockUnlockParams!.unlockAmount.should.equal('50000000000');
+          });
+
+          it('should create a provisional unlock intent without a vesting start', async function () {
+            const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+            prebuildTxWithIntent.resolves(txRequest);
+
+            await cantonLockWallet.prebuildTransaction({
+              reqId,
+              type: 'cantonGovernanceLockProvisionalUnlock',
+              cantonGovernanceLockProvisionalUnlockParams: {
+                lockKind: 'provisional-fa-lock',
+                lockSubject: faSubject,
+                unlockAmount: '50000000000',
+              },
+            });
+
+            const callArgs = prebuildTxWithIntent.getCall(0).args[0];
+            callArgs.should.have.property('intentType', 'cantonGovernanceLockProvisionalUnlock');
+            callArgs.cantonGovernanceLockProvisionalUnlockParams!.should.deepEqual({
+              lockKind: 'provisional-fa-lock',
+              lockSubject: faSubject,
+              unlockAmount: '50000000000',
+            });
+          });
+
+          it('should require the unlock params for each unlock intent', async function () {
+            const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+            await cantonLockWallet
+              .prebuildTransaction({ reqId, type: 'cantonGovernanceLockUnlock' })
+              .should.be.rejectedWith(/cantonGovernanceLockUnlockParams is required/);
+            await cantonLockWallet
+              .prebuildTransaction({ reqId, type: 'cantonGovernanceLockProvisionalUnlock' })
+              .should.be.rejectedWith(/cantonGovernanceLockProvisionalUnlockParams is required/);
+            sinon.assert.notCalled(prebuildTxWithIntent);
+          });
+        });
+
+        it('should require cantonGovernanceLockParams', async function () {
+          const prebuildTxWithIntent = sandbox.stub(TssUtils.prototype, 'prebuildTxWithIntent');
+          await cantonLockWallet
+            .prebuildTransaction({ reqId, type: 'cantonGovernanceLockCreate' })
+            .should.be.rejectedWith(/cantonGovernanceLockParams is required/);
+          sinon.assert.notCalled(prebuildTxWithIntent);
+        });
+      });
+
       it('should build an enable token transaction', async function () {
         const recipients = [];
         const tokenName = 'tcoin:tokenName';

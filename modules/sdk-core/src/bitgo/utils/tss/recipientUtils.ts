@@ -103,6 +103,7 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   // CIP-0127 lock-manager requests: the lock-manager receiver is fixed and verified by Canton.verifyTransaction.
   'cantonGovernanceLockCreate',
   'cantonGovernanceLockUnlock',
+  'cantonGovernanceLockProvisionalUnlock',
 
   'pledge',
 
@@ -121,7 +122,11 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
 ]);
 
 /** Canton CIP-0127 lock-manager intents whose stored intent the Canton verifier checks at signing. */
-const CANTON_GOVERNANCE_LOCK_INTENT_TYPES = new Set(['cantonGovernanceLockCreate', 'cantonGovernanceLockUnlock']);
+const CANTON_GOVERNANCE_LOCK_INTENT_TYPES = new Set([
+  'cantonGovernanceLockCreate',
+  'cantonGovernanceLockUnlock',
+  'cantonGovernanceLockProvisionalUnlock',
+]);
 
 /**
  * DeFi vault intents: the kebab-case intentType WP persists → the camelCase
