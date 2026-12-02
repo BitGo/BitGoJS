@@ -3470,6 +3470,15 @@
     "@mysten/utils" "^0.4.1"
     "@scure/base" "^2.3.0"
 
+"@mysten/hashi@0.7.1":
+  version "0.7.1"
+  resolved "https://registry.npmjs.org/@mysten/hashi/-/hashi-0.7.1.tgz#ce194fbbb12fb74a7da27bba24472aa119e3d38e"
+  integrity sha512-1BCb/wTh+KC8s3hq7VCt0IohK8Fyhpx0tuyMh4nJ9K97ohixz0wFayqZrdsQMQ/2Z368CaEAFEdTI3pO7VU90w==
+  dependencies:
+    "@noble/curves" "^2.3.0"
+    "@noble/hashes" "^2.3.0"
+    "@scure/base" "^2.3.0"
+
 "@mysten/sui@2.20.0":
   version "2.20.0"
   resolved "https://registry.npmjs.org/@mysten/sui/-/sui-2.20.0.tgz#2f520d093c66ac8b9e016e438b63a6b76b5b07a5"
@@ -3782,7 +3791,7 @@
   dependencies:
     "@noble/hashes" "2.2.0"
 
-"@noble/curves@2.4.0", "@noble/curves@^2.2.0":
+"@noble/curves@2.4.0", "@noble/curves@^2.2.0", "@noble/curves@^2.3.0":
   version "2.4.0"
   resolved "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz#367c869bfd790c3a2248152562f255b5f8898b74"
   integrity sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==
@@ -3841,7 +3850,7 @@
   resolved "https://registry.npmjs.org/@noble/hashes/-/hashes-2.2.0.tgz#22da1d16a469954fce877055d559900a6c73b63b"
   integrity sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==
 
-"@noble/hashes@2.4.0", "@noble/hashes@^2.2.0":
+"@noble/hashes@2.4.0", "@noble/hashes@^2.2.0", "@noble/hashes@^2.3.0":
   version "2.4.0"
   resolved "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz#e6a3e98edbed3c8659b28bb8f9b18ca02ec8ea4b"
   integrity sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==

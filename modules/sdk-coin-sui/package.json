@@ -46,6 +46,7 @@
     "@bitgo/statics": "^59.35.0",
     "@grpc/grpc-js": "^1.14.4",
     "@mysten/bcs": "^0.7.0",
+    "@mysten/hashi": "0.7.1",
     "@mysten/sui": "2.20.0",
     "@protobuf-ts/grpc-transport": "2.11.1",
     "bignumber.js": "^9.0.0",
