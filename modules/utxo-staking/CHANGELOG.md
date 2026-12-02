@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-staking%402.2.3...%40bitgo%2Futxo-staking%402.2.4) (2026-12-02)
+
+### Bug Fixes
+
+* update wasm-utxo to 5.30.2 for rust-miniscript security fix ([10081ec](https://github.com/BitGo/BitGoJS/commit/10081ec78adc2faaa09c576bc2ac38d1b117883d))
+
+
 ## [2.2.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-staking%402.2.2...%40bitgo%2Futxo-staking%402.2.3) (2026-11-24)
 
 **Note:** Version bump only for package @bitgo/utxo-staking

@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.35.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.34.0...%40bitgo%2Fstatics%4059.35.0) (2026-12-02)
+
+### Bug Fixes
+
+* **statics:** align sol token underlying assets (CECHO-2907) ([f9afc72](https://github.com/BitGo/BitGoJS/commit/f9afc72e216be2b345848a57d3f060b16257e017))
+* **statics:** gate June 18 batch tokens for BitGo Singapore ([d095159](https://github.com/BitGo/BitGoJS/commit/d095159b2bd1a4ac339db197cdb0ce559d89ed9b))
+* **statics:** set Token-2022 program for sol:cash ([d45eb3b](https://github.com/BitGo/BitGoJS/commit/d45eb3bbe74e098b50d5d51792ea672457de5225))
+
+### Features
+
+* add new tokens from AMS API ([b42ba85](https://github.com/BitGo/BitGoJS/commit/b42ba858dac8a6f31d225d0b030192039d914d67))
+* add new tokens from AMS API ([f669b78](https://github.com/BitGo/BitGoJS/commit/f669b789448ea24c527bcafc698826919e483a45))
+* **statics:** gate ZEC, DASH, USD, TOKEN and SOL:GOBUCKS for BitGo India ([4368bd1](https://github.com/BitGo/BitGoJS/commit/4368bd1e6c5bfa3c947db96f03fd4ac218d3c832))
+
+
 # [59.34.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.33.0...%40bitgo%2Fstatics%4059.34.0) (2026-11-26)
 
 ### Bug Fixes

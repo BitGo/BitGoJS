@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.39.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.38.10...%40bitgo%2Fsdk-coin-canton%401.39.0) (2026-12-02)
+
+### Features
+
+* **sdk-coin-canton:** add CIP-0127 create-lock builder ([ae2fb3a](https://github.com/BitGo/BitGoJS/commit/ae2fb3a3500295589ae51fd6e46e861a3de62478))
+
+
 ## [1.38.10](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.38.9...%40bitgo%2Fsdk-coin-canton%401.38.10) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-canton

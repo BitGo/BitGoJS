@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [25.7.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.2...%40bitgo%2Fabstract-eth%4025.7.3) (2026-12-02)
+
+### Bug Fixes
+
+* **abstract-eth:** fail closed for unverified EVM TSS intent types ([105f1f4](https://github.com/BitGo/BitGoJS/commit/105f1f47084c53377adf20da8b9e15b61650d3c3))
+
+
 ## [25.7.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.1...%40bitgo%2Fabstract-eth%4025.7.2) (2026-11-26)
 
 ### Bug Fixes

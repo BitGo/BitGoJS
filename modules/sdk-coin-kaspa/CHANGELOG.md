@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.3.58](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-kaspa%401.3.57...%40bitgo%2Fsdk-coin-kaspa%401.3.58) (2026-12-02)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-kaspa
+
+
+
+
+
 ## [1.3.57](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-kaspa%401.3.56...%40bitgo%2Fsdk-coin-kaspa%401.3.57) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-kaspa

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.8.16](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-zeta%403.8.15...%40bitgo%2Fsdk-coin-zeta%403.8.16) (2026-12-02)
+
+### Bug Fixes
+
+* **sdk-coin-zeta:** accept tx-level memo in verifyTransaction ([32ff962](https://github.com/BitGo/BitGoJS/commit/32ff96232eff5a09f6732521a8d19b072d7dbcc3))
+
+
 ## [3.8.15](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-zeta%403.8.14...%40bitgo%2Fsdk-coin-zeta%403.8.15) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-zeta
