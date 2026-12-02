@@ -1028,12 +1028,14 @@ class Sol extends Mainnet implements AccountNetwork {
   name = 'Sol';
   family = CoinFamily.SOL;
   explorerUrl = 'https://explorer.solana.com/tx/';
+  accountExplorerUrl = 'https://explorer.solana.com/address/';
 }
 
 class SolTestnet extends Testnet implements AccountNetwork {
   name = 'SolTestnet';
   family = CoinFamily.SOL;
   explorerUrl = 'https://explorer.solana.com/tx/?cluster=devnet';
+  accountExplorerUrl = 'https://explorer.solana.com/address/?cluster=devnet';
 }
 
 class StarknetMainnet extends Mainnet implements AccountNetwork {
