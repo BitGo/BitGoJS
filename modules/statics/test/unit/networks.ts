@@ -63,6 +63,15 @@ Object.entries(Networks).forEach(([category, networks]) => {
       });
     });
 
+    describe('Solana Network', function () {
+      it('should have correct explorer URLs', function () {
+        Networks.main.sol.explorerUrl.should.equal('https://explorer.solana.com/tx/');
+        Networks.main.sol.accountExplorerUrl.should.equal('https://explorer.solana.com/address/');
+        Networks.test.sol.explorerUrl.should.equal('https://explorer.solana.com/tx/?cluster=devnet');
+        Networks.test.sol.accountExplorerUrl.should.equal('https://explorer.solana.com/address/?cluster=devnet');
+      });
+    });
+
     describe('Ada Network', function () {
       it('should have correct explorer URLs', function () {
         Networks.main.ada.explorerUrl.should.equal('https://cardanoscan.io/transaction/');
