@@ -6,6 +6,8 @@ import { RequestTracer } from '../../../../src';
 import { MpcUtils } from '../../../../src/bitgo/utils/mpcUtils';
 import {
   CantonGovernanceLockCreateParams,
+  CantonGovernanceLockProvisionalUnlockParams,
+  CantonGovernanceLockUnlockParams,
   PopulatedIntent,
   PrebuildTransactionWithIntentOptions,
 } from '../../../../src/bitgo/utils/tss/baseTypes';
@@ -190,6 +192,267 @@ describe('populateIntent cantonGovernanceLockCreate', function () {
           intentType: 'cantonGovernanceLockCreate',
         }),
       /cantonGovernanceLockParams.*required/
+    );
+  });
+
+  it('rejects the intent for non-Canton coins', function () {
+    const nonCantonCoin = { ...coin, getFamily: () => 'eth' } as unknown as IBaseCoin;
+    assert.throws(() => mpcUtils.populateIntent(nonCantonCoin, params()), /only supported for the canton coin family/);
+  });
+});
+
+describe('populateIntent cantonGovernanceLockUnlock', function () {
+  const reqId = new RequestTracer();
+  const FA_SUBJECT = 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158';
+  let mpcUtils: TestMpcUtils;
+  let coin: IBaseCoin;
+
+  beforeEach(function () {
+    const mockBitgo = { getEnv: sinon.stub().returns('test') } as unknown as BitGoBase;
+    coin = {
+      getChain: () => 'tcanton',
+      getFamily: () => 'canton',
+      isEVM: () => false,
+      supportsTss: () => true,
+      setCoinSpecificFieldsInIntent: (intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions) => {
+        if (params.cantonGovernanceLockUnlockParams) {
+          intent.lockKind = params.cantonGovernanceLockUnlockParams.lockKind;
+          intent.lockSubject = params.cantonGovernanceLockUnlockParams.lockSubject;
+          intent.unlockAmount = params.cantonGovernanceLockUnlockParams.unlockAmount;
+          intent.vestingStartTime = params.cantonGovernanceLockUnlockParams.vestingStartTime;
+        }
+      },
+    } as unknown as IBaseCoin;
+    mpcUtils = new TestMpcUtils(mockBitgo, coin);
+  });
+
+  const unlockParams = (
+    overrides: Partial<CantonGovernanceLockUnlockParams> = {}
+  ): CantonGovernanceLockUnlockParams => {
+    const base: CantonGovernanceLockUnlockParams = {
+      lockKind: 'sv-lock',
+      lockSubject: 'Example-SV-1',
+      unlockAmount: '50000000000',
+      vestingStartTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    };
+    return { ...base, ...overrides };
+  };
+
+  const params = (
+    overrides: Partial<PrebuildTransactionWithIntentOptions> = {}
+  ): PrebuildTransactionWithIntentOptions => ({
+    reqId,
+    intentType: 'cantonGovernanceLockUnlock',
+    cantonGovernanceLockUnlockParams: unlockParams(),
+    sequenceId: 'client-seq-1',
+    ...overrides,
+  });
+
+  it('populates the unlock fields without recipients', function () {
+    const input = params();
+    const intent = mpcUtils.populateIntent(coin, input);
+    assert.strictEqual(intent.intentType, 'cantonGovernanceLockUnlock');
+    assert.strictEqual(intent.lockKind, 'sv-lock');
+    assert.strictEqual(intent.lockSubject, 'Example-SV-1');
+    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual(intent.vestingStartTime, input.cantonGovernanceLockUnlockParams?.vestingStartTime);
+    assert.strictEqual(intent.recipients, undefined);
+  });
+
+  it('accepts an fa-lock unlock', function () {
+    const intent = mpcUtils.populateIntent(
+      coin,
+      params({ cantonGovernanceLockUnlockParams: unlockParams({ lockKind: 'fa-lock', lockSubject: FA_SUBJECT }) })
+    );
+    assert.strictEqual(intent.lockKind, 'fa-lock');
+  });
+
+  it('rejects a vesting start in the past', function () {
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({
+            cantonGovernanceLockUnlockParams: unlockParams({
+              vestingStartTime: new Date(Date.now() - 60 * 1000).toISOString(),
+            }),
+          })
+        ),
+      /vestingStartTime.*must be in the future/
+    );
+  });
+
+  it('rejects a vesting start more than 24 hours ahead', function () {
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({
+            cantonGovernanceLockUnlockParams: unlockParams({
+              vestingStartTime: new Date(Date.now() + 24 * 60 * 60 * 1000 + 60 * 1000).toISOString(),
+            }),
+          })
+        ),
+      /vestingStartTime.*no more than 24 hours/
+    );
+  });
+
+  it('rejects a missing or malformed vesting start', function () {
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({ cantonGovernanceLockUnlockParams: unlockParams({ vestingStartTime: undefined }) })
+        ),
+      /invalid cantonGovernanceLockUnlock intent/
+    );
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({ cantonGovernanceLockUnlockParams: unlockParams({ vestingStartTime: 'not-a-timestamp' }) })
+        ),
+      /invalid cantonGovernanceLockUnlock intent/
+    );
+  });
+
+  it('rejects a zero or negative unlock amount', function () {
+    for (const unlockAmount of ['0', '0.0', '-1']) {
+      assert.throws(
+        () =>
+          mpcUtils.populateIntent(coin, params({ cantonGovernanceLockUnlockParams: unlockParams({ unlockAmount }) })),
+        /invalid cantonGovernanceLockUnlock intent/,
+        unlockAmount
+      );
+    }
+  });
+
+  it('rejects the provisional lock kind', function () {
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({
+            cantonGovernanceLockUnlockParams: unlockParams({
+              lockKind: 'provisional-fa-lock',
+            } as unknown as Partial<CantonGovernanceLockUnlockParams>),
+          })
+        ),
+      /invalid cantonGovernanceLockUnlock intent/
+    );
+  });
+
+  it('requires cantonGovernanceLockUnlockParams', function () {
+    assert.throws(
+      () => mpcUtils.populateIntent(coin, { reqId, intentType: 'cantonGovernanceLockUnlock' }),
+      /cantonGovernanceLockUnlockParams.*required/
+    );
+  });
+
+  it('rejects the intent for non-Canton coins', function () {
+    const nonCantonCoin = { ...coin, getFamily: () => 'eth' } as unknown as IBaseCoin;
+    assert.throws(() => mpcUtils.populateIntent(nonCantonCoin, params()), /only supported for the canton coin family/);
+  });
+});
+
+describe('populateIntent cantonGovernanceLockProvisionalUnlock', function () {
+  const reqId = new RequestTracer();
+  const FA_SUBJECT = 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158';
+  let mpcUtils: TestMpcUtils;
+  let coin: IBaseCoin;
+
+  beforeEach(function () {
+    const mockBitgo = { getEnv: sinon.stub().returns('test') } as unknown as BitGoBase;
+    coin = {
+      getChain: () => 'tcanton',
+      getFamily: () => 'canton',
+      isEVM: () => false,
+      supportsTss: () => true,
+      setCoinSpecificFieldsInIntent: (intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions) => {
+        if (params.cantonGovernanceLockProvisionalUnlockParams) {
+          intent.lockKind = params.cantonGovernanceLockProvisionalUnlockParams.lockKind;
+          intent.lockSubject = params.cantonGovernanceLockProvisionalUnlockParams.lockSubject;
+          intent.unlockAmount = params.cantonGovernanceLockProvisionalUnlockParams.unlockAmount;
+        }
+      },
+    } as unknown as IBaseCoin;
+    mpcUtils = new TestMpcUtils(mockBitgo, coin);
+  });
+
+  const provisionalParams = (
+    overrides: Partial<CantonGovernanceLockProvisionalUnlockParams> = {}
+  ): CantonGovernanceLockProvisionalUnlockParams => ({
+    lockKind: 'provisional-fa-lock',
+    lockSubject: FA_SUBJECT,
+    unlockAmount: '50000000000',
+    ...overrides,
+  });
+
+  const params = (
+    overrides: Partial<PrebuildTransactionWithIntentOptions> = {}
+  ): PrebuildTransactionWithIntentOptions => ({
+    reqId,
+    intentType: 'cantonGovernanceLockProvisionalUnlock',
+    cantonGovernanceLockProvisionalUnlockParams: provisionalParams(),
+    sequenceId: 'client-seq-1',
+    ...overrides,
+  });
+
+  it('populates the provisional unlock fields without a vesting start', function () {
+    const intent = mpcUtils.populateIntent(coin, params());
+    assert.strictEqual(intent.intentType, 'cantonGovernanceLockProvisionalUnlock');
+    assert.strictEqual(intent.lockKind, 'provisional-fa-lock');
+    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual(intent.vestingStartTime, undefined);
+    assert.strictEqual(intent.recipients, undefined);
+  });
+
+  it('rejects a vesting start', function () {
+    const input: Record<string, unknown> = { ...provisionalParams(), vestingStartTime: new Date().toISOString() };
+    void input;
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(coin, {
+          ...params(),
+          cantonGovernanceLockProvisionalUnlockParams: input as unknown as CantonGovernanceLockProvisionalUnlockParams,
+        }),
+      /vestingStartTime.*is not valid/
+    );
+  });
+
+  it('rejects sv-lock and fa-lock kinds', function () {
+    for (const lockKind of ['sv-lock', 'fa-lock']) {
+      assert.throws(
+        () =>
+          mpcUtils.populateIntent(
+            coin,
+            params({
+              cantonGovernanceLockProvisionalUnlockParams: provisionalParams({
+                lockKind,
+              } as Partial<CantonGovernanceLockProvisionalUnlockParams>),
+            })
+          ),
+        /invalid cantonGovernanceLockProvisionalUnlock intent/,
+        lockKind
+      );
+    }
+  });
+
+  it('rejects a zero unlock amount', function () {
+    assert.throws(
+      () =>
+        mpcUtils.populateIntent(
+          coin,
+          params({ cantonGovernanceLockProvisionalUnlockParams: provisionalParams({ unlockAmount: '0' }) })
+        ),
+      /invalid cantonGovernanceLockProvisionalUnlock intent/
+    );
+  });
+
+  it('requires cantonGovernanceLockProvisionalUnlockParams', function () {
+    assert.throws(
+      () => mpcUtils.populateIntent(coin, { reqId, intentType: 'cantonGovernanceLockProvisionalUnlock' }),
+      /cantonGovernanceLockProvisionalUnlockParams.*required/
     );
   });
 

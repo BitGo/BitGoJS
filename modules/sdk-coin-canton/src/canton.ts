@@ -703,6 +703,18 @@ export class Canton extends BaseCoin {
         }
       }
     }
+    if (params.cantonGovernanceLockUnlockParams) {
+      intent.lockKind = params.cantonGovernanceLockUnlockParams.lockKind;
+      intent.lockSubject = params.cantonGovernanceLockUnlockParams.lockSubject;
+      // Client amounts are already in Canton base units; the SDK never rescales them.
+      intent.unlockAmount = params.cantonGovernanceLockUnlockParams.unlockAmount;
+      intent.vestingStartTime = params.cantonGovernanceLockUnlockParams.vestingStartTime;
+    }
+    if (params.cantonGovernanceLockProvisionalUnlockParams) {
+      intent.lockKind = params.cantonGovernanceLockProvisionalUnlockParams.lockKind;
+      intent.lockSubject = params.cantonGovernanceLockProvisionalUnlockParams.lockSubject;
+      intent.unlockAmount = params.cantonGovernanceLockProvisionalUnlockParams.unlockAmount;
+    }
     if (params.executorPartyId) {
       (intent as PopulatedIntent & { executorPartyId?: string }).executorPartyId = params.executorPartyId;
     }

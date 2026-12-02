@@ -14,7 +14,11 @@ import {
   TokenTransferRecipientParams,
 } from './tss/baseTypes';
 import { envRequiresBitgoPubGpgKeyConfig, isBitgoMpcPubKey } from '../tss/bitgoPubKeys';
-import { CantonGovernanceLockCreateIntent } from '@bitgo/public-types';
+import {
+  CantonGovernanceLockCreateIntent,
+  CantonGovernanceLockProvisionalUnlockIntent,
+  CantonGovernanceLockUnlockIntent,
+} from '@bitgo/public-types';
 import { coins, NetworkType } from '@bitgo/statics';
 import { decodeOrElse } from './decode';
 
@@ -245,6 +249,82 @@ export abstract class MpcUtils {
       );
     }
 
+    // A regular unlock must start vesting in the future, but no more than 24 hours ahead. The codec
+    // validates the timestamp format; this window is checked here so the client fails before a txRequest
+    // is created. The network re-checks it when the request is processed.
+    const MAX_VESTING_START_AHEAD_MS = 24 * 60 * 60 * 1000;
+    if (params.intentType === 'cantonGovernanceLockUnlock') {
+      assert(
+        baseCoin.getFamily() === 'canton',
+        `'cantonGovernanceLockUnlock' intent is only supported for the canton coin family`
+      );
+      assert(
+        params.cantonGovernanceLockUnlockParams,
+        `'cantonGovernanceLockUnlockParams' is required for ${params.intentType} intent`
+      );
+      const { lockKind, lockSubject, unlockAmount, vestingStartTime } = params.cantonGovernanceLockUnlockParams;
+      decodeOrElse(
+        'CantonGovernanceLockUnlockIntent',
+        CantonGovernanceLockUnlockIntent,
+        {
+          intentType: params.intentType,
+          lockKind,
+          lockSubject,
+          unlockAmount,
+          vestingStartTime,
+          sequenceId: params.sequenceId,
+          comment: params.comment,
+        },
+        (errors) => {
+          throw new Error(`invalid cantonGovernanceLockUnlock intent: ${errors}`);
+        }
+      );
+      const vestingStartMs = new Date(vestingStartTime).getTime();
+      if (vestingStartMs <= Date.now()) {
+        throw new Error(`'vestingStartTime' must be in the future for ${params.intentType} intent`);
+      }
+      if (vestingStartMs > Date.now() + MAX_VESTING_START_AHEAD_MS) {
+        throw new Error(
+          `'vestingStartTime' must be no more than 24 hours in the future for ${params.intentType} intent`
+        );
+      }
+    }
+
+    if (params.intentType === 'cantonGovernanceLockProvisionalUnlock') {
+      assert(
+        baseCoin.getFamily() === 'canton',
+        `'cantonGovernanceLockProvisionalUnlock' intent is only supported for the canton coin family`
+      );
+      assert(
+        params.cantonGovernanceLockProvisionalUnlockParams,
+        `'cantonGovernanceLockProvisionalUnlockParams' is required for ${params.intentType} intent`
+      );
+      if (
+        'vestingStartTime' in params.cantonGovernanceLockProvisionalUnlockParams &&
+        (params.cantonGovernanceLockProvisionalUnlockParams as { vestingStartTime?: unknown }).vestingStartTime !==
+          undefined
+      ) {
+        // The provisional codec would silently drop an unknown field, so reject it here instead.
+        throw new Error(`'vestingStartTime' is not valid for ${params.intentType} intent`);
+      }
+      const { lockKind, lockSubject, unlockAmount } = params.cantonGovernanceLockProvisionalUnlockParams;
+      decodeOrElse(
+        'CantonGovernanceLockProvisionalUnlockIntent',
+        CantonGovernanceLockProvisionalUnlockIntent,
+        {
+          intentType: params.intentType,
+          lockKind,
+          lockSubject,
+          unlockAmount,
+          sequenceId: params.sequenceId,
+          comment: params.comment,
+        },
+        (errors) => {
+          throw new Error(`invalid cantonGovernanceLockProvisionalUnlock intent: ${errors}`);
+        }
+      );
+    }
+
     if (params.intentType === 'finalizeUnwrap') {
       // WP auto-creates finalizeUnwrap at READY_TO_FINALIZE (CHALO-1139); the client
       // only signs the WP-created txnRequest — there is no client-side create path.
@@ -274,6 +354,8 @@ export abstract class MpcUtils {
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
         'cantonGovernanceLockCreate',
+        'cantonGovernanceLockUnlock',
+        'cantonGovernanceLockProvisionalUnlock',
         'defi-approve',
         'defi-deposit',
         'defi-withdraw',

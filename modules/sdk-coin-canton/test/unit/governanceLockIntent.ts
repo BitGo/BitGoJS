@@ -42,6 +42,43 @@ describe('Canton CIP-0127 create-lock intent population', function () {
     assert.strictEqual('merge' in intent, false);
   });
 
+  it('copies regular unlock fields onto the intent', function () {
+    const intent: PopulatedIntent = { intentType: 'cantonGovernanceLockUnlock' };
+    coin.setCoinSpecificFieldsInIntent(intent, {
+      reqId: new RequestTracer(),
+      intentType: 'cantonGovernanceLockUnlock',
+      cantonGovernanceLockUnlockParams: {
+        lockKind: 'sv-lock',
+        lockSubject: 'Example-SV-1',
+        unlockAmount: '50000000000',
+        vestingStartTime: '2026-12-02T00:00:00.000Z',
+      },
+    } as unknown as PrebuildTransactionWithIntentOptions);
+    assert.strictEqual(intent.lockKind, 'sv-lock');
+    assert.strictEqual(intent.lockSubject, 'Example-SV-1');
+    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual(intent.vestingStartTime, '2026-12-02T00:00:00.000Z');
+    assert.strictEqual('amount' in intent, false);
+    assert.strictEqual('merge' in intent, false);
+  });
+
+  it('copies provisional unlock fields onto the intent without a vesting start', function () {
+    const intent: PopulatedIntent = { intentType: 'cantonGovernanceLockProvisionalUnlock' };
+    coin.setCoinSpecificFieldsInIntent(intent, {
+      reqId: new RequestTracer(),
+      intentType: 'cantonGovernanceLockProvisionalUnlock',
+      cantonGovernanceLockProvisionalUnlockParams: {
+        lockKind: 'provisional-fa-lock',
+        lockSubject: 'fa::1220',
+        unlockAmount: '50000000000',
+      },
+    } as unknown as PrebuildTransactionWithIntentOptions);
+    assert.strictEqual(intent.lockKind, 'provisional-fa-lock');
+    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual('vestingStartTime' in intent, false);
+    assert.strictEqual('amount' in intent, false);
+  });
+
   it('does not add lock fields to other intents', function () {
     const intent: PopulatedIntent = { intentType: 'transferAccept' };
     coin.setCoinSpecificFieldsInIntent(intent, {

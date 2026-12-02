@@ -5016,6 +5016,51 @@ export class Wallet implements IWallet {
         );
         break;
       }
+      case 'cantonGovernanceLockUnlock': {
+        if (!params.cantonGovernanceLockUnlockParams) {
+          throw new Error('cantonGovernanceLockUnlockParams is required for cantonGovernanceLockUnlock intent');
+        }
+        const { unlockAmount, ...unlockParams } = params.cantonGovernanceLockUnlockParams;
+        // The intent carries the amount as a plain base-units string (the public-types contract); the
+        // shared { value, symbol } component shape is unwrapped here.
+        const unlockAmountString = typeof unlockAmount === 'string' ? unlockAmount : unlockAmount.value;
+        txRequest = await this.tssUtils!.prebuildTxWithIntent(
+          {
+            reqId,
+            intentType: 'cantonGovernanceLockUnlock',
+            cantonGovernanceLockUnlockParams: { ...unlockParams, unlockAmount: unlockAmountString },
+            sequenceId: params.sequenceId,
+            comment: params.comment,
+          },
+          apiVersion,
+          params.preview
+        );
+        break;
+      }
+      case 'cantonGovernanceLockProvisionalUnlock': {
+        if (!params.cantonGovernanceLockProvisionalUnlockParams) {
+          throw new Error(
+            'cantonGovernanceLockProvisionalUnlockParams is required for cantonGovernanceLockProvisionalUnlock intent'
+          );
+        }
+        const { unlockAmount, ...provisionalUnlockParams } = params.cantonGovernanceLockProvisionalUnlockParams;
+        const provisionalUnlockAmount = typeof unlockAmount === 'string' ? unlockAmount : unlockAmount.value;
+        txRequest = await this.tssUtils!.prebuildTxWithIntent(
+          {
+            reqId,
+            intentType: 'cantonGovernanceLockProvisionalUnlock',
+            cantonGovernanceLockProvisionalUnlockParams: {
+              ...provisionalUnlockParams,
+              unlockAmount: provisionalUnlockAmount,
+            },
+            sequenceId: params.sequenceId,
+            comment: params.comment,
+          },
+          apiVersion,
+          params.preview
+        );
+        break;
+      }
       case 'cantonCommand': {
         if (!params.cantonCommandParams) {
           throw new Error('cantonCommandParams is required for cantonCommand intent');
