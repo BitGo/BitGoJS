@@ -24,10 +24,6 @@ id = "GHSA-w4pp-8pjf-rmxw"
 reason = "pacote DoS via addGitSha on malicious spec.rawSpec (CVE-2026-9496); transitive via lerna (pinned pacote@21.0.1), @npmcli/arborist, and yeoman-generator (dev-time only); fix only in pacote 21.5.1+/22.0.0 which lerna does not yet support; all specs processed come from our own package.json/yarn.lock, never untrusted input"
 
 [[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-reason = "picomatch ReDoS via single-branch repeated extglobs (CVE-2026-112366); no upstream fix available (last_affected: 4.0.7, latest release); transitive via anymatch, micromatch, readdirp, and tinyglobby — dev-time tooling only (jest/chokidar/vite glob chains), no published @bitgo/* package depends on picomatch; all glob patterns fed in are code-controlled build/test globs, never user-supplied. Re-evaluate on 2026-12-17: drop this exclusion if picomatch ships a patched release"
-
-[[IgnoredVulns]]
 id = "GHSA-x8j4-g9rr-8j87"
 reason = "react-router polynomial-time ReDoS in matchPath/matchRoutes trailing-slash handling (CVE-2026-139998); only fix is a major bump to 7.18.3 — no 6.x patch exists; resolved via root resolutions react-router/react-router-dom 6.30.4; enters only via cypress peer deps — dev/test tooling only, no published @bitgo/* package depends on react-router, no user-facing routing. Re-evaluate on 2027-01-15: drop this exclusion if a 6.x patch ships or cypress/react moves to router 7"
 
@@ -35,4 +31,66 @@ reason = "react-router polynomial-time ReDoS in matchPath/matchRoutes trailing-s
 id = "GHSA-25mm-r35j-6hgm"
 reason = "node-tar UnpackSync PEND/UNPEND imbalance stalls sync extraction after a failing entry (CVE-2026-140252); only fix is the 8.0 major — no 7.x patch exists; resolved via root resolutions **/tar 7.5.22; transitive via node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are build-time toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
 
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+reason = "node-tar symlink containment bypass via chained symlinks (CVE-2026-140250); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
 
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+reason = "node-tar symlink target escapes extraction dir via intermediate symlink (CVE-2026-140249); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+reason = "node-tar nested symlink target escapes extraction dir (CVE-2026-140248); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+reason = "node-tar uncaught exception crash on malformed PAX size (CVE-2026-140241); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+reason = "node-tar memory/CPU exhaustion via pathological PAX headers (CVE-2026-140240); fix only in tar 8.0.2 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+reason = "node-tar async extraction permanent deadlock on failed entry (CVE-2026-140251); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+reason = "node-tar global PAX extended header injects fields into later entries (CVE-2026-140239); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+reason = "node-tar symlink escape check lexical bypass (.. after symlink) (CVE-2026-140247); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+reason = "node-tar extraction escapes via absolute symlink target (CVE-2026-140246); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+reason = "node-tar symlink containment bypass via path containing symlinks (CVE-2026-140245); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+reason = "node-tar symlink containment bypass via nested symlink + .. (CVE-2026-140244); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+reason = "node-tar newline injection in PAX extended-header records (CVE-2026-140238); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-ph3c-p786-j4rp"
+reason = "node-tar non-finite PAX size (Infinity) bypasses validation (CVE-2026-140242); fix only in tar 8.0.0; 7.5.24 backports only this one (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+reason = "node-tar archive framing differential from PAX size blocks unpacker (CVE-2026-140236); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+reason = "node-tar PAX extended headers parsed by newline-splitting (CVE-2026-140235); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+reason = "node-tar incomplete NUL-byte truncation in ustar/GNU/PAX headers (CVE-2026-140234); fix only in tar 8.0.0 (major bump) — tar 8 breaks lerna publish (CJS default export missing) and is unsupported by pacote/cacache/node-gyp; resolved via root resolutions **/tar 7.5.22; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
