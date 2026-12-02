@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.11.64](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flr%401.11.63...%40bitgo%2Fsdk-coin-flr%401.11.64) (2026-12-02)
+
+### Bug Fixes
+
+* **abstract-eth:** fail closed for unverified EVM TSS intent types ([105f1f4](https://github.com/BitGo/BitGoJS/commit/105f1f47084c53377adf20da8b9e15b61650d3c3))
+
+
 ## [1.11.63](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flr%401.11.62...%40bitgo%2Fsdk-coin-flr%401.11.63) (2026-11-26)
 
 ### Bug Fixes

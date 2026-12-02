@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.7.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.1...%40bitgo%2Fabstract-utxo%4013.7.2) (2026-12-02)
+
+### Bug Fixes
+
+* update wasm-utxo to 5.30.2 for rust-miniscript security fix ([10081ec](https://github.com/BitGo/BitGoJS/commit/10081ec78adc2faaa09c576bc2ac38d1b117883d))
+
+
 ## [13.7.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.0...%40bitgo%2Fabstract-utxo%4013.7.1) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/abstract-utxo

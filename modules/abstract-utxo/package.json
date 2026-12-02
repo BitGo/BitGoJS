@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/abstract-utxo",
-  "version": "13.7.1",
+  "version": "13.7.2",
   "description": "BitGo SDK coin library for UTXO base implementation",
   "main": "./dist/cjs/src/index.js",
   "module": "./dist/esm/index.js",
@@ -60,12 +60,12 @@
     ]
   },
   "dependencies": {
-    "@bitgo/blockapis": "^1.13.13",
-    "@bitgo/sdk-api": "^3.5.0",
-    "@bitgo/sdk-core": "^40.10.1",
-    "@bitgo/utxo-core": "^1.42.3",
-    "@bitgo/utxo-descriptors": "^2.3.3",
-    "@bitgo/utxo-ord": "^1.35.3",
+    "@bitgo/blockapis": "^1.13.14",
+    "@bitgo/sdk-api": "^4.0.0",
+    "@bitgo/sdk-core": "^40.11.0",
+    "@bitgo/utxo-core": "^1.42.4",
+    "@bitgo/utxo-descriptors": "^2.3.4",
+    "@bitgo/utxo-ord": "^1.35.4",
     "@bitgo/wasm-utxo": "^5.30.2",
     "@types/lodash": "^4.14.121",
     "@types/superagent": "4.1.15",
@@ -76,9 +76,9 @@
     "superagent": "^9.0.1"
   },
   "devDependencies": {
-    "@bitgo/sdk-test": "^9.1.100",
-    "@bitgo/statics": "^59.34.0",
-    "@bitgo/utxo-lib": "^11.25.1",
+    "@bitgo/sdk-test": "^9.1.101",
+    "@bitgo/statics": "^59.35.0",
+    "@bitgo/utxo-lib": "^11.25.2",
     "mocha": "^10.2.0"
   },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c"

@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.0.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%403.5.0...%40bitgo%2Fsdk-api%404.0.0) (2026-12-02)
+
+### Bug Fixes
+
+* **sdk-api:** require previous transactions for v1 non-segwit psbt inputs ([de63b52](https://github.com/BitGo/BitGoJS/commit/de63b52800f28eb86ed74b1d38430c4974849ebc))
+
+### BREAKING CHANGES
+
+* **sdk-api:** v1 signTransaction no longer signs PSBTs whose p2sh
+  inputs only carry witnessUtxo. PSBTs built by this SDK now include the
+  previous transactions; PSBTs built elsewhere must include
+  nonWitnessUtxo for p2sh inputs.
+
+
 # [3.5.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%403.4.4...%40bitgo%2Fsdk-api%403.5.0) (2026-11-26)
 
 ### Bug Fixes

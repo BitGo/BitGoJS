@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.21.9](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.21.8...%40bitgo%2Fsdk-coin-sol%408.21.9) (2026-12-02)
+
+### Bug Fixes
+
+* **sdk-coin-sol:** accept staking intents with no recipients at signing ([0c9f2df](https://github.com/BitGo/BitGoJS/commit/0c9f2dfce0dd396c46518ea61a4453b14e829247))
+* **sdk-coin-sol:** verify a Marinade unstake against its transfer ([1f1b532](https://github.com/BitGo/BitGoJS/commit/1f1b532e349d9f82757ffff73649ef9d03555de4))
+
+
 ## [8.21.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.21.7...%40bitgo%2Fsdk-coin-sol%408.21.8) (2026-11-26)
 
 ### Bug Fixes

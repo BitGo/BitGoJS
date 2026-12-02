@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.11.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.10.1...%40bitgo%2Fsdk-core%4040.11.0) (2026-12-02)
+
+### Bug Fixes
+
+* **sdk-core:** allow PA-approved DeFi legs to sign without txParams ([8afaa59](https://github.com/BitGo/BitGoJS/commit/8afaa596b6f69ff6e0515c8fa0510268de7feacf))
+* **sdk-core:** point defi operation routes at the vault-scoped API ([2c5e349](https://github.com/BitGo/BitGoJS/commit/2c5e3493fa135bf00b7fafc4393c397cfcbdb33b))
+
+### Features
+
+* **sdk-coin-canton:** add CIP-0127 create-lock builder ([ae2fb3a](https://github.com/BitGo/BitGoJS/commit/ae2fb3a3500295589ae51fd6e46e861a3de62478))
+* **sdk-core:** add canton end-investor offboarding and invite-cancel intents ([6465106](https://github.com/BitGo/BitGoJS/commit/6465106c20341881a5ee8fd4aecded9b72290eef)), closes [#504](https://github.com/BitGo/BitGoJS/issues/504)
+* **sdk-core:** add coincover krs provider for safe multisig coins ([21738ba](https://github.com/BitGo/BitGoJS/commit/21738ba9bd91f15b4dcb5489d2dc2868490c01bd))
+* **sdk-core:** reject cold wallets from defi vault flows ([ee9b0c3](https://github.com/BitGo/BitGoJS/commit/ee9b0c3d21c9a557e9e429e6a4ce419572d2c2a8))
+* **sdk-core:** seamless recovery for in-flight defi deposits ([2b4c4ba](https://github.com/BitGo/BitGoJS/commit/2b4c4baa83a7ef02b77847078deb58ffd2dd6824))
+* **sdk-core:** surface pendingApproval ids in defi vault results ([014eff1](https://github.com/BitGo/BitGoJS/commit/014eff11bbd0207b9a411bc70ff8f29277b68c4f))
+
+
 ## [40.10.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.10.0...%40bitgo%2Fsdk-core%4040.10.1) (2026-11-26)
 
 ### Bug Fixes

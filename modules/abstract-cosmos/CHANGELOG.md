@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.21.9](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-cosmos%4011.21.8...%40bitgo%2Fabstract-cosmos%4011.21.9) (2026-12-02)
+
+**Note:** Version bump only for package @bitgo/abstract-cosmos
+
+
+
+
+
 ## [11.21.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-cosmos%4011.21.7...%40bitgo%2Fabstract-cosmos%4011.21.8) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/abstract-cosmos

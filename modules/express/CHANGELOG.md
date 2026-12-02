@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.11.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.0...%40bitgo%2Fexpress%4017.11.1) (2026-12-02)
+
+### Bug Fixes
+
+* **express:** refine signer mode Host and Origin validation ([4e81255](https://github.com/BitGo/BitGoJS/commit/4e81255f18f386dccd5e02ff4cb90ca2f95082a2))
+* **express:** validate Host and Origin headers in signer mode ([0a614fe](https://github.com/BitGo/BitGoJS/commit/0a614fe390a7a927665ade3992b94e7c71b6b858))
+
+
 # [17.11.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.10.1...%40bitgo%2Fexpress%4017.11.0) (2026-11-26)
 
 ### Features

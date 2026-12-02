@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.7.66](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-avaxp%405.7.65...%40bitgo%2Fsdk-coin-avaxp%405.7.66) (2026-12-02)
+
+### Bug Fixes
+
+* **sdk-coin-avaxp:** verify import destination and close ImportToC type-gate bypass ([8365c01](https://github.com/BitGo/BitGoJS/commit/8365c0109cfa3d01d9e06f4f7894f7e5f2d39e87)), closes [high-fee](https://github.com/hi/issues/fee)
+
+
 ## [5.7.65](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-avaxp%405.7.64...%40bitgo%2Fsdk-coin-avaxp%405.7.65) (2026-11-26)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-avaxp
