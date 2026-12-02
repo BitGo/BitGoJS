@@ -299,7 +299,12 @@ export async function decryptSafeKeycard(params: {
     if (!ExternalBackupEntryCodec.is(entry)) {
       return undefined;
     }
-    return { external: true, pub: entry.pub, ...(entry.provider === undefined ? {} : { provider: entry.provider }) };
+    return {
+      external: true,
+      pub: entry.pub,
+      ...(entry.provider === undefined ? {} : { provider: entry.provider }),
+      ...(entry.keyId === undefined ? {} : { keyId: entry.keyId }),
+    };
   };
 
   const decryptSecp256k1Backup = async (entry: SafeKeycardRootEntry): Promise<string | ExternalBackupRoot> =>

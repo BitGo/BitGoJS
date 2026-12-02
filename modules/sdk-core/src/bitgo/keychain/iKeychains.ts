@@ -54,6 +54,13 @@ export interface Keychain {
   derivedFromParentWithPath?: string;
   /** Safe root key id this child key was derived from (WCN-1172). */
   parent?: string;
+  /**
+   * The KRS provider's id for this key (`Key.providerMetadata.keyId` in wallet-platform).
+   * Set only on a provider-issued backup root of a Safe, where `provider` names the KRS.
+   * The safe keycard prints it and recovery uses it to match the card against the root the
+   * provider holds. @experimental
+   */
+  keyId?: string;
   commonPub?: string;
   commonKeychain?: string;
   keyShares?: ApiKeyShare[];

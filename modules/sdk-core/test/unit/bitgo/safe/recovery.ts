@@ -986,6 +986,38 @@ describe('external backup roots (BYOK)', () => {
       decrypted.should.not.containEql('COMPOSITE');
     });
 
+    it('returns the provider and its key id of a KRS-held backup root', async () => {
+      const bitgo = makeMockBitGo(makeDecryptMap(decryptEntries));
+      const krsBackupBox = JSON.stringify({
+        secp256k1Multisig: {
+          kind: 'external',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+          keyId: '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd',
+        },
+        ed25519Multisig: { kind: 'external', pub: 'COMPOSITE' },
+        ecdsaMpc: 'enc-backup-ecdsa',
+        eddsaMpc: 'enc-backup-eddsa',
+      });
+
+      const result = await decryptSafeKeycard({
+        bitgo,
+        userKeyBox: userBox,
+        backupKeyBox: krsBackupBox,
+        bitgoKeyBox: bitgoBox,
+        password: PASSWORD,
+      });
+
+      result.secp256k1Multisig!.backup.should.deepEqual({
+        external: true,
+        pub: 'xpub-coincover-root',
+        provider: 'coincover',
+        keyId: '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd',
+      });
+      // A caller-supplied (BYOK) root gains no provider fields.
+      result.ed25519Multisig!.backup.should.deepEqual({ external: true, pub: 'COMPOSITE' });
+    });
+
     it('rejects an external entry in the user box, where a bare string is required', async () => {
       const bitgo = makeMockBitGo(makeDecryptMap(decryptEntries));
       const externalUserBox = JSON.stringify({

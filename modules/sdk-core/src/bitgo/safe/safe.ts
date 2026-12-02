@@ -9,7 +9,7 @@ import { FreezeSafeBody, SafeData, SafeShareData, SafeShareState, type RootKeyTy
 import { IBaseCoin } from '../baseCoin';
 import { BitGoBase } from '../bitgoBase';
 import { ApiResponseError, IncorrectPasswordError } from '../errors';
-import { decryptKeychainPrivateKey } from '../keychain';
+import { decryptKeychainPrivateKey, type Keychain } from '../keychain';
 import { ECDSAUtils, parseSafeMpcKeyEnvelopes, EDDSAUtils } from '../utils';
 import { boundedInt, decodeWithCodec } from '../utils/codecs';
 import { postWithCodec } from '../utils/postWithCodec';
@@ -33,6 +33,7 @@ import {
   RequestKeycardAccessConflictCodec,
   RequestKeycardAccessResponseCodec,
   SafeKeycardMaterialCodec,
+  type ClaimedKeychain,
   type RequestKeycardAccessResult,
   type SafeKeycardMaterial,
   type SafeKeychainRoots,
@@ -500,8 +501,8 @@ export class Safe implements ISafe {
    * once keycard access has been granted. Each claimed `{ user, backup, bitgo }` triplet is
    * mapped to the `KeychainsTriplet` shape `buildSafeKeycardRoots` and `generateSafeQrData`
    * consume. Each key is decoded against WP's root-key projection (id, type, source, and optional
-   * pub / commonKeychain / encryptedPrv), so a changed response shape fails here, not deep in
-   * keycard building.
+   * pub / commonKeychain / encryptedPrv, plus `provider` and `keyId` for a backup root a KRS
+   * provider holds), so a changed response shape fails here, not deep in keycard building.
    *
    * Same session requirements as {@link requestKeycardAccess}. The first claim starts a 15-minute
    * re-claim window; outside it (or with no grant) WP answers 409 `SafeKeycardAccessNotGranted`.
@@ -511,6 +512,12 @@ export class Safe implements ISafe {
     const response = await this.bitgo.post(this.url('/keycard')).send().result();
     const decoded = decodeWithCodec(SafeKeycardMaterialCodec, response, 'SafeKeycardMaterial');
 
+    // WP may serialize an absent provider/keyId as null; the KeychainsTriplet shape wants them absent.
+    const normalizeKeychain = (keychain: ClaimedKeychain): Keychain => {
+      const { provider, keyId, ...rest } = keychain;
+      return { ...rest, ...(provider ? { provider } : {}), ...(keyId ? { keyId } : {}) };
+    };
+
     const roots: SafeKeychainRoots = {};
     for (const [slot, triplet] of Object.entries(decoded.roots)) {
       if (!SAFE_ROOT_SLOTS.includes(slot as RootKeyType)) {
@@ -518,9 +525,9 @@ export class Safe implements ISafe {
       }
       // Each key was decoded (and stripped) against WP's root-key projection, so it is a Keychain.
       roots[slot as RootKeyType] = {
-        userKeychain: triplet.user,
-        backupKeychain: triplet.backup,
-        bitgoKeychain: triplet.bitgo,
+        userKeychain: normalizeKeychain(triplet.user),
+        backupKeychain: normalizeKeychain(triplet.backup),
+        bitgoKeychain: normalizeKeychain(triplet.bitgo),
       };
     }
     if (Object.keys(roots).length === 0) {

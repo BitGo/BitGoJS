@@ -19,6 +19,9 @@ import { SAFE_ROOT_SLOTS } from './rootCoin';
 
 // One claimed root key, mirroring WP's `SafeKeycardRootKey` projection (WCN-3921). Exact codecs
 // strip anything else, so the decoded value is a `Keychain` as-is and shape drift fails here.
+// `provider` and `keyId` are the one exception that has to survive the strip: a backup root held
+// by a KRS provider (CoinCover) carries them, and the keycard must print them, so dropping them
+// would silently turn a provider-held slot into an ordinary external one (WCN-4947).
 const ClaimedKeychainCodec = t.intersection([
   t.exact(
     t.type({
@@ -27,8 +30,22 @@ const ClaimedKeychainCodec = t.intersection([
       source: t.keyof({ user: null, backup: null, bitgo: null, cold: null }),
     })
   ),
-  t.exact(t.partial({ pub: t.string, commonKeychain: t.string, encryptedPrv: t.string })),
+  t.exact(
+    t.partial({
+      pub: t.string,
+      commonKeychain: t.string,
+      encryptedPrv: t.string,
+      // WP serializes absent optional fields as null in some projections (passcodeEncryptionCode is
+      // handled the same way), and a decode failure here would block keycard regeneration for the
+      // whole Safe, so accept null and normalise it away in `claimKeycardMaterial`.
+      provider: t.union([t.string, t.null]),
+      keyId: t.union([t.string, t.null]),
+    })
+  ),
 ]);
+/** One root key as WP's keycard claim returns it, before null normalisation. */
+export type ClaimedKeychain = t.TypeOf<typeof ClaimedKeychainCodec>;
+
 const ClaimedTripletCodec = t.type({
   user: ClaimedKeychainCodec,
   backup: ClaimedKeychainCodec,
@@ -137,9 +154,10 @@ class SafeKeycardRootBuilder {
     if (!userKeychain.encryptedPrv) {
       throw new Error(`safe ${slot} user root is missing encryptedPrv`);
     }
-    // A pub-only backup keychain is a caller-supplied (BYOK) root: there is no backup envelope to
-    // verify the keycard passphrase against, and nothing to re-encrypt — it passes through
-    // untouched. A local backup always carries its envelope.
+    // A pub-only backup keychain is a caller-supplied (BYOK) root or one held by a KRS provider
+    // (provider/keyId present): there is no backup envelope to verify the keycard passphrase
+    // against, and nothing to re-encrypt — it passes through untouched, provider fields included.
+    // A local backup always carries its envelope.
     if (backupKeychain.encryptedPrv) {
       await this.verifyKeycardPassphrase(backupKeychain.encryptedPrv, slot);
     }

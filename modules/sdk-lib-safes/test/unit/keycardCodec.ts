@@ -80,6 +80,22 @@ describe('keycardCodec', function () {
         parseSafeKeycardBox(JSON.stringify(box)).ed25519Multisig.should.deepEqual(withProvider);
       });
 
+      it('keeps the provider and the provider key id of a KRS-held root', function () {
+        const held = { ...external, provider: 'coincover', keyId: '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd' };
+        const box = { ...fullBox, secp256k1Multisig: held, ed25519Multisig: held };
+        const parsed = parseSafeKeycardBox(JSON.stringify(box));
+        parsed.secp256k1Multisig.should.deepEqual(held);
+        parsed.ed25519Multisig.should.deepEqual(held);
+        JSON.stringify(parsed).should.equal(JSON.stringify(box));
+      });
+
+      it('decodes an entry written before keyId existed, without inventing one', function () {
+        const legacy = { kind: 'external', pub: 'xpub-external-backup', provider: 'coincover' };
+        const parsed = parseSafeKeycardBox(JSON.stringify({ secp256k1Multisig: legacy }));
+        parsed.secp256k1Multisig.should.deepEqual(legacy);
+        parsed.secp256k1Multisig.should.not.have.property('keyId');
+      });
+
       it('still decodes a keycard generated before external entries existed', function () {
         parseSafeKeycardBox(JSON.stringify(fullBox)).should.deepEqual(fullBox);
       });

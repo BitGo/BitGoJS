@@ -554,6 +554,60 @@ describe('safe keycard regeneration (keycard.ts)', function (this: Mocha.Suite) 
       triplet.bitgoKeychain.id.should.equal('g1');
     });
 
+    it('keeps the provider and key id of a KRS-held backup root, and still strips other unknown fields', async function () {
+      const { safe, mockBitGo } = makeSafe();
+      mockBitGo.post.returns({
+        send: sinon.stub().returns({
+          result: sinon.stub().resolves({
+            roots: {
+              secp256k1Multisig: {
+                user: wireKey('u1', 'user', { encryptedPrv: 'enc' }),
+                backup: wireKey('b1', 'backup', {
+                  pub: 'xpub-coincover-root',
+                  provider: 'coincover',
+                  keyId: '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd',
+                  extra: 'dropped',
+                }),
+                bitgo: wireKey('g1', 'bitgo'),
+              },
+            },
+            passcodeEncryptionCode: '123456',
+          }),
+        }),
+      });
+
+      const material = await safe.claimKeycardMaterial();
+      const backup = material.roots.secp256k1Multisig!.backupKeychain;
+      backup.provider!.should.equal('coincover');
+      backup.keyId!.should.equal('0dac695d-ffa4-4bdd-82ff-5b3f453c30bd');
+      backup.should.not.have.property('extra');
+    });
+
+    it('accepts null provider fields from WP and drops them instead of failing the claim', async function () {
+      const { safe, mockBitGo } = makeSafe();
+      mockBitGo.post.returns({
+        send: sinon.stub().returns({
+          result: sinon.stub().resolves({
+            roots: {
+              secp256k1Multisig: {
+                user: wireKey('u1', 'user', { encryptedPrv: 'enc' }),
+                // A caller-supplied (BYOK) backup root: WP has nothing to put in these fields.
+                backup: wireKey('b1', 'backup', { pub: 'xpub-plain-root', provider: null, keyId: null }),
+                bitgo: wireKey('g1', 'bitgo'),
+              },
+            },
+            passcodeEncryptionCode: '123456',
+          }),
+        }),
+      });
+
+      const material = await safe.claimKeycardMaterial();
+      const backup = material.roots.secp256k1Multisig!.backupKeychain;
+      backup.pub!.should.equal('xpub-plain-root');
+      backup.should.not.have.property('provider');
+      backup.should.not.have.property('keyId');
+    });
+
     it('maps a 409 with a pending approval id to { pendingApprovalId } and rethrows other 409s', async function () {
       const { safe, mockBitGo } = makeSafe();
       mockBitGo.post.returns({

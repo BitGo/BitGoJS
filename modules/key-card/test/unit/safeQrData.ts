@@ -184,6 +184,171 @@ describe('generateSafeQrData', function () {
       parseSafeKeycardBox(qrData.backup.data).ed25519Multisig.should.deepEqual({ kind: 'external', pub: composite });
     });
 
+    describe('KRS-held backup roots', function () {
+      const keyId = '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd';
+
+      function makeCoincoverBackup(roots: Record<SafeRootKeyType, KeychainsTriplet>) {
+        roots.secp256k1Multisig.backupKeychain = makeKeychain({
+          type: 'independent',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+          keyId,
+        });
+      }
+
+      it('names the provider and key id on a CoinCover slot, and keeps the local copy for the other slots', async function () {
+        const { roots } = await buildRoots();
+        makeCoincoverBackup(roots);
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig'],
+          backupKeyProvider: 'coincover',
+        });
+        assert.ok(qrData.backup);
+
+        parseSafeKeycardBox(reassemble(qrData.backup.data)).secp256k1Multisig.should.deepEqual({
+          kind: 'external',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+          keyId,
+        });
+        // The other slots in this box are still local encrypted backups, so the copy must say so and
+        // scope the provider claim to the external slots instead of claiming the whole box.
+        const description = qrData.backup.description;
+        description.should.startWith('Your root backup keys, encrypted with your safe password.');
+        description.should.match(/backup roots for the slots marked external are held by CoinCover/);
+        description.should.not.match(/backup keys for this Safe are held by/);
+        description.should.match(/CoinCover Control/);
+        description.should.match(/onboarding/);
+        description.should.match(new RegExp(`secp256k1Multisig ${keyId}`));
+      });
+
+      it('lists one provider key id per slot when both multisig slots are CoinCover-held', async function () {
+        const { roots } = await buildRoots();
+        makeCoincoverBackup(roots);
+        // CoinCover issues a separate root, and therefore a separate key id, per slot.
+        const edKeyId = 'e0b6f965-4ae4-4daf-8449-a1ce94f2de58';
+        const edPub = 'MZXW6YTB'.repeat(12) + 'MZXW6YT';
+        roots.ed25519Multisig.backupKeychain = makeKeychain({
+          type: 'independent',
+          pub: edPub,
+          provider: 'coincover',
+          keyId: edKeyId,
+        });
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig', 'ed25519Multisig'],
+          backupKeyProvider: 'coincover',
+        });
+        assert.ok(qrData.backup);
+
+        const box = parseSafeKeycardBox(reassemble(qrData.backup.data));
+        box.secp256k1Multisig!.should.deepEqual({
+          kind: 'external',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+          keyId,
+        });
+        box.ed25519Multisig!.should.deepEqual({ kind: 'external', pub: edPub, provider: 'coincover', keyId: edKeyId });
+
+        const description = qrData.backup.description;
+        description.should.match(new RegExp(`secp256k1Multisig ${keyId}`));
+        description.should.match(new RegExp(`ed25519Multisig ${edKeyId}`));
+      });
+
+      it('claims the whole box only when every present slot is external', async function () {
+        const { roots } = await buildRoots();
+        makeCoincoverBackup(roots);
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots: { secp256k1Multisig: roots.secp256k1Multisig },
+          externalBackupSlots: ['secp256k1Multisig'],
+          backupKeyProvider: 'coincover',
+        });
+        assert.ok(qrData.backup);
+
+        const description = qrData.backup.description;
+        description.should.startWith('The backup keys for this Safe are held by CoinCover');
+        description.should.not.match(/encrypted with your safe password/);
+      });
+
+      it('falls back to the safe-level provider for a creation-time triplet that carries none', async function () {
+        const { roots } = await buildRoots();
+        makeExternal(roots, 'secp256k1Multisig', 'xpub-coincover-root');
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig'],
+          backupKeyProvider: 'coincover',
+        });
+        assert.ok(qrData.backup);
+
+        parseSafeKeycardBox(reassemble(qrData.backup.data)).secp256k1Multisig.should.deepEqual({
+          kind: 'external',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+        });
+      });
+
+      it('takes the provider from the claimed keychain when the safe-level declaration is omitted', async function () {
+        const { roots } = await buildRoots();
+        makeCoincoverBackup(roots);
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig'],
+        });
+        assert.ok(qrData.backup);
+
+        parseSafeKeycardBox(reassemble(qrData.backup.data)).secp256k1Multisig.should.deepEqual({
+          kind: 'external',
+          pub: 'xpub-coincover-root',
+          provider: 'coincover',
+          keyId,
+        });
+        qrData.backup.description.should.match(/held by CoinCover/);
+      });
+
+      it('prints only the generic recovery steps for a provider whose flow we do not know', async function () {
+        const { roots } = await buildRoots();
+        roots.secp256k1Multisig.backupKeychain = makeKeychain({
+          type: 'independent',
+          pub: 'xpub-dai-root',
+          provider: 'dai',
+          keyId,
+        });
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig'],
+          backupKeyProvider: 'dai',
+        });
+        assert.ok(qrData.backup);
+
+        const description = qrData.backup.description;
+        description.should.match(/held by dai, a key recovery service/);
+        description.should.match(/follow dai's recovery process/);
+        // CoinCover-only facts must not be attributed to another provider.
+        description.should.not.match(/Control/);
+        description.should.not.match(/onboarding/);
+      });
+
+      it('keeps the caller-supplied-key wording when no provider holds the backup', async function () {
+        const { roots } = await buildRoots();
+        makeExternal(roots, 'secp256k1Multisig', 'xpub-external-backup');
+        const qrData = await generateSafeQrData({
+          coin: coins.get('btc'),
+          roots,
+          externalBackupSlots: ['secp256k1Multisig'],
+        });
+        assert.ok(qrData.backup);
+        qrData.backup.description.should.match(/a backup key you supplied/);
+        qrData.backup.description.should.not.match(/key recovery service/);
+      });
+    });
+
     it('leaves boxes A and C unchanged and the backup description plain without external slots', async function () {
       const { roots } = await buildRoots();
       const qrData = await generateSafeQrData({ coin: coins.get('btc'), roots, externalBackupSlots: [] });

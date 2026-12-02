@@ -30,8 +30,8 @@ export type SafeRootKeyType = RootKeyType;
  * public keys for C. Any non-empty subset of the four slots is valid, matching partial-slot
  * Safes right after creation (enabledRootSlots). Box B's `ed25519Multisig` entry carries a
  * `{ prv, chainCode }` object (the chain code is independent randomness not recomputable from
- * the seed), and an external backup slot carries `{ kind: 'external', pub }`; every other
- * entry is a bare string.
+ * the seed), and an external backup slot carries `{ kind: 'external', pub }` plus `provider` and
+ * `keyId` when a KRS provider holds the root; every other entry is a bare string.
  */
 export const Ed25519ChainCodeEntryCodec = t.type({ prv: t.string, chainCode: t.string });
 export type Ed25519ChainCodeEntry = t.TypeOf<typeof Ed25519ChainCodeEntryCodec>;
@@ -40,18 +40,19 @@ export type Ed25519ChainCodeEntry = t.TypeOf<typeof Ed25519ChainCodeEntryCodec>;
  * Box B entry for a slot whose backup root is external: the caller (BYOK) or a KRS provider holds the
  * backup private key, so the card carries only the root public key. For `ed25519Multisig` the pub is
  * the derivable composite (`pub32 || chainCode32`), so the chain code survives. `provider` names the
- * KRS provider and is absent for a caller-supplied key. Additive: boxes without it still decode.
+ * KRS provider and `keyId` is that provider's id for the root — both absent for a caller-supplied
+ * key. Additive: boxes written before either field existed still decode.
  */
 export const ExternalBackupEntryCodec = t.intersection([
   t.type({ kind: t.literal('external'), pub: t.string }),
-  t.partial({ provider: t.string }),
+  t.partial({ provider: t.string, keyId: t.string }),
 ]);
 export type ExternalBackupEntry = t.TypeOf<typeof ExternalBackupEntryCodec>;
 
 /**
  * What `decryptSafeKeycard` returns for an external backup root: there is nothing to decrypt.
  */
-export type ExternalBackupRoot = { external: true; pub: string; provider?: string };
+export type ExternalBackupRoot = { external: true; pub: string; provider?: string; keyId?: string };
 
 export type SafeKeycardRootEntry = string | Ed25519ChainCodeEntry | ExternalBackupEntry;
 
