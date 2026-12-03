@@ -25,7 +25,7 @@ import { RuneUtils } from './lib/utils';
 import { BigNumber } from 'bignumber.js';
 const bech32 = require('bech32-buffer');
 import * as _ from 'lodash';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import { createHash } from 'crypto';
 
 export class Rune extends CosmosCoin {
