@@ -478,6 +478,153 @@ describe('Flrp PermissionlessDelegatorTxBuilder', () => {
       });
     });
 
+    it('should create stake output with threshold=2 for multisig wallet (CECHO-2810)', async () => {
+      // FlareJS emits stake at threshold=1 over signingAddresses only. Without the fix the
+      // returning principal UTXO is spendable by the user key alone — a custody downgrade.
+      // The fix must rebuild stake outputs at the wallet threshold over all wallet addresses.
+      const builder = factory.getDelegatorBuilder();
+      const now = Math.floor(Date.now() / 1000);
+      const validNodeID = 'NodeID-AK7sPBsZM9rQwse23aLhEEBPHZD5gkLrL';
+
+      const addresses = [SEED_ACCOUNT.addressTestnet, ACCOUNT_1.addressTestnet, ACCOUNT_3.address];
+      const utxos = createTestUtxos(addresses, 2, '60000000000000'); // 60k FLR → produces change
+
+      const tx = await builder
+        .nodeID(validNodeID)
+        .startTime(now + 60)
+        .endTime(now + MIN_DELEGATION_DURATION)
+        .stakeAmount(MIN_DELEGATION_AMOUNT)
+        .fromPubKey(addresses)
+        .decodedUtxos(utxos)
+        .feeState(mockFeeState)
+        .context(CONTEXT as any)
+        .build();
+
+      const flareTransaction = (tx as any)._flareTransaction as any;
+      const innerTx = flareTransaction.getTx();
+      const stakeOutputs = innerTx.stake;
+
+      stakeOutputs.length.should.be.greaterThan(0, 'Should have at least one stake output');
+      stakeOutputs.forEach((output: any, i: number) => {
+        const transferOut = output.output;
+        const threshold = transferOut.outputOwners.threshold.value();
+        threshold.should.equal(2, `Stake output ${i} threshold should be 2 (CECHO-2810), got ${threshold}`);
+
+        const ownerAddresses = transferOut.outputOwners.addrs;
+        ownerAddresses.length.should.equal(
+          3,
+          `Stake output ${i} should contain all 3 wallet addresses, got ${ownerAddresses.length}`
+        );
+      });
+    });
+
+    it('should create stake output with threshold=2 even when there is no change output (CECHO-2810)', async () => {
+      // Before the fix the threshold correction block was gated on `changeOutputs.length > 0`,
+      // so a full-spend delegation (no change) still emitted stake at threshold=1.
+      // With price=0n the dynamic fee is zero; UTXO = MIN_DELEGATION_AMOUNT exactly →
+      // baseTx.outputs is empty, exercising the change-less path.
+      const builder = factory.getDelegatorBuilder();
+      const now = Math.floor(Date.now() / 1000);
+      const validNodeID = 'NodeID-AK7sPBsZM9rQwse23aLhEEBPHZD5gkLrL';
+      const zeroFeeState = { capacity: 100000n, excess: 0n, price: 0n, timestamp: '1234567890' };
+
+      const addresses = [SEED_ACCOUNT.addressTestnet, ACCOUNT_1.addressTestnet, ACCOUNT_3.address];
+      const utxos = createTestUtxos(addresses, 2, MIN_DELEGATION_AMOUNT.toString()); // exact stake, no change
+
+      const tx = await builder
+        .nodeID(validNodeID)
+        .startTime(now + 60)
+        .endTime(now + MIN_DELEGATION_DURATION)
+        .stakeAmount(MIN_DELEGATION_AMOUNT)
+        .fromPubKey(addresses)
+        .decodedUtxos(utxos)
+        .feeState(zeroFeeState)
+        .context(CONTEXT as any)
+        .build();
+
+      const innerTx = (tx as any)._flareTransaction.getTx();
+
+      innerTx.baseTx.outputs.length.should.equal(0, 'No change output expected when UTXO = stake exactly');
+
+      innerTx.stake.forEach((output: any, i: number) => {
+        const threshold = output.output.outputOwners.threshold.value();
+        threshold.should.equal(2, `Stake output ${i} threshold must be 2 even with no change output (CECHO-2810)`);
+      });
+    });
+
+    it('should leave stake output unchanged for single-signer (MPC/TSS) wallet (threshold=1)', async () => {
+      // The fix must not alter stake outputs when threshold=1: a single-address MPC wallet
+      // already gets the correct output from FlareJS and must not be incorrectly "corrected".
+      const builder = factory.getDelegatorBuilder();
+      const now = Math.floor(Date.now() / 1000);
+      const validNodeID = 'NodeID-AK7sPBsZM9rQwse23aLhEEBPHZD5gkLrL';
+
+      // threshold=1, two fromAddresses (MPC uses joint key but still passes 2 for signing)
+      const addresses = [SEED_ACCOUNT.addressTestnet, ACCOUNT_1.addressTestnet];
+      const utxos = createTestUtxos(addresses, 1, '60000000000000');
+
+      const tx = await builder
+        .nodeID(validNodeID)
+        .startTime(now + 60)
+        .endTime(now + MIN_DELEGATION_DURATION)
+        .stakeAmount(MIN_DELEGATION_AMOUNT)
+        .threshold(1) // explicitly set threshold=1 to simulate MPC wallet
+        .fromPubKey(addresses)
+        .decodedUtxos(utxos)
+        .feeState(mockFeeState)
+        .context(CONTEXT as any)
+        .build();
+
+      const flareTransaction = (tx as any)._flareTransaction as any;
+      const innerTx = flareTransaction.getTx();
+      const stakeOutputs = innerTx.stake;
+
+      stakeOutputs.length.should.be.greaterThan(0);
+      // For threshold=1, the fix block is skipped — FlareJS output is left as-is
+      stakeOutputs.forEach((output: any) => {
+        const transferOut = output.output;
+        const threshold = transferOut.outputOwners.threshold.value();
+        threshold.should.equal(1, 'MPC/TSS stake output threshold should remain 1 (fix must not over-correct)');
+      });
+    });
+
+    it('should have stake output addresses matching the full wallet address set (CECHO-2810)', async () => {
+      const builder = factory.getDelegatorBuilder();
+      const now = Math.floor(Date.now() / 1000);
+      const validNodeID = 'NodeID-AK7sPBsZM9rQwse23aLhEEBPHZD5gkLrL';
+
+      const addresses = [SEED_ACCOUNT.addressTestnet, ACCOUNT_1.addressTestnet, ACCOUNT_3.address];
+      const utxos = createTestUtxos(addresses, 2, '60000000000000');
+
+      const tx = (await builder
+        .nodeID(validNodeID)
+        .startTime(now + 60)
+        .endTime(now + MIN_DELEGATION_DURATION)
+        .stakeAmount(MIN_DELEGATION_AMOUNT)
+        .fromPubKey(addresses)
+        .decodedUtxos(utxos)
+        .feeState(mockFeeState)
+        .context(CONTEXT as any)
+        .build()) as Transaction;
+
+      const flareTransaction = (tx as any)._flareTransaction as any;
+      const innerTx = flareTransaction.getTx();
+      const stakeOutputs = innerTx.stake;
+
+      // Collect on-chain stake output owner addresses (sorted hex)
+      const stakeOwnerHex: string[] = stakeOutputs[0].output.outputOwners.addrs
+        .map((addr: any) => Buffer.from(addr.toBytes()).toString('hex'))
+        .sort();
+
+      // Collect expected wallet addresses (sorted hex)
+      const expectedHex = tx.fromAddresses.map((addrStr) => utils.parseAddress(addrStr).toString('hex')).sort();
+
+      stakeOwnerHex.should.deepEqual(
+        expectedHex,
+        'Stake output owner addresses must match the full wallet address set'
+      );
+    });
+
     it('should have change output addresses matching wallet addresses', async () => {
       const builder = factory.getDelegatorBuilder();
       const now = Math.floor(Date.now() / 1000);
