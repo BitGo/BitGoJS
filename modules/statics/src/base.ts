@@ -388,6 +388,11 @@ export enum CoinFeature {
   CUSTODY_BULK_TRANSACTION = 'custody-bulk-transaction',
 
   /**
+   * This coin supports bulk withdrawals from cold wallets
+   */
+  COLD_BULK_TRANSACTION = 'cold-bulk-transaction',
+
+  /**
    * This coin supports distributed custody wallets
    */
   DISTRIBUTED_CUSTODY = 'distributed-custody',
