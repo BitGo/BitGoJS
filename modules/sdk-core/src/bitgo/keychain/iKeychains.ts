@@ -342,17 +342,81 @@ export interface CreateMpcOptions {
   safeId?: string;
 }
 
-export interface RecreateMpcOptions extends Omit<CreateMpcOptions, 'retrofit' | 'multisigType'> {
+/**
+ * Keycard flow: recreateMpc derives the MPCv1 seed material from the wallet's keycard boxes,
+ * unlocking the session and fetching the passcode encryption code via passcoderecovery before
+ * decrypting the boxes locally.
+ */
+export interface RecreateMpcKeycardOptions extends Omit<CreateMpcOptions, 'retrofit' | 'multisigType'> {
+  /** Names the coin in the passcoderecovery URL. */
   coin: string;
   walletId: string;
+  /** New wallet password the recreated MPC keys are encrypted under. */
   passphrase: string;
   otp: string;
   enterprise: string;
+  /** Keycard boxes — A: user key, B: backup key, D: wallet passphrase. */
   encryptedMaterial: {
     encryptedUserKey: string;
     encryptedBackupKey: string;
     encryptedWalletPassphrase: string;
   };
+  /** Mutually exclusive with the retrofit payload; never sent on the keycard flow. */
+  retrofit?: never;
+}
+
+/**
+ * Pre-decrypted flow: recreateMpc consumes a caller-supplied retrofit payload directly and
+ * skips its own OTP unlock, passcoderecovery, and keycard decrypt steps. The caller must
+ * already hold an unlocked session.
+ */
+export interface RecreateMpcRetrofitOptions extends Omit<CreateMpcOptions, 'retrofit' | 'multisigType'> {
+  walletId: string;
+  /** New wallet password the recreated MPC keys are encrypted under. */
+  passphrase: string;
+  otp: string;
+  enterprise: string;
+  /** Pre-decrypted MPCv1 signing materials; replaces the passcoderecovery and keycard
+   *  decrypt steps. */
+  retrofit: DecryptedRetrofitPayload;
+  /** Mutually exclusive with the keycard flow; never sent on the payload flow. */
+  coin?: never;
+  encryptedMaterial?: never;
+}
+
+/** The two seed sources are mutually exclusive: keycard boxes or a pre-decrypted retrofit payload. */
+export type RecreateMpcOptions = RecreateMpcKeycardOptions | RecreateMpcRetrofitOptions;
+
+export interface GetDecryptedRetrofitKeysWithPasswordOptions {
+  /** Hot self-custodial MPCv1 wallet being retrofitted; both keychain ids must belong to it. */
+  walletId: string;
+  userKeychainId: string;
+  backupKeychainId: string;
+  /** Current wallet passphrase; decrypts the stored v1 envelopes. */
+  passphrase: string;
+  reqId?: IRequestTracer;
+}
+
+export interface RetrofitMpcWithPasswordOptions {
+  /** Hot self-custodial MPCv1 wallet being retrofitted; both keychain ids must belong to it. */
+  walletId: string;
+  userKeychainId: string;
+  backupKeychainId: string;
+  /** Current wallet passphrase; decrypts the stored v1 envelopes. */
+  passphrase: string;
+  /** New wallet password the new MPCv2 keys are encrypted under; pass the same value as
+   *  passphrase to keep the wallet password unchanged. */
+  newPassphrase: string;
+  /** Unlocks the session after the keychain fetch and decrypt, before the ceremony. */
+  otp: string;
+  enterprise: string;
+  /** Envelope version for the new MPCv2 keys; forwarded so the regenerated keycard matches. */
+  encryptionVersion?: EncryptionVersion;
+  /** Passkey envelope for the new user key, forwarded like wallet creation; validated at
+   *  key creation, after the DKG. */
+  webauthnInfo?: WebauthnKeyEncryptionInfo;
+  /** Wires the new keycard's box-D recovery, as the keycard flow passes to recreateMpc. */
+  originalPasscodeEncryptionCode?: string;
 }
 
 export interface GetKeysForSigningOptions {
@@ -401,6 +465,10 @@ export interface IKeychains {
   getKeysForSigning(params?: GetKeysForSigningOptions): Promise<Keychain[]>;
   createMpc(params: CreateMpcOptions): Promise<KeychainsTriplet>;
   recreateMpc(params: RecreateMpcOptions): Promise<KeychainsTriplet>;
+  getDecryptedRetrofitKeysWithPassword(
+    params: GetDecryptedRetrofitKeysWithPasswordOptions
+  ): Promise<DecryptedRetrofitPayload>;
+  retrofitMpcWithPassword(params: RetrofitMpcWithPasswordOptions): Promise<KeychainsTriplet>;
   createTssBitGoKeyFromOvcShares(ovcOutput: OvcToBitGoJSON, enterprise?: string): Promise<BitGoKeyFromOvcShares>;
   createUserKeychain(
     userPassword: string,

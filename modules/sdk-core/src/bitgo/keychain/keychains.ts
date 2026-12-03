@@ -4,7 +4,12 @@ import * as _ from 'lodash';
 import * as common from '../../common';
 import { IBaseCoin, KeychainsTriplet, KeyPair } from '../baseCoin';
 import { BitGoBase } from '../bitgoBase';
-import { ApiResponseError, IncorrectPasswordError, SafeMpcCeremonyUnsupportedError } from '../errors';
+import {
+  ApiResponseError,
+  IncorrectPasswordError,
+  MissingEncryptedKeychainError,
+  SafeMpcCeremonyUnsupportedError,
+} from '../errors';
 import {
   decodeEd25519StrKeyPublicKey,
   encodeDerivableEd25519Pub,
@@ -19,13 +24,16 @@ import {
   CreateBackupOptions,
   CreateBitGoOptions,
   CreateMpcOptions,
+  DecryptedRetrofitPayload,
   GetKeychainOptions,
   GetKeysForSigningOptions,
+  GetDecryptedRetrofitKeysWithPasswordOptions,
   IKeychains,
   Keychain,
   ListKeychainOptions,
   ListKeychainsResult,
   RecreateMpcOptions,
+  RetrofitMpcWithPasswordOptions,
   RotateKeychainOptions,
   UpdatePasswordOptions,
   UpdateSingleKeychainPasswordOptions,
@@ -677,6 +685,11 @@ export class Keychains implements IKeychains {
       tssSettings.coinSettings[this.baseCoin.getFamily()]?.walletCreationSettings?.multiSigTypeVersion;
 
     const isMPCv2 = multisigTypeVersion === 'MPCv2';
+    // The MPCv1 ceremonies never read the retrofit payload — they would mint an unrelated
+    // key set that the retrofit finalize rejects only after the DKG ran. Fail fast instead.
+    if (params.retrofit && !isMPCv2) {
+      throw new Error('retrofit requires the MPCv2 ceremony (enterprise TSS settings did not select MPCv2)');
+    }
     if (params.safeId && !isMPCv2) {
       // The legacy MPCv1 ceremonies accept a safeId for signature compatibility but silently
       // ignore it (see EDDSAUtils.default.createKeychains / ECDSAUtils.EcdsaUtils.createKeychains),
@@ -716,50 +729,175 @@ export class Keychains implements IKeychains {
   }
 
   async recreateMpc(params: RecreateMpcOptions): Promise<KeychainsTriplet> {
-    assert(params.coin, new Error('missing required param coin'));
     assert(params.walletId, new Error('missing required param walletId'));
     assert(params.otp, new Error('missing required param otp'));
     assert(params.passphrase, new Error('missing required param passphrase'));
 
-    assert(
-      params.encryptedMaterial.encryptedWalletPassphrase,
-      new Error('missing required param encryptedWalletPassphrase')
-    );
-    assert(params.encryptedMaterial.encryptedUserKey, new Error('missing required param encryptedUserKey'));
-    assert(params.encryptedMaterial.encryptedBackupKey, new Error('missing required param encryptedBackupKey'));
+    // A pre-decrypted payload (database key retrieval) and the keycard boxes are mutually
+    // exclusive inputs; the asserts run before the unlock so a malformed request never
+    // consumes the OTP.
+    let retrofit = params.retrofit;
+    let coin: string | undefined;
+    let material: NonNullable<RecreateMpcOptions['encryptedMaterial']> | undefined;
+    if (retrofit) {
+      assert(
+        retrofit.walletId === params.walletId,
+        new Error('retrofit payload walletId must match the walletId parameter')
+      );
+      assert(retrofit.decryptedUserKey, new Error('missing required param decryptedUserKey'));
+      assert(retrofit.decryptedBackupKey, new Error('missing required param decryptedBackupKey'));
+    } else {
+      assert(params.coin, new Error('missing required param coin'));
+      coin = params.coin;
+      assert(params.encryptedMaterial, new Error('missing required param encryptedMaterial'));
+      material = params.encryptedMaterial;
+      assert(material.encryptedWalletPassphrase, new Error('missing required param encryptedWalletPassphrase'));
+      assert(material.encryptedUserKey, new Error('missing required param encryptedUserKey'));
+      assert(material.encryptedBackupKey, new Error('missing required param encryptedBackupKey'));
 
-    await this.bitgo.post(this.bitgo.microservicesUrl('/api/v1/user/unlock')).send({ otp: params.otp }).result();
-    const { recoveryInfo } = await this.bitgo
-      .post(this.bitgo.microservicesUrl(`/api/v2/${params.coin}/wallet/${params.walletId}/passcoderecovery`))
-      .result();
-
-    if (!recoveryInfo || !('passcodeEncryptionCode' in recoveryInfo)) {
-      throw new Error('failed to get recovery info');
+      // passcoderecovery requires the unlocked session
+      await this.bitgo.post(this.bitgo.microservicesUrl('/api/v1/user/unlock')).send({ otp: params.otp }).result();
     }
+    if (!retrofit && coin && material) {
+      const { recoveryInfo } = await this.bitgo
+        .post(this.bitgo.microservicesUrl(`/api/v2/${coin}/wallet/${params.walletId}/passcoderecovery`))
+        .result();
 
-    const decryptedWalletPassphrase = await this.bitgo.decrypt({
-      input: params.encryptedMaterial.encryptedWalletPassphrase,
-      password: recoveryInfo.passcodeEncryptionCode,
-    });
+      if (!recoveryInfo || !('passcodeEncryptionCode' in recoveryInfo)) {
+        throw new Error('failed to get recovery info');
+      }
 
-    const decryptedUserKey = await this.bitgo.decrypt({
-      input: params.encryptedMaterial.encryptedUserKey,
-      password: decryptedWalletPassphrase,
-    });
+      const decryptedWalletPassphrase = await this.bitgo.decrypt({
+        input: material.encryptedWalletPassphrase,
+        password: recoveryInfo.passcodeEncryptionCode,
+      });
 
-    const decryptedBackupKey = await this.bitgo.decrypt({
-      input: params.encryptedMaterial.encryptedBackupKey,
-      password: decryptedWalletPassphrase,
-    });
+      const decryptedUserKey = await this.bitgo.decrypt({
+        input: material.encryptedUserKey,
+        password: decryptedWalletPassphrase,
+      });
+
+      const decryptedBackupKey = await this.bitgo.decrypt({
+        input: material.encryptedBackupKey,
+        password: decryptedWalletPassphrase,
+      });
+
+      retrofit = {
+        decryptedUserKey,
+        decryptedBackupKey,
+        walletId: params.walletId,
+      };
+    }
 
     return this.createMpc({
       ...params,
       multisigType: 'tss',
-      retrofit: {
-        decryptedUserKey,
-        decryptedBackupKey,
-        walletId: params.walletId,
-      },
+      retrofit,
+    });
+  }
+
+  /**
+   * Fetches this wallet's user and backup keychains from the server and decrypts their
+   * stored encrypted private keys with the current wallet passphrase, producing the
+   * retrofit payload for createMpc — the password-based alternative to decrypting the
+   * keycard boxes.
+   *
+   * Hot self-custodial wallets only: they carry server-stored envelopes under the wallet
+   * passphrase. Cold wallets (air-gapped shares) and S3-resident keys (safes, Frankfurt
+   * residency) have no inline envelope and fail with MissingEncryptedKeychainError — use
+   * the keycard flow for those.
+   */
+  async getDecryptedRetrofitKeysWithPassword(
+    params: GetDecryptedRetrofitKeysWithPasswordOptions
+  ): Promise<DecryptedRetrofitPayload> {
+    common.validateParams(params, ['walletId', 'userKeychainId', 'backupKeychainId', 'passphrase'], []);
+    const reqId = params.reqId || new RequestTracer();
+    // Bind the keychain ids to the wallet: wrong ids would otherwise burn a full DKG
+    // ceremony and mint orphaned MPCv2 keys before the server rejects the mismatched
+    // commonKeychain at retrofit finalize.
+    const wallet = await this.baseCoin.wallets().get({ id: params.walletId, reqId });
+    const walletKeyIds = wallet.keyIds();
+    for (const [keychainId, label] of [
+      [params.userKeychainId, 'user'],
+      [params.backupKeychainId, 'backup'],
+    ] as const) {
+      if (!walletKeyIds.includes(keychainId)) {
+        throw new Error(`${label} keychain ${keychainId} is not a key of wallet ${params.walletId}`);
+      }
+    }
+    const [userKeychain, backupKeychain] = await Promise.all([
+      this.get({ id: params.userKeychainId, reqId }),
+      this.get({ id: params.backupKeychainId, reqId }),
+    ]);
+    // Swap guard: if the server labels the keychains, a swapped id pair must not silently
+    // seed the user DKG with the backup share — signing would break after the retrofit.
+    for (const [keychain, expected] of [
+      [userKeychain, 'user'],
+      [backupKeychain, 'backup'],
+    ] as const) {
+      if (keychain.source && keychain.source !== expected) {
+        throw new Error(`expected keychain ${keychain.id} to be the ${expected} keychain`);
+      }
+    }
+    const decryptOrFail = async (keychain: Keychain, label: 'user' | 'backup'): Promise<string> => {
+      if (!keychain.encryptedPrv) {
+        throw new MissingEncryptedKeychainError(
+          `${label} keychain ${keychain.id} has no server-stored encrypted private key; use the keycard-based retrofit flow`
+        );
+      }
+      try {
+        return await this.bitgo.decrypt({ input: keychain.encryptedPrv, password: params.passphrase });
+      } catch (e) {
+        // bitgo.decrypt (modules/sdk-api bitgoAPI.ts) normalizes a wrong-passphrase auth
+        // failure to 'incorrect password'; any other failure (corrupt or unknown-version
+        // envelope) is a data problem
+        if (e instanceof Error && e.message === 'incorrect password') {
+          throw new IncorrectPasswordError(undefined, e);
+        }
+        throw new Error(
+          `failed to decrypt ${label} keychain ${keychain.id}: ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
+    };
+    return {
+      walletId: params.walletId,
+      decryptedUserKey: await decryptOrFail(userKeychain, 'user'),
+      decryptedBackupKey: await decryptOrFail(backupKeychain, 'backup'),
+    };
+  }
+
+  /**
+   * Retrofit an MPCv1 hot self-custodial wallet to MPCv2 using the current wallet password
+   * instead of the keycard: fetches and decrypts the stored user/backup keys, unlocks the session
+   * with the OTP, and runs the ceremony through recreateMpc, which encrypts the new MPCv2
+   * keys under newPassphrase (password rotation, as in the keycard flow). Returns the new
+   * keychain triplet; the caller finalizes with POST /api/v2/wallet/{walletId}/retrofit.
+   */
+  async retrofitMpcWithPassword(params: RetrofitMpcWithPasswordOptions): Promise<KeychainsTriplet> {
+    common.validateParams(
+      params,
+      ['walletId', 'userKeychainId', 'backupKeychainId', 'passphrase', 'newPassphrase', 'otp', 'enterprise'],
+      []
+    );
+    const retrofit = await this.getDecryptedRetrofitKeysWithPassword({
+      walletId: params.walletId,
+      userKeychainId: params.userKeychainId,
+      backupKeychainId: params.backupKeychainId,
+      passphrase: params.passphrase,
+    });
+    // Decrypt first so a wrong passphrase fails without consuming the OTP; no step in
+    // this chain needs an unlocked session before the ceremony.
+    await this.bitgo.post(this.bitgo.microservicesUrl('/api/v1/user/unlock')).send({ otp: params.otp }).result();
+    // recreateMpc skips its own unlock when a retrofit payload is supplied.
+    return this.recreateMpc({
+      walletId: params.walletId,
+      passphrase: params.newPassphrase,
+      otp: params.otp,
+      enterprise: params.enterprise,
+      encryptionVersion: params.encryptionVersion,
+      webauthnInfo: params.webauthnInfo,
+      originalPasscodeEncryptionCode: params.originalPasscodeEncryptionCode,
+      retrofit,
     });
   }
 
