@@ -113,7 +113,7 @@ export class CustomTransaction extends Transaction<CustomProgrammableTransaction
     const tx = this._suiTransaction;
     return {
       sender: this._suiTransaction.sender,
-      expiration: { None: null },
+      expiration: tx.expiration ?? { None: null },
       gasData: this._suiTransaction.gasData,
       kind: {
         ProgrammableTransaction: tx.tx,
@@ -131,9 +131,9 @@ export class CustomTransaction extends Transaction<CustomProgrammableTransaction
 
     const tx = this._suiTransaction;
     return {
-      id: tx.id,
+      id: this.id,
       sender: tx.sender,
-      expiration: { None: null },
+      expiration: tx.expiration ?? { None: null },
       gasData: tx.gasData,
       kind: {
         ProgrammableTransaction: tx.tx,

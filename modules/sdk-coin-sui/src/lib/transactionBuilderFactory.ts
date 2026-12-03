@@ -5,6 +5,7 @@ import { Transaction } from './transaction';
 import { StakingBuilder } from './stakingBuilder';
 import {
   CustomProgrammableTransaction,
+  HashiProgrammableTransaction,
   StakingProgrammableTransaction,
   SuiTransaction,
   SuiTransactionType,
@@ -29,6 +30,8 @@ import { WalrusStakingBuilder } from './walrusStakingBuilder';
 import { WalrusStakingTransaction } from './walrusStakingTransaction';
 import { WalrusWithdrawStakeBuilder } from './walrusWithdrawStakeBuilder';
 import { WalrusWithdrawStakeTransaction } from './walrusWithdrawStakeTransaction';
+import { HashiBuilder } from './hashiBuilder';
+import { HashiTransaction } from './hashiTransaction';
 
 export class TransactionBuilderFactory extends BaseTransactionBuilderFactory {
   constructor(_coinConfig: Readonly<CoinConfig>) {
@@ -70,6 +73,11 @@ export class TransactionBuilderFactory extends BaseTransactionBuilderFactory {
           const walrusRequestWithdrawStakeTransaction = new WalrusWithdrawStakeTransaction(this._coinConfig);
           walrusRequestWithdrawStakeTransaction.fromRawTransaction(raw);
           return this.getWalrusRequestWithdrawStakeBuilder(walrusRequestWithdrawStakeTransaction);
+        case SuiTransactionType.HashiMint:
+        case SuiTransactionType.HashiRedeem:
+          const hashiTx = new HashiTransaction(this._coinConfig);
+          hashiTx.fromRawTransaction(raw);
+          return this.getHashiBuilder(hashiTx);
         default:
           throw new InvalidTransactionError('Invalid transaction');
       }
@@ -113,6 +121,11 @@ export class TransactionBuilderFactory extends BaseTransactionBuilderFactory {
     tx?: Transaction<WalrusWithdrawStakeProgrammableTransaction>
   ): WalrusWithdrawStakeBuilder {
     return this.initializeBuilder(tx, new WalrusWithdrawStakeBuilder(this._coinConfig));
+  }
+
+  /** Builder for hBTC mint and redeem transactions against the Hashi object. */
+  getHashiBuilder(tx?: Transaction<HashiProgrammableTransaction>): HashiBuilder {
+    return this.initializeBuilder(tx, new HashiBuilder(this._coinConfig));
   }
 
   /** @inheritdoc */

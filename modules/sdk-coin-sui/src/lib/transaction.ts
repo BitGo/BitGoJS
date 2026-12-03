@@ -238,6 +238,11 @@ export abstract class Transaction<T> extends BaseTransaction {
   }
 
   private static getSuiTransactionType(transactions: TransactionType[]): SuiTransactionType {
+    // Hashi transactions carry helper calls that the generic classification below does not know about.
+    const hashiType = utils.getHashiTransactionType(transactions);
+    if (hashiType) {
+      return hashiType;
+    }
     // tricky to determine custom tx purely from a serialized tx, we can rely on following logic
     if (transactions.length == 1) {
       return utils.getSuiTransactionType(transactions[0]);

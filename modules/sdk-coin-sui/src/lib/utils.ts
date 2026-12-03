@@ -10,6 +10,7 @@ import {
 } from '@bitgo/sdk-core';
 import BigNumber from 'bignumber.js';
 import { SUI_ADDRESS_LENGTH } from './constants';
+import { getHashiTestnetOriginalPackageId } from './hashi/config';
 import { isPureArg } from './mystenlab/types/sui-bcs';
 import { BCS, fromB64 } from '@mysten/bcs';
 import {
@@ -234,6 +235,9 @@ export class Utils implements BaseUtils {
         return TransactionType.StakingWithdraw;
       case SuiTransactionType.CustomTx:
         return TransactionType.CustomTx;
+      case SuiTransactionType.HashiMint:
+      case SuiTransactionType.HashiRedeem:
+        return TransactionType.ContractCall;
     }
   }
 
@@ -286,6 +290,28 @@ export class Utils implements BaseUtils {
       default:
         throw new InvalidTransactionError(`unsupported transaction kind ${command.kind}`);
     }
+  }
+
+  /**
+   * Classifies a transaction as a Hashi mint or redeem by the Hashi entry point it calls in the pinned Hashi
+   * package, if any. Entry points with the same module and function names in other packages are not Hashi.
+   * The commands around the entry point are not checked here; the Hashi builder rejects any shape
+   * other than the canonical one when it is rebuilt from raw.
+   */
+  getHashiTransactionType(commands: TransactionCommandType[]): SuiTransactionType | undefined {
+    const hashiPackage = normalizeSuiAddress(getHashiTestnetOriginalPackageId());
+    const targets = commands.flatMap((command) =>
+      command.kind === 'MoveCall' && normalizeSuiAddress(command.target.split('::')[0]) === hashiPackage
+        ? [command.target]
+        : []
+    );
+    if (targets.some((target) => target.endsWith(MethodNames.HashiDeposit))) {
+      return SuiTransactionType.HashiMint;
+    }
+    if (targets.some((target) => target.endsWith(MethodNames.HashiRequestWithdrawal))) {
+      return SuiTransactionType.HashiRedeem;
+    }
+    return undefined;
   }
 
   getRecipients(tx: SuiTransaction<SuiProgrammableTransaction>): Recipient[] {
