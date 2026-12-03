@@ -246,6 +246,8 @@ export async function drawKeycard({
     let topY = y;
     const textLeft = left(qrSize + 15);
     let textHeight = 0;
+    // The column right of the QR code, shared by the description and the Data payload.
+    const textWidth = 72 * 8.5 - textLeft - 30;
 
     const qrImages: (HTMLCanvasElement | string)[] = [];
     const keys = splitKeys(qr.data, QRBinaryMaxLength);
@@ -282,18 +284,23 @@ export async function drawKeycard({
     y = moveDown(y, 15);
     textHeight += 15;
     doc.setFontSize(font.body).setTextColor(color.darkgray);
-    doc.text(qr.description, textLeft, y);
-    textHeight += doc.getLineHeight();
+    // Wrap the description to the column width here rather than trusting the caller: some callers pass
+    // one long sentence, others pass copy pre-broken with `\r\n`, and at this font size a fixed
+    // character count runs past the right edge. The base 30pt gap already covers two lines, so only
+    // lines beyond the second push the "Data:" label down and one- and two-line copy renders as before.
+    const descriptionLines: string[] = doc.splitTextToSize(qr.description, textWidth);
+    const descriptionGap = 30 + Math.max(0, descriptionLines.length - 2) * doc.getLineHeight();
+    doc.text(descriptionLines, textLeft, y);
+    textHeight += Math.max(1, descriptionLines.length - 1) * doc.getLineHeight();
     doc.setFontSize(font.body - 2);
-    y = moveDown(y, 30);
-    textHeight += 30;
+    y = moveDown(y, descriptionGap);
+    textHeight += descriptionGap;
     doc.text('Data:', textLeft, y);
     textHeight += doc.getLineHeight();
     y = moveDown(y, 15);
     textHeight += 15;
-    const width = 72 * 8.5 - textLeft - 30;
     doc.setFont('courier').setFontSize(9).setTextColor(color.black);
-    const lines = doc.splitTextToSize(qr.data, width);
+    const lines = doc.splitTextToSize(qr.data, textWidth);
     const buffer = 10;
     for (let line = 0; line < lines.length; line++) {
       // add new page if data does not fit on one page
@@ -327,11 +334,11 @@ export async function drawKeycard({
       doc.setDrawColor(0, 0, 0); // Border
 
       // Leave a bit of space for the side of the rectangle.
-      const splitKeyId = doc.splitTextToSize(text, width - 10);
+      const splitKeyId = doc.splitTextToSize(text, textWidth - 10);
 
       // The height of the box must be at least 15 px (for single line case), or
       // a multiple of 13 for each line.  This allows for proper padding.
-      doc.rect(textLeft, y, width, Math.max(12 * splitKeyId.length, 15), 'FD');
+      doc.rect(textLeft, y, textWidth, Math.max(12 * splitKeyId.length, 15), 'FD');
       textHeight += splitKeyId.length * doc.getLineHeight();
       doc.text(splitKeyId, textLeft + 5, y + 10);
     }

@@ -334,4 +334,54 @@ describe('safe keycard end to end (generateSafe / claim → keycard → recovery
       }).should.be.rejected();
     });
   }
+
+  it('carries a KRS-held backup root from the claim through the card and back out at recovery', async function () {
+    const keyId = '0dac695d-ffa4-4bdd-82ff-5b3f453c30bd';
+    const fixture = f.secp256k1Multisig;
+    if (fixture.mpc) {
+      throw new Error('the secp256k1Multisig fixture must be a multisig root');
+    }
+    const wire = await claimWire(f, ['secp256k1Multisig']);
+    const claimed = wire.roots as Record<string, { backup: Record<string, unknown> }>;
+    // WP returns a provider-held backup as a pub-only key carrying the provider and its key id.
+    delete claimed.secp256k1Multisig.backup.encryptedPrv;
+    Object.assign(claimed.secp256k1Multisig.backup, { provider: 'coincover', keyId });
+
+    const material = await new Safe(
+      httpBitGo({ '/keycard': () => wire }),
+      safeDataWire as never
+    ).claimKeycardMaterial();
+    const roots = await buildSafeKeycardRoots({
+      bitgo: cryptoBitGo,
+      material,
+      currentPassphrase: CHANGED_PW,
+      keycardPassphrase: CREATION_PW,
+    });
+    const qr = await generateSafeQrData({
+      coin: coins.get('btc'),
+      roots,
+      passphrase: CREATION_PW,
+      passcodeEncryptionCode: CODE,
+      externalBackupSlots: ['secp256k1Multisig'],
+      backupKeyProvider: 'coincover',
+    });
+
+    const expected = { pub: fixture.backupPub, provider: 'coincover', keyId };
+    safesLib.parseSafeKeycardBox(reassemble(qr.backup!.data)).secp256k1Multisig!.should.deepEqual({
+      kind: 'external',
+      ...expected,
+    });
+    // The copy uses the product's capitalisation, while the QR entry keeps the raw provider id.
+    qr.backup!.description.should.match(/CoinCover/);
+
+    // The card is rebuilt under the creation password: that is what Box D holds and what recovery opens.
+    const decrypted = await decryptSafeKeycard({
+      bitgo: cryptoBitGo,
+      userKeyBox: reassemble(qr.user.data),
+      backupKeyBox: reassemble(qr.backup!.data),
+      bitgoKeyBox: reassemble(qr.bitgo!.data),
+      password: CREATION_PW,
+    });
+    decrypted.secp256k1Multisig!.backup.should.deepEqual({ external: true, ...expected });
+  });
 });
