@@ -3,7 +3,7 @@ import 'should';
 import { Keychains, decodeDerivableEd25519Pub } from '../../../../src';
 import type { IEncryptionSession } from '../../../../src/api';
 import type { BitGoBase } from '../../../../src/bitgo/bitgoBase';
-import { IncorrectPasswordError } from '../../../../src/bitgo/errors';
+import { IncorrectPasswordError, MissingEncryptedKeychainError } from '../../../../src/bitgo/errors';
 import type { IBaseCoin } from '../../../../src/bitgo/baseCoin/iBaseCoin';
 import type { Keychain, ListKeychainOptions } from '../../../../src/bitgo/keychain/iKeychains';
 
@@ -665,5 +665,520 @@ describe('Keychains.updatePassword (legacy mode, slim walk)', function () {
 
     changedKeys.should.deepEqual({});
     events.should.deepEqual([{ status: 'skipped', currentKeychainId: 'pub-slim-no-env' }]);
+  });
+});
+
+describe('Keychains.getDecryptedRetrofitKeysWithPassword', function () {
+  const WALLET_ID = 'wallet-id';
+  const USER_ID = 'user-key-id';
+  const BACKUP_ID = 'backup-key-id';
+  const PASSPHRASE = 'passphrase';
+
+  let keychains: Keychains;
+  let get: sinon.SinonStub;
+  let decrypt: sinon.SinonStub;
+  let walletsGet: sinon.SinonStub;
+
+  function key(id: string, source: Keychain['source'], overrides: Partial<Keychain> = {}): Keychain {
+    return { id, type: 'tss', source, encryptedPrv: `enc:prv-${id}`, ...overrides };
+  }
+
+  beforeEach(function () {
+    decrypt = sinon
+      .stub()
+      .callsFake(async ({ input }: { input: string; password: string }) => input.slice('enc:'.length));
+    const bitgo = { decrypt, setRequestTracer: sinon.stub() } as unknown as BitGoBase;
+    walletsGet = sinon.stub().resolves({ keyIds: () => [USER_ID, BACKUP_ID, 'bitgo-key-id'] });
+    const baseCoin = { url: sinon.stub(), wallets: () => ({ get: walletsGet }) } as unknown as IBaseCoin;
+    keychains = new Keychains(bitgo, baseCoin);
+    get = sinon.stub(keychains, 'get');
+    get.callsFake(async (params: { id: string }) => {
+      if (params.id === USER_ID) {
+        return key(USER_ID, 'user');
+      }
+      if (params.id === BACKUP_ID) {
+        return key(BACKUP_ID, 'backup');
+      }
+      throw new Error(`unexpected keychain id ${params.id}`);
+    });
+  });
+
+  it('fetches both keychains by id and returns the decrypted retrofit payload', async function () {
+    const payload = await keychains.getDecryptedRetrofitKeysWithPassword({
+      walletId: WALLET_ID,
+      userKeychainId: USER_ID,
+      backupKeychainId: BACKUP_ID,
+      passphrase: PASSPHRASE,
+    });
+
+    payload.should.deepEqual({
+      walletId: WALLET_ID,
+      decryptedUserKey: `prv-${USER_ID}`,
+      decryptedBackupKey: `prv-${BACKUP_ID}`,
+    });
+    sinon.assert.calledTwice(get);
+    get
+      .getCalls()
+      .map((call) => call.args[0].id)
+      .should.deepEqual([USER_ID, BACKUP_ID]);
+  });
+
+  it('rejects a keychain id that is not a key of the wallet, before fetching keychains', async function () {
+    await keychains
+      .getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: 'foreign-key-id',
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+      })
+      .should.be.rejectedWith('user keychain foreign-key-id is not a key of wallet wallet-id');
+
+    sinon.assert.calledOnce(walletsGet);
+    walletsGet.firstCall.args[0].id.should.equal(WALLET_ID);
+    sinon.assert.notCalled(get);
+  });
+
+  it('rejects a keychain without a server-stored envelope with a keycard hint', async function () {
+    get.callsFake(async (params: { id: string }) =>
+      params.id === USER_ID ? key(USER_ID, 'user') : key(BACKUP_ID, 'backup', { encryptedPrv: undefined })
+    );
+
+    try {
+      await keychains.getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+      });
+      throw new Error('expected getDecryptedRetrofitKeysWithPassword to reject');
+    } catch (e) {
+      (e instanceof MissingEncryptedKeychainError).should.equal(true);
+      (e as MissingEncryptedKeychainError).message.should.match(/keycard/);
+    }
+  });
+
+  it('rethrows a decrypt failure as IncorrectPasswordError with the underlying error as cause', async function () {
+    // bitgo.decrypt normalizes a wrong-passphrase auth failure to this exact message
+    const decryptError = new Error('incorrect password');
+    decrypt.rejects(decryptError);
+
+    try {
+      await keychains.getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: 'wrong-passphrase',
+      });
+      throw new Error('expected getDecryptedRetrofitKeysWithPassword to reject');
+    } catch (e) {
+      (e as IncorrectPasswordError).name.should.equal('IncorrectPasswordError');
+      ((e as IncorrectPasswordError).cause as Error).should.equal(decryptError);
+    }
+  });
+
+  it('propagates a corrupt envelope as a data error, not IncorrectPasswordError', async function () {
+    decrypt.rejects(new Error('decrypt: ciphertext is not valid JSON'));
+
+    try {
+      await keychains.getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+      });
+      throw new Error('expected getDecryptedRetrofitKeysWithPassword to reject');
+    } catch (e) {
+      (e instanceof IncorrectPasswordError).should.equal(false);
+      (e as Error).message.should.equal(
+        `failed to decrypt user keychain ${USER_ID}: decrypt: ciphertext is not valid JSON`
+      );
+    }
+  });
+
+  it('rejects a swapped id pair when the server labels contradict the request', async function () {
+    get.callsFake(async (params: { id: string }) =>
+      params.id === USER_ID ? key(USER_ID, 'backup') : key(BACKUP_ID, 'backup')
+    );
+
+    await keychains
+      .getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+      })
+      .should.be.rejectedWith(`expected keychain ${USER_ID} to be the user keychain`);
+  });
+
+  it('propagates the fetch failure for a nonexistent keychain id instead of wrapping it', async function () {
+    const notFound = new Error('keychain not found');
+    get.rejects(notFound);
+
+    await keychains
+      .getDecryptedRetrofitKeysWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+      })
+      .should.be.rejectedWith(notFound);
+  });
+});
+
+describe('Keychains.retrofitMpcWithPassword', function () {
+  const WALLET_ID = 'wallet-id';
+  const USER_ID = 'user-key-id';
+  const BACKUP_ID = 'backup-key-id';
+  const PASSPHRASE = 'passphrase';
+  const NEW_PASSPHRASE = 'new-passphrase';
+  const OTP = 'otp-code';
+  const ENTERPRISE = 'enterprise-id';
+
+  let keychains: Keychains;
+  let get: sinon.SinonStub;
+  let decrypt: sinon.SinonStub;
+  let post: sinon.SinonStub;
+  let send: sinon.SinonStub;
+  let createMpc: sinon.SinonStub;
+  let walletsGet: sinon.SinonStub;
+  const TRIPLET = {
+    userKeychain: { id: 'new-user', type: 'tss' as const },
+    backupKeychain: { id: 'new-backup', type: 'tss' as const },
+    bitgoKeychain: { id: 'new-bitgo', type: 'tss' as const },
+  };
+
+  beforeEach(function () {
+    decrypt = sinon
+      .stub()
+      .callsFake(async ({ input }: { input: string; password: string }) => input.slice('enc:'.length));
+    send = sinon.stub().returns({ result: sinon.stub().resolves({}) });
+    post = sinon.stub().returns({ send });
+    const bitgo = {
+      decrypt,
+      post,
+      microservicesUrl: sinon.stub().callsFake((path: string) => path),
+      setRequestTracer: sinon.stub(),
+    } as unknown as BitGoBase;
+    walletsGet = sinon.stub().resolves({ keyIds: () => [USER_ID, BACKUP_ID, 'bitgo-key-id'] });
+    const baseCoin = { url: sinon.stub(), wallets: () => ({ get: walletsGet }) } as unknown as IBaseCoin;
+    keychains = new Keychains(bitgo, baseCoin);
+    get = sinon.stub(keychains, 'get');
+    get.callsFake(async (params: { id: string }) => ({
+      id: params.id,
+      type: 'tss' as const,
+      source: params.id === USER_ID ? ('user' as const) : ('backup' as const),
+      encryptedPrv: `enc:prv-${params.id}`,
+    }));
+    createMpc = sinon.stub(keychains, 'createMpc').resolves(TRIPLET);
+  });
+
+  it('decrypts the stored keys, then unlocks with the OTP, then runs the ceremony', async function () {
+    const result = await keychains.retrofitMpcWithPassword({
+      walletId: WALLET_ID,
+      userKeychainId: USER_ID,
+      backupKeychainId: BACKUP_ID,
+      passphrase: PASSPHRASE,
+      newPassphrase: NEW_PASSPHRASE,
+      otp: OTP,
+      enterprise: ENTERPRISE,
+    });
+
+    result.should.equal(TRIPLET);
+    // unlock only — the pre-decrypted payload replaces the passcoderecovery steps
+    sinon.assert.calledOnce(post);
+    sinon.assert.calledWith(post, '/api/v1/user/unlock');
+    sinon.assert.calledOnce(send);
+    send.firstCall.args[0].should.deepEqual({ otp: OTP });
+    sinon.assert.calledOnce(createMpc);
+    sinon.assert.calledWith(createMpc, {
+      walletId: WALLET_ID,
+      multisigType: 'tss',
+      passphrase: NEW_PASSPHRASE,
+      otp: OTP,
+      enterprise: ENTERPRISE,
+      encryptionVersion: undefined,
+      webauthnInfo: undefined,
+      originalPasscodeEncryptionCode: undefined,
+      retrofit: {
+        walletId: WALLET_ID,
+        decryptedUserKey: `prv-${USER_ID}`,
+        decryptedBackupKey: `prv-${BACKUP_ID}`,
+      },
+    });
+    sinon.assert.callOrder(walletsGet, get, decrypt, send, createMpc);
+  });
+
+  it('fails fast on a wrong password without consuming the OTP or starting the ceremony', async function () {
+    decrypt.rejects(new Error('incorrect password'));
+
+    await keychains
+      .retrofitMpcWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: 'wrong-passphrase',
+        newPassphrase: NEW_PASSPHRASE,
+        otp: OTP,
+        enterprise: ENTERPRISE,
+      })
+      .should.be.rejectedWith(IncorrectPasswordError);
+
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+
+  it('rejects a missing otp before any request is made', async function () {
+    await keychains
+      .retrofitMpcWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+        newPassphrase: NEW_PASSPHRASE,
+        otp: undefined as unknown as string,
+        enterprise: ENTERPRISE,
+      })
+      .should.be.rejectedWith('Missing parameter: otp');
+
+    sinon.assert.notCalled(get);
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+
+  it('rejects a missing new password before any request is made', async function () {
+    await keychains
+      .retrofitMpcWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+        newPassphrase: undefined as unknown as string,
+        otp: OTP,
+        enterprise: ENTERPRISE,
+      })
+      .should.be.rejectedWith('Missing parameter: newPassphrase');
+
+    sinon.assert.notCalled(get);
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+
+  it('surfaces a wrong-OTP unlock rejection after the fetch, before the ceremony', async function () {
+    // the server answers a missing or incorrect code with a 401 needsOTP error
+    const wrongOtp = new Error('incorrect otp');
+    send.returns({ result: sinon.stub().rejects(wrongOtp) });
+
+    await keychains
+      .retrofitMpcWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+        newPassphrase: NEW_PASSPHRASE,
+        otp: '0000000',
+        enterprise: ENTERPRISE,
+      })
+      .should.be.rejectedWith(wrongOtp);
+
+    sinon.assert.calledOnce(post);
+    sinon.assert.calledTwice(get);
+    sinon.assert.notCalled(createMpc);
+  });
+
+  it('propagates a nonexistent keychain id without starting the ceremony', async function () {
+    get.rejects(new Error('keychain not found'));
+
+    await keychains
+      .retrofitMpcWithPassword({
+        walletId: WALLET_ID,
+        userKeychainId: USER_ID,
+        backupKeychainId: BACKUP_ID,
+        passphrase: PASSPHRASE,
+        newPassphrase: NEW_PASSPHRASE,
+        otp: OTP,
+        enterprise: ENTERPRISE,
+      })
+      .should.be.rejectedWith('keychain not found');
+
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+});
+
+describe('Keychains.recreateMpc', function () {
+  const WALLET_ID = 'wallet-id';
+  const OTP = 'otp-code';
+  const ENTERPRISE = 'enterprise-id';
+  const PASSCODE_ENCRYPTION_CODE = 'pec';
+  const OLD_WALLET_PASSPHRASE = 'old-wallet-passphrase';
+
+  let keychains: Keychains;
+  let decrypt: sinon.SinonStub;
+  let post: sinon.SinonStub;
+  let send: sinon.SinonStub;
+  let createMpc: sinon.SinonStub;
+  const TRIPLET = {
+    userKeychain: { id: 'new-user', type: 'tss' as const },
+    backupKeychain: { id: 'new-backup', type: 'tss' as const },
+    bitgoKeychain: { id: 'new-bitgo', type: 'tss' as const },
+  };
+
+  beforeEach(function () {
+    decrypt = sinon.stub().callsFake(async ({ input, password }: { input: string; password: string }) => {
+      if (password === PASSCODE_ENCRYPTION_CODE) {
+        return OLD_WALLET_PASSPHRASE;
+      }
+      if (password === OLD_WALLET_PASSPHRASE) {
+        return `prv:${input}`;
+      }
+      throw new Error('incorrect password');
+    });
+    send = sinon.stub().returns({ result: sinon.stub().resolves({}) });
+    const recoveryResult = sinon
+      .stub()
+      .resolves({ recoveryInfo: { passcodeEncryptionCode: PASSCODE_ENCRYPTION_CODE } });
+    post = sinon.stub().callsFake((url: string) => (url.includes('unlock') ? { send } : { result: recoveryResult }));
+    const bitgo = {
+      decrypt,
+      post,
+      microservicesUrl: sinon.stub().callsFake((path: string) => path),
+      setRequestTracer: sinon.stub(),
+    } as unknown as BitGoBase;
+    const baseCoin = { url: sinon.stub() } as unknown as IBaseCoin;
+    keychains = new Keychains(bitgo, baseCoin);
+    createMpc = sinon.stub(keychains, 'createMpc').resolves(TRIPLET);
+  });
+
+  it('seeds the ceremony from a retrofit payload with no unlock, passcoderecovery or keycard decrypts', async function () {
+    const result = await keychains.recreateMpc({
+      walletId: WALLET_ID,
+      passphrase: 'new-passphrase',
+      otp: OTP,
+      enterprise: ENTERPRISE,
+      retrofit: {
+        walletId: WALLET_ID,
+        decryptedUserKey: 'user-prv',
+        decryptedBackupKey: 'backup-prv',
+      },
+    });
+
+    result.should.equal(TRIPLET);
+    // the payload caller owns the unlock; no passcoderecovery or keycard decrypts run
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(decrypt);
+    sinon.assert.calledOnce(createMpc);
+    sinon.assert.calledWith(createMpc, {
+      walletId: WALLET_ID,
+      passphrase: 'new-passphrase',
+      otp: OTP,
+      enterprise: ENTERPRISE,
+      retrofit: {
+        walletId: WALLET_ID,
+        decryptedUserKey: 'user-prv',
+        decryptedBackupKey: 'backup-prv',
+      },
+      multisigType: 'tss',
+    });
+  });
+
+  it('derives the retrofit payload from keycard material via passcoderecovery', async function () {
+    const encryptedMaterial = {
+      encryptedUserKey: 'enc:user-box',
+      encryptedBackupKey: 'enc:backup-box',
+      encryptedWalletPassphrase: 'enc:wallet-passphrase-box',
+    };
+
+    await keychains.recreateMpc({
+      coin: 'tbtc',
+      walletId: WALLET_ID,
+      passphrase: 'new-passphrase',
+      otp: OTP,
+      enterprise: ENTERPRISE,
+      encryptedMaterial,
+    });
+
+    sinon.assert.calledTwice(post);
+    sinon.assert.calledWith(post, `/api/v2/tbtc/wallet/${WALLET_ID}/passcoderecovery`);
+    sinon.assert.calledOnce(createMpc);
+    sinon.assert.calledWith(createMpc, {
+      coin: 'tbtc',
+      walletId: WALLET_ID,
+      passphrase: 'new-passphrase',
+      otp: OTP,
+      enterprise: ENTERPRISE,
+      encryptedMaterial,
+      multisigType: 'tss',
+      retrofit: {
+        decryptedUserKey: 'prv:enc:user-box',
+        decryptedBackupKey: 'prv:enc:backup-box',
+        walletId: WALLET_ID,
+      },
+    });
+  });
+
+  it('rejects a retrofit payload whose walletId does not match, before unlocking', async function () {
+    await keychains
+      .recreateMpc({
+        walletId: WALLET_ID,
+        passphrase: 'new-passphrase',
+        otp: OTP,
+        enterprise: ENTERPRISE,
+        retrofit: {
+          walletId: 'other-wallet',
+          decryptedUserKey: 'user-prv',
+          decryptedBackupKey: 'backup-prv',
+        },
+      })
+      .should.be.rejectedWith('retrofit payload walletId must match the walletId parameter');
+
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+
+  it('rejects empty key material in a retrofit payload before unlocking', async function () {
+    await keychains
+      .recreateMpc({
+        walletId: WALLET_ID,
+        passphrase: 'new-passphrase',
+        otp: OTP,
+        enterprise: ENTERPRISE,
+        retrofit: {
+          walletId: WALLET_ID,
+          decryptedUserKey: '',
+          decryptedBackupKey: 'backup-prv',
+        },
+      })
+      .should.be.rejectedWith('missing required param decryptedUserKey');
+
+    sinon.assert.notCalled(post);
+    sinon.assert.notCalled(createMpc);
+  });
+});
+
+describe('Keychains.createMpc retrofit guard', function () {
+  it('rejects a retrofit payload when the TSS settings select the MPCv1 ceremony', async function () {
+    const result = sinon.stub().resolves({ coinSettings: {} });
+    const query = sinon.stub().returns({ result });
+    const get = sinon.stub().returns({ query });
+    const bitgo = {
+      get,
+      microservicesUrl: sinon.stub().callsFake((path: string) => path),
+    } as unknown as BitGoBase;
+    const baseCoin = { getFamily: () => 'eddsa' } as unknown as IBaseCoin;
+    const keychains = new Keychains(bitgo, baseCoin);
+
+    await keychains
+      .createMpc({
+        multisigType: 'tss',
+        retrofit: {
+          walletId: 'wallet-id',
+          decryptedUserKey: 'user-prv',
+          decryptedBackupKey: 'backup-prv',
+        },
+      })
+      .should.be.rejectedWith('retrofit requires the MPCv2 ceremony (enterprise TSS settings did not select MPCv2)');
+
+    // fires before any ceremony selection — only the settings fetch happened
+    sinon.assert.calledOnce(get);
   });
 });

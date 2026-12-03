@@ -343,16 +343,56 @@ export interface CreateMpcOptions {
 }
 
 export interface RecreateMpcOptions extends Omit<CreateMpcOptions, 'retrofit' | 'multisigType'> {
-  coin: string;
+  /** Required unless a retrofit payload is supplied: names the coin in the passcoderecovery URL. */
+  coin?: string;
   walletId: string;
+  /** New wallet password the recreated MPC keys are encrypted under. */
   passphrase: string;
   otp: string;
   enterprise: string;
-  encryptedMaterial: {
+  /** Pre-decrypted MPCv1 signing materials; replaces the passcoderecovery and keycard
+   *  decrypt steps. The caller must already hold an unlocked session — recreateMpc skips
+   *  its own OTP unlock. */
+  retrofit?: DecryptedRetrofitPayload;
+  /** Keycard boxes — A: user key, B: backup key, D: wallet passphrase — required unless a
+   *  retrofit payload is supplied. */
+  encryptedMaterial?: {
     encryptedUserKey: string;
     encryptedBackupKey: string;
     encryptedWalletPassphrase: string;
   };
+}
+
+export interface GetDecryptedRetrofitKeysWithPasswordOptions {
+  /** Hot self-custodial MPCv1 wallet being retrofitted; both keychain ids must belong to it. */
+  walletId: string;
+  userKeychainId: string;
+  backupKeychainId: string;
+  /** Current wallet passphrase; decrypts the stored v1 envelopes. */
+  passphrase: string;
+  reqId?: IRequestTracer;
+}
+
+export interface RetrofitMpcWithPasswordOptions {
+  /** Hot self-custodial MPCv1 wallet being retrofitted; both keychain ids must belong to it. */
+  walletId: string;
+  userKeychainId: string;
+  backupKeychainId: string;
+  /** Current wallet passphrase; decrypts the stored v1 envelopes. */
+  passphrase: string;
+  /** New wallet password the new MPCv2 keys are encrypted under; pass the same value as
+   *  passphrase to keep the wallet password unchanged. */
+  newPassphrase: string;
+  /** Unlocks the session after the keychain fetch and decrypt, before the ceremony. */
+  otp: string;
+  enterprise: string;
+  /** Envelope version for the new MPCv2 keys; forwarded so the regenerated keycard matches. */
+  encryptionVersion?: EncryptionVersion;
+  /** Passkey envelope for the new user key, forwarded like wallet creation; validated at
+   *  key creation, after the DKG. */
+  webauthnInfo?: WebauthnKeyEncryptionInfo;
+  /** Wires the new keycard's box-D recovery, as the keycard flow passes to recreateMpc. */
+  originalPasscodeEncryptionCode?: string;
 }
 
 export interface GetKeysForSigningOptions {
@@ -401,6 +441,10 @@ export interface IKeychains {
   getKeysForSigning(params?: GetKeysForSigningOptions): Promise<Keychain[]>;
   createMpc(params: CreateMpcOptions): Promise<KeychainsTriplet>;
   recreateMpc(params: RecreateMpcOptions): Promise<KeychainsTriplet>;
+  getDecryptedRetrofitKeysWithPassword(
+    params: GetDecryptedRetrofitKeysWithPasswordOptions
+  ): Promise<DecryptedRetrofitPayload>;
+  retrofitMpcWithPassword(params: RetrofitMpcWithPasswordOptions): Promise<KeychainsTriplet>;
   createTssBitGoKeyFromOvcShares(ovcOutput: OvcToBitGoJSON, enterprise?: string): Promise<BitGoKeyFromOvcShares>;
   createUserKeychain(
     userPassword: string,
