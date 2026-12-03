@@ -155,16 +155,13 @@ export class Sui extends BaseCoin {
 
   async verifyTransaction(params: VerifyTransactionOptions): Promise<boolean> {
     let totalAmount = new BigNumber(0);
-    const coinConfig = coins.get(this.getChain());
     const { txPrebuild: txPrebuild, txParams: txParams, verification, wallet } = params;
-    const transaction = new TransferTransaction(coinConfig);
     const rawTx = txPrebuild.txHex;
     if (!rawTx) {
       throw new Error('missing required tx prebuild property txHex');
     }
 
-    transaction.fromRawTransaction(Buffer.from(rawTx, 'hex').toString('base64'));
-    const explainedTx = transaction.explainTransaction();
+    const explainedTx = await this.explainTransaction({ txHex: rawTx });
 
     if (txParams.recipients && txParams.recipients.length > 0) {
       const filteredRecipients = txParams.recipients?.map((recipient) => {
