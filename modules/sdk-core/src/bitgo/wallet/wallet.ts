@@ -4637,6 +4637,7 @@ export class Wallet implements IWallet {
             sequenceId: params.sequenceId,
             comment: params.comment,
             recipients: params.recipients || [],
+            unifiedRecipientPreference: params.unifiedRecipientPreference,
             memo: params.memo,
             nonce: params.nonce,
             feeOptions,
