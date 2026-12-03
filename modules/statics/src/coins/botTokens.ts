@@ -17871,7 +17871,7 @@ export const botTokens = [
     'c568a5c3-4472-4602-8f48-e9f504d48a1b',
     'bsc:vbusd',
     'Venus BUSD',
-    8,
+    18,
     '0x95c78222b3d6e262426483d42cfa53685a67ab9d',
     'bsc:vbusd' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -18501,7 +18501,7 @@ export const botTokens = [
     'f77705e0-4bd3-4bd4-8ad5-75b4aee1ce08',
     'bsc:prl',
     'Perle',
-    8,
+    18,
     '0xd20fb09a49a8e75fef536a2dbc68222900287bac',
     'bsc:prl' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -18591,7 +18591,7 @@ export const botTokens = [
     '1cd0edc1-9c93-4141-a3e7-93fd2f5c97bb',
     'bsc:cnpy',
     'Canopy',
-    6,
+    18,
     '0xc69b16cf18cea1e5d0bb6a1a9db802097790ddd2',
     'bsc:cnpy' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -18735,7 +18735,7 @@ export const botTokens = [
     'ffac1005-b6d3-4186-a57b-448311f38c1c',
     'bsc:aia',
     'DeAgentAI',
-    9,
+    18,
     '0x53ec33cd4fa46b9eced9ca3f6db626c5ffcd55cc',
     'bsc:aia' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -19503,7 +19503,7 @@ export const botTokens = [
     '9dea3ca4-0470-4c3c-97f6-5b31c4d017a3',
     'bsc:slx',
     'Solstice',
-    6,
+    18,
     '0x02bcc4c181b83a8c0a342bc003389cbecb4bc54d',
     'bsc:slx' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -20360,5 +20360,25 @@ export const botTokens = [
       'custody-bitgo-sister-trust-one' as CoinFeature,
       'custody-bitgo-korea' as CoinFeature,
     ])
+  ),
+  AccountCtors.solToken(
+    '00d47f17-ba38-44c4-98d6-836b6e5fdfaf',
+    'sol:glxyv2',
+    'GALAXY DIGITAL INC CLASS A COMMON',
+    6,
+    '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
+    '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
+    'sol:glxyv2' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
   ),
 ];
