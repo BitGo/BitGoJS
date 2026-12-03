@@ -1201,7 +1201,7 @@ export const polygonTokens = [
     6,
     '0xa4a4fcb23ffcd964346d2e4ecdf5a8c15c69b219',
     UnderlyingAsset['polygon:mxnd'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   polygonErc20(
     'cb393313-9ce5-44aa-aec0-f07c0ab13d76',
@@ -1374,7 +1374,7 @@ export const polygonTokens = [
     18,
     '0x50464be58912745447e24eb3bbdedcee10d3e056',
     UnderlyingAsset['polygon:argt'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   polygonErc20(
     'b4e9f8a3-0d5c-4f2b-86e7-9a3d4b8f0e2c',
@@ -1392,7 +1392,7 @@ export const polygonTokens = [
     18,
     '0xfa658f62ca6cacaa769035adbcbed9bf75f9f72d',
     UnderlyingAsset['polygon:chlt'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   polygonErc20(
     'd6a1b0c5-2f7e-4b4c-88f9-ac6f7b3e0a5d',
@@ -1671,7 +1671,7 @@ export const polygonTokens = [
     18,
     '0x77ed728a4bcf7707a72a6a60a8e4ec95853311e2',
     UnderlyingAsset['polygon:gmc'],
-    [...POLYGON_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN]
   ),
   polygonErc20(
     '8dbecb0b-aa9c-4582-915f-729d20c0d296',
@@ -1698,7 +1698,7 @@ export const polygonTokens = [
     18,
     '0x2fc03e5fe153f4b547571d996e942a07f77440e3',
     UnderlyingAsset['polygon:infra'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   polygonErc20(
     '3b746d2c-ec3f-43cb-a4ce-a08eb4d8c65f',
@@ -1716,7 +1716,7 @@ export const polygonTokens = [
     2,
     '0xdf7837de1f2fa4631d716cf2502f8b230f1dcc32',
     UnderlyingAsset['polygon:tel'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   tpolygonErc20(
     '13dd4ab7-2d94-493c-9a61-323f6300f7e5',

@@ -168,7 +168,8 @@ export const erc20Coins = [
     'WhiteBIT Coin',
     8,
     '0x925206b8a707096ed26ae47c84747fe0bb734f59',
-    UnderlyingAsset['eth:wbt']
+    UnderlyingAsset['eth:wbt'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     'c630a709-91d5-4e8d-9855-26b6277cfd32',
@@ -6075,7 +6076,7 @@ export const erc20Coins = [
     2,
     '0x467bccd9d29f223bce8043b84e8c8b282827790f',
     UnderlyingAsset.TEL,
-    ETH_FEATURES_WITH_FRANKFURT
+    ETH_FEATURES_WITH_FRANKFURT_EXCLUDE_SINGAPORE
   ),
   erc20(
     '8e1d91c3-9b23-4adf-82b3-6dd0f077c7b8',
@@ -7982,7 +7983,8 @@ export const erc20Coins = [
     'Magic Internet Money',
     18,
     '0x99d8a9c45b2eca8864373a26d1459e3dff1e17f3',
-    UnderlyingAsset.MIM
+    UnderlyingAsset.MIM,
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '6cdfa52e-3623-41df-a867-ee64995de233',
@@ -9852,7 +9854,8 @@ export const erc20Coins = [
     'Origin Dollar',
     18,
     '0x9c354503c38481a7a7a51629142963f98ecc12d0',
-    UnderlyingAsset.OGV
+    UnderlyingAsset.OGV,
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '0f56f27d-2e1c-4411-95ae-543c5af3499b',
@@ -10363,7 +10366,8 @@ export const erc20Coins = [
     'SWEAT',
     18,
     '0xb4b9dc1c77bdbb135ea907fd5a08094d98883a35',
-    UnderlyingAsset.SWEAT
+    UnderlyingAsset.SWEAT,
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '98618b8f-ce85-4c78-8b9a-7cd001c11873',
@@ -10886,7 +10890,8 @@ export const erc20Coins = [
     'WisdomTree 500 Digital Fund',
     18,
     '0x873d589f38abbcdd1fca27261aba2f1aa0661d44',
-    UnderlyingAsset['eth:spxux']
+    UnderlyingAsset['eth:spxux'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '19f73ddf-723e-4eec-9deb-279794bca9f6', // CECHO-2732
@@ -11012,7 +11017,7 @@ export const erc20Coins = [
     18,
     '0x90a1717e0dabe37693f79afe43ae236dc3b65957',
     UnderlyingAsset['eth:usdm1'],
-    [...ACCOUNT_COIN_DEFAULT_FEATURES, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN]
   ),
   erc20(
     '4400af90-30d8-43fb-98b6-ca6791c94aa2',
@@ -11297,7 +11302,8 @@ export const erc20Coins = [
     'VanEck Treasury Fund',
     6,
     '0x2255718832bc9fd3be1caf75084f4803da14ff01',
-    UnderlyingAsset['eth:vbill']
+    UnderlyingAsset['eth:vbill'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     'ce3abc01-0515-4c88-b14b-ce670b68e49d',
@@ -11493,7 +11499,8 @@ export const erc20Coins = [
     'LF labs',
     18,
     '0x957c7fa189a408e78543113412f6ae1a9b4022c4',
-    UnderlyingAsset['eth:lf']
+    UnderlyingAsset['eth:lf'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '1fbbb0b4-63bf-40a6-9aba-9a0a5ffba1cd',
@@ -11787,7 +11794,8 @@ export const erc20Coins = [
     'Echelon Prime',
     18,
     '0xb23d80f5fefcddaa212212f028021b41ded428cf',
-    UnderlyingAsset['eth:prime']
+    UnderlyingAsset['eth:prime'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '356456e1-5b20-4f77-bfb5-799f78af4225',
@@ -11975,7 +11983,8 @@ export const erc20Coins = [
     'Mexican Digital Peso',
     6,
     '0xc60bca6bd5790611b8a302d4c5df37d769c81121',
-    UnderlyingAsset['eth:mxnd']
+    UnderlyingAsset['eth:mxnd'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '978d92c0-454d-45d5-a869-f025737d6467',
@@ -11983,7 +11992,8 @@ export const erc20Coins = [
     'Bio Protocol',
     18,
     '0xcb1592591996765ec0efc1f92599a19767ee5ffa',
-    UnderlyingAsset['eth:bio']
+    UnderlyingAsset['eth:bio'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '71738095-97de-4404-9b10-e9dcd1bc8cbf',
@@ -12386,7 +12396,8 @@ export const erc20Coins = [
     'Tori Staked trUSD',
     18,
     '0x280839980a7ed0d7717f64125fe241012e5f5815',
-    UnderlyingAsset['eth:strusd']
+    UnderlyingAsset['eth:strusd'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '809067fa-017d-47eb-8abb-fa29085e037f',
@@ -12420,7 +12431,8 @@ export const erc20Coins = [
     'Zivoe SMB Credit',
     18,
     '0x49c8919162dae24468965557c9344ba2aa8121b8',
-    UnderlyingAsset['eth:zsmb']
+    UnderlyingAsset['eth:zsmb'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   terc20(
     '0205f0d6-0647-47c9-ad8b-c48d048e54f3',
@@ -13964,7 +13976,8 @@ export const erc20Coins = [
     'EVK Vault eHYBOND-1',
     18,
     '0xa10bdc927d70325326d71fa7971f7b0e4afff702',
-    UnderlyingAsset['eth:ehybond1']
+    UnderlyingAsset['eth:ehybond1'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '2e26002f-b72f-4d05-93d8-5c94ccb82acd',
@@ -15098,7 +15111,8 @@ export const erc20Coins = [
     'Steelcoin X',
     18,
     '0xf23043c848b642e69350fa7623af1c1e3e6fda9b',
-    UnderlyingAsset['eth:scx']
+    UnderlyingAsset['eth:scx'],
+    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20(
     '31b2b1cc-f8af-44b5-91e6-29e9de4f7fdf',

@@ -4199,7 +4199,8 @@ export const allCoinsAndTokens = [
     0,
     '0x095726841dc9bf395114ac83f8fd42b176cfad10',
     UnderlyingAsset['chiliz:avl'],
-    Networks.main.chiliz
+    Networks.main.chiliz,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '9bc007be-6bd0-4d6e-add1-24f565a61efd',
@@ -4509,7 +4510,8 @@ export const allCoinsAndTokens = [
     8,
     '0x7d5411da3a86395397369e94aff65f4b77ad4112',
     UnderlyingAsset['baseeth:sbp'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '01c87cfe-3ba2-43db-9712-b37e9af9f422',
@@ -4872,7 +4874,8 @@ export const allCoinsAndTokens = [
     18,
     '0x0b2b2b2076d95dda7817e785989fe353fe955ef9',
     UnderlyingAsset['baseeth:susdai'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '4e38986f-66d0-4ec6-a2dd-350129b8e844',
@@ -4899,7 +4902,8 @@ export const allCoinsAndTokens = [
     18,
     '0xf016413834e6d1a14f3d628b11d6ef725a6bdbdd',
     UnderlyingAsset['baseeth:argt'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     'e7b2c1d6-3a8f-4e4c-b9f0-2d6a7c3e8b5f',
@@ -4917,7 +4921,8 @@ export const allCoinsAndTokens = [
     18,
     '0x59863989d080b22476db95656d0c3cc18be92214',
     UnderlyingAsset['baseeth:mext'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     'a9b0c1d2-3e4f-4a5b-86c7-9d9e0f1a2b3c',
@@ -5104,7 +5109,8 @@ export const allCoinsAndTokens = [
     8,
     '0x09096c6ebf35f0adaeec02d06a0de77e790f132d',
     UnderlyingAsset['baseeth:vbtcb'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '33bde2a5-9082-47b3-9f56-de4900914bcc',
@@ -5122,7 +5128,8 @@ export const allCoinsAndTokens = [
     18,
     '0x632db1aaace73401a5dc8cde6e9062b8ec0fd819',
     UnderlyingAsset['baseeth:gldy'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '78b46b24-ca4f-45e9-9dd8-f3be5b3a6070',
@@ -5167,7 +5174,8 @@ export const allCoinsAndTokens = [
     18,
     '0x11dc28d01984079b7efe7763b533e6ed9e3722b9',
     UnderlyingAsset['baseeth:synd'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '410bbc11-8c69-4ba9-aca5-8608fdd1a8e0',
@@ -5185,7 +5193,8 @@ export const allCoinsAndTokens = [
     18,
     '0x0c1dc73159e30c4b06170f2593d3118968a0dca5',
     UnderlyingAsset['baseeth:gps'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '7c046412-c08d-4cd3-9b6e-832491171552',
@@ -5213,7 +5222,8 @@ export const allCoinsAndTokens = [
     18,
     '0x3dcce9e05fc9c30a6a4e9fc1c0ec1ff15c16e0b5',
     UnderlyingAsset['baseeth:gro'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   // CECHO-1969 batch 0818 tokens
   erc20Token(
@@ -5223,7 +5233,8 @@ export const allCoinsAndTokens = [
     18,
     '0x5e03f8965e2957291b3c6990c6cb9023c36d3d30',
     UnderlyingAsset['baseeth:jvhhusdc'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   // CECHO-1941 batch tokens
   erc20Token(
@@ -5313,7 +5324,8 @@ export const allCoinsAndTokens = [
     2,
     '0x09be1692ca16e06f536f0038ff11d1da8524adb1',
     UnderlyingAsset['baseeth:tel'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     'f4d03f54-5da6-4282-a6f2-47973fe9f27e',
@@ -5322,7 +5334,8 @@ export const allCoinsAndTokens = [
     18,
     '0x321b7ff75154472b18edb199033ff4d116f340ff',
     UnderlyingAsset['baseeth:svvv'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '4c51251a-9a9b-4835-97b2-8b96216f7491',
@@ -5331,7 +5344,8 @@ export const allCoinsAndTokens = [
     6,
     '0x6b84dcd57ac5ed6e1d0881fad73c4f61c554dddb',
     UnderlyingAsset['baseeth:glx'],
-    Networks.main.basechain
+    Networks.main.basechain,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     'dc6c4608-c1bb-436f-beeb-19055bd9c358',
@@ -5371,7 +5385,8 @@ export const allCoinsAndTokens = [
     6,
     '0xe9185f0c5f296ed1797aae4238d26ccabeadb86c',
     UnderlyingAsset['arcusdc:usyc'],
-    Networks.main.arcusdc
+    Networks.main.arcusdc,
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   erc20Token(
     '52e129e4-edef-4d21-a3b6-abecc0edf205',
@@ -6229,7 +6244,7 @@ export const allCoinsAndTokens = [
     7,
     UnderlyingAsset['xlm:USDM1-GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC'],
     '',
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN],
+    [...AccountCoin.DEFAULT_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN],
     '',
     'XLM:USDM1'
   ),
@@ -7277,7 +7292,8 @@ export const allCoinsAndTokens = [
     'WisdomTree 500 Digital Fund (SPXUX)',
     18,
     '0x4122047076a1106618e984a8776a3f7bbcb1d429',
-    UnderlyingAsset['arbeth:spxux']
+    UnderlyingAsset['arbeth:spxux'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '42ae1f1a-95df-40b7-a584-fe52b2cf08c6',
@@ -7354,7 +7370,8 @@ export const allCoinsAndTokens = [
     'Staked USDai',
     18,
     '0x0b2b2b2076d95dda7817e785989fe353fe955ef9',
-    UnderlyingAsset['arbeth:susdai']
+    UnderlyingAsset['arbeth:susdai'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     'e3c7b25e-d9e4-45cd-a3c2-4abec8483489',
@@ -7668,7 +7685,8 @@ export const allCoinsAndTokens = [
     'WisdomTree Short-Duration Income Digital Fund',
     18,
     '0xf414bfbe375941b1ba91b1a5683fe2c59d2c7b9b',
-    UnderlyingAsset['arbeth:wtsix']
+    UnderlyingAsset['arbeth:wtsix'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '84d61096-de69-4bc6-857c-a7f9c850c4bd',
@@ -7868,7 +7886,8 @@ export const allCoinsAndTokens = [
     'Enhanced BTC Long Short Momentum',
     18,
     '0xc6900e6cdee6e46380289c0c854551f9896cbf5c',
-    UnderlyingAsset['arbeth:opsbtc']
+    UnderlyingAsset['arbeth:opsbtc'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '90ec0b8b-8224-4c96-8392-835adba0cb17',
@@ -7876,7 +7895,8 @@ export const allCoinsAndTokens = [
     'Argentine Peso token',
     18,
     '0x59863989d080b22476db95656d0c3cc18be92214',
-    UnderlyingAsset['arbeth:argt']
+    UnderlyingAsset['arbeth:argt'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     'ad5ad62d-e6dd-440c-b7e9-ea12a85dbf4e',
@@ -7892,7 +7912,8 @@ export const allCoinsAndTokens = [
     'Colombian Peso token',
     18,
     '0xa16d5db80a45157e0e451750b81ff0cc0b61d558',
-    UnderlyingAsset['arbeth:colt']
+    UnderlyingAsset['arbeth:colt'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '652367a5-29ef-4653-8568-a2da29ec3781',
@@ -7900,7 +7921,8 @@ export const allCoinsAndTokens = [
     'Mexican Peso token',
     18,
     '0xb96aa6babccd738d6644add4912fe5efbebf5a25',
-    UnderlyingAsset['arbeth:mext']
+    UnderlyingAsset['arbeth:mext'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     'f0c16b09-762e-4e0a-b420-7e3732036fb1',
@@ -7908,7 +7930,8 @@ export const allCoinsAndTokens = [
     'Chilean Peso token',
     18,
     '0xe8dbc4680235ccaeff48e4c0b0eaceebb89e5e17',
-    UnderlyingAsset['arbeth:chlt']
+    UnderlyingAsset['arbeth:chlt'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '95de709e-8b1b-4aa4-987e-ff8b7e826647',
@@ -7916,7 +7939,8 @@ export const allCoinsAndTokens = [
     'Bolivian Boliviano token',
     18,
     '0x1edf5e61b6a4fe19fef3a695328f61aaa07728ea',
-    UnderlyingAsset['arbeth:bolt']
+    UnderlyingAsset['arbeth:bolt'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     '323823d0-d249-4d1a-b770-e82963855022',
@@ -7924,7 +7948,8 @@ export const allCoinsAndTokens = [
     'Peruvian Sol Token',
     18,
     '0x899438713f62b04d6cd8e8709986f7256fb6e3d9',
-    UnderlyingAsset['arbeth:pert']
+    UnderlyingAsset['arbeth:pert'],
+    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   arbethErc20(
     'f444d879-7bce-4598-a309-7ca3aec49c6f',
@@ -8055,7 +8080,8 @@ export const allCoinsAndTokens = [
     'WisdomTree 500 Digital Fund (SPXUX)',
     18,
     '0x1a149e21bd3e74b7018db79c988b4ba3bbc1873d',
-    UnderlyingAsset['opeth:spxux']
+    UnderlyingAsset['opeth:spxux'],
+    AccountCoin.DEFAULT_FEATURES_EXCLUDE_SINGAPORE
   ),
   opethErc20(
     '47a91c17-d481-4dcd-a721-003ac21cfc8b',
@@ -8080,7 +8106,9 @@ export const allCoinsAndTokens = [
     'WisdomTree Short-Duration Income Digital Fund',
     18,
     '0x69690e156ab458901a4b71c3fc5f5b8a598b931d',
-    UnderlyingAsset['opeth:wtsix']
+    UnderlyingAsset['opeth:wtsix'],
+    // opethErc20 default is DEFAULT_FEATURES + EIP1559 + BULK_TRANSACTION; keep that minus Singapore custody
+    [...EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.BULK_TRANSACTION]
   ),
   opethErc20(
     '616f0a07-84c8-411f-9fa0-301e2ec2fa40',
@@ -8194,7 +8222,9 @@ export const allCoinsAndTokens = [
     'Midas Re7 Ethereum',
     18,
     '0xe7ba07519dfa06e60059563f484d6090dedf21b3',
-    UnderlyingAsset['opeth:mre7']
+    UnderlyingAsset['opeth:mre7'],
+    // opethErc20 default is DEFAULT_FEATURES + EIP1559 + BULK_TRANSACTION; keep that minus Singapore custody
+    [...EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.BULK_TRANSACTION]
   ),
   opethErc20(
     'c97e8174-ab12-4787-bd4c-3f8aeeae9880',
@@ -8600,7 +8630,8 @@ export const allCoinsAndTokens = [
     '4649554158525000000000000000000000000000',
     'rKCu4CucpepQ6N89c8T5GuX2jkxzCST18Q::4649554158525000000000000000000000000000',
     'archax.com',
-    UnderlyingAsset['xrp:fiuaxrp']
+    UnderlyingAsset['xrp:fiuaxrp'],
+    AccountCoin.DEFAULT_FEATURES_EXCLUDE_SINGAPORE
   ),
   txrpToken(
     '80cbaecf-b1ea-4811-97ae-213c1ffc9175',

@@ -178,7 +178,7 @@ export const adaTokens = [
     'USDr',
     'asset19k6sv4ry9cu7pd25lry27k0crt3x3hyc5zgv3g',
     UnderlyingAsset['ada:usdr'],
-    [...ADA_TOKEN_FEATURES, CoinFeature.STABLECOIN, CoinFeature.STAKING]
+    [...ADA_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN, CoinFeature.STAKING]
   ),
   adaToken(
     'e9d2b3bb-a668-404d-a6bf-bf2dfefed4d2',
@@ -189,6 +189,6 @@ export const adaTokens = [
     'sUSDr',
     'asset1n3yafcjhhu6dg9hgfs3s7vklz0avg4ygp8dt7z',
     UnderlyingAsset['ada:susdr'],
-    [...ADA_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...ADA_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN]
   ),
 ];

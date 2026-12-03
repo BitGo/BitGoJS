@@ -241,7 +241,7 @@ export const bscTokens = [
     18,
     '0x09bf0e706d066cff5a4399b4022be8872645739e',
     UnderlyingAsset['bsc:usgd'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     'ce33169c-7706-4f6b-9cbd-cd00ec785e7d',
@@ -1066,7 +1066,7 @@ export const bscTokens = [
     18,
     '0xf1c9fcbce80d92ad7cb12bea3333d8e5349c5bfe',
     UnderlyingAsset['bsc:gdl'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     '6868c5ee-9bf8-4258-9cb1-7886bc8557e6',
@@ -1075,7 +1075,7 @@ export const bscTokens = [
     18,
     '0x75a312c4e703a4d73290f6f45f373da085bee9b5',
     UnderlyingAsset['bsc:godl'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     'cc8ee3f4-ffac-4046-9d38-dff2be8c5e2a',
@@ -2989,7 +2989,7 @@ export const bscTokens = [
     18,
     '0xb613ab1be4039a7d799ad968ba9e425b6bff4224',
     UnderlyingAsset['bsc:hybond'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     '20996d6a-c0f6-46cc-8912-9381c0ad08d0',
@@ -2998,7 +2998,7 @@ export const bscTokens = [
     18,
     '0x30437efebb55d190aadea63430fc2f4a7cf8991d',
     UnderlyingAsset['bsc:zktc'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     'b4e855e4-0132-4fb2-80a4-620d3ed4c123',
@@ -3034,7 +3034,7 @@ export const bscTokens = [
     18,
     '0x0e63b9c287e32a05e6b9ab8ee8df88a2760225a9',
     UnderlyingAsset['bsc:pieverse'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     '024d5d91-bd06-4b01-8b6f-5e11fcd1f0eb',
@@ -3079,7 +3079,7 @@ export const bscTokens = [
     18,
     '0x85b53a9344884ae428e0e15f05a1819d280d4be7',
     UnderlyingAsset['bsc:hygwon'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     'c9707bf7-037f-42ae-881d-4c7df3c89afa',
@@ -3088,7 +3088,7 @@ export const bscTokens = [
     18,
     '0xb0d7d4b65a654d43f91272bb94e011ce6812a2ef',
     UnderlyingAsset['bsc:secuon'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   bscToken(
     '4a2da8ad-a22c-4cd2-a526-e30f4a6be7ff',
@@ -3097,7 +3097,7 @@ export const bscTokens = [
     18,
     '0xebe1408a7cce4f38de15467e5139c3d82e4641f8',
     UnderlyingAsset['bsc:sysbon'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
   tbscToken(
     '2d4e4f61-1acd-416c-9d38-3d80d95a38d4',
@@ -3512,6 +3512,6 @@ export const bscTokens = [
     18,
     '0xf8f173e20e15f3b6cb686fb64724d370689de083',
     UnderlyingAsset['bsc:hei'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_SINGAPORE
   ),
 ];
