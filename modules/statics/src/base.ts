@@ -538,10 +538,18 @@ export enum CoinFeature {
   EVM_COMPATIBLE_WP = 'evm-compatible-wp',
 
   /**
-   * This coin does not support EVM Keyring.
+   * This coin is an EVM compatible coin that does not support EVM Keyring.
    * Add this feature to any EVM-family coin that should be excluded from EVM Keyring
    */
   EVM_KEYRING_UNSUPPORTED = 'evm-keyring-unsupported',
+
+  /**
+   * This token is an explicitly identified ERC-3643 (T-REX) security token.
+   * Wallet-platform gates restricted operations through the shared admission flow; the marker
+   * MUST only be set on explicitly identified isolated fixture tokens in their definition file —
+   * never automatically on production assets (CECHO-2834).
+   */
+  ERC3643 = 'erc3643',
 
   /**
    * This token is internal and shouldn't be exposed to users
