@@ -6464,6 +6464,17 @@ export const allCoinsAndTokens = [
     '',
     'XLM:SPXUX'
   ),
+  stellarToken(
+    '51c11f85-f5b6-4414-a94f-7f55ba5e3a87', // CSHLD-2301
+    'xlm:CRDT-GBWMQUGPPLSC62YPGD5CEHATOQRQMNLNAV2TMEXJ4ZYOTY4TJD6J2P45',
+    'WisdomTree Private Credit and Alternative Income Digital Fund',
+    7,
+    UnderlyingAsset['xlm:CRDT-GBWMQUGPPLSC62YPGD5CEHATOQRQMNLNAV2TMEXJ4ZYOTY4TJD6J2P45'],
+    'stellar.wisdomtree.com',
+    AccountCoin.DEFAULT_FEATURES,
+    '',
+    'XLM:CRDT'
+  ),
   tronToken(
     '5f3266f8-252c-492a-90d7-bb6d3bf550fb',
     'trx:btt',
@@ -8676,6 +8687,16 @@ export const allCoinsAndTokens = [
     true,
     6,
     UnderlyingAsset['xrp:key']
+  ),
+
+  xrpMptToken(
+    '2509fb76-a7f2-4009-89da-58b4255662ad',
+    'xrp:aus',
+    'Aviva Investors US Dollar Liquidity Fund',
+    '064D94DE607A616746E4BF525F17A63A3D266090F95EA90A',
+    false,
+    0,
+    UnderlyingAsset['xrp:aus']
   ),
   suiToken(
     'f26941b7-1110-4aa7-a2bc-29807297a51c',
