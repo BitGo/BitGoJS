@@ -2,7 +2,7 @@ import * as assert from 'assert';
 
 import * as sinon from 'sinon';
 import nock = require('nock');
-import { common, Triple, VerificationOptions, Wallet } from '@bitgo/sdk-core';
+import { common, type PopulatedIntent, RequestTracer, Triple, VerificationOptions, Wallet } from '@bitgo/sdk-core';
 import { getSeed } from '@bitgo/sdk-test';
 import { fixedScriptWallet } from '@bitgo/wasm-utxo';
 
@@ -384,6 +384,26 @@ describe('Zec getExtraPrebuildParams (unifiedRecipientPreference forwarding)', f
       unifiedRecipientPreference: 'shielded',
     });
     assert.strictEqual(result.txFormat, 'psbt-lite');
+  });
+});
+
+describe('Zec setCoinSpecificFieldsInIntent (unifiedRecipientPreference threading)', function () {
+  const zec = getUtxoCoin('zec');
+
+  it('threads unifiedRecipientPreference into the TSS payment intent', function () {
+    const intent: PopulatedIntent = { intentType: 'payment' };
+    zec.setCoinSpecificFieldsInIntent(intent, {
+      reqId: new RequestTracer(),
+      intentType: 'payment',
+      unifiedRecipientPreference: 'shielded',
+    });
+    assert.strictEqual(intent.unifiedRecipientPreference, 'shielded');
+  });
+
+  it('leaves the intent unchanged when no preference is given', function () {
+    const intent: PopulatedIntent = { intentType: 'payment' };
+    zec.setCoinSpecificFieldsInIntent(intent, { reqId: new RequestTracer(), intentType: 'payment' });
+    assert.strictEqual('unifiedRecipientPreference' in intent, false);
   });
 });
 

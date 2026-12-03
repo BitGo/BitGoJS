@@ -1,6 +1,12 @@
 import { Key, SerializedKeyPair } from 'openpgp';
 import { EncryptionVersion, IEncryptionSession, IRequestTracer } from '../../../api';
-import { type ITransactionRecipient, KeychainsTriplet, ParsedTransaction, TransactionParams } from '../../baseCoin';
+import {
+  type ITransactionRecipient,
+  KeychainsTriplet,
+  ParsedTransaction,
+  TransactionParams,
+  type UnifiedRecipientPreference,
+} from '../../baseCoin';
 import { ApiKeyShare, Keychain, WebauthnKeyEncryptionInfo } from '../../keychain';
 import { ApiVersion, Memo, WalletType, type PrebuildTransactionFeeInfo } from '../../wallet';
 import type { AttestationPayload } from '../../wallet/BuildParams';
@@ -484,6 +490,13 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
   clientOnboarder?: string;
   /** Optional ISO 8601 expiration timestamp (cantonParticipantOnboardingRequest intent). */
   expirationIso?: string;
+  /**
+   * How a Zcash Unified Address recipient resolves ('shielded' or 'transparent').
+   * ZEC-only: Wallet Platform requires it when the UA carries both shielded and
+   * transparent receivers; threaded into the payment intent by
+   * Zec.setCoinSpecificFieldsInIntent.
+   */
+  unifiedRecipientPreference?: UnifiedRecipientPreference;
 }
 export interface IntentRecipient {
   address: {
@@ -525,6 +538,12 @@ export interface PopulatedIntentForTypedDataSigning extends PopulatedIntentBase 
 export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   stakingRequestId?: string;
   recipients?: IntentRecipient[];
+  /**
+   * How a Zcash Unified Address recipient resolves ('shielded' or 'transparent').
+   * ZEC payment intents only; Wallet Platform rejects dual-receiver UAs without it
+   * (ZecPaymentIntent.unifiedRecipientPreference).
+   */
+  unifiedRecipientPreference?: UnifiedRecipientPreference;
   /** Canton split (fanout): number of equal-value holdings the unspents are split into. */
   numberOfSplits?: number;
   nonce?: string | number;

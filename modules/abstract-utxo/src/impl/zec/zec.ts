@@ -9,6 +9,8 @@ import {
   IBaseCoin,
   IWallet,
   MPCAlgorithm,
+  PopulatedIntent,
+  PrebuildTransactionWithIntentOptions,
   SignedTransaction,
   TxIntentMismatchError,
   UnifiedRecipientPreference,
@@ -197,6 +199,19 @@ export class Zec extends AbstractUtxoCoin {
       return extraParams;
     }
     return { ...extraParams, unifiedRecipientPreference };
+  }
+
+  /**
+   * TSS payment intents: resolve a both-receiver ZIP-316 Unified Address with the caller's
+   * preference, mirroring getExtraPrebuildParams on the non-TSS build path. Wallet Platform
+   * requires the intent field (ZecPaymentIntent.unifiedRecipientPreference) when the UA
+   * carries both shielded and transparent receivers.
+   */
+  override setCoinSpecificFieldsInIntent(intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions): void {
+    const { unifiedRecipientPreference } = params;
+    if (unifiedRecipientPreference !== undefined) {
+      intent.unifiedRecipientPreference = unifiedRecipientPreference;
+    }
   }
 
   override decodeTransaction(input: Buffer | string): fixedScriptWallet.BitGoPsbt {
