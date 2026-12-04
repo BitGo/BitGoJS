@@ -47,13 +47,14 @@
     "@ethereumjs/common": "^2.6.5",
     "bignumber.js": "^9.1.2",
     "ethereumjs-abi": "^0.6.5",
-    "ethereumjs-util": "7.1.5",
-    "ethers": "^5.1.3"
+    "ethereumjs-util": "7.1.5"
   },
   "devDependencies": {
     "@bitgo/sdk-api": "^4.0.0",
     "@bitgo/sdk-test": "^9.1.101",
     "@bitgo/sjcl": "^1.1.0",
+    "@ethersproject/abi": "5.8.0",
+    "@ethersproject/keccak256": "5.8.0",
     "secp256k1": "5.0.1"
   },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c",
