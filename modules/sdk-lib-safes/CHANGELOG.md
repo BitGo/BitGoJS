@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-safes%401.11.3...%40bitgo%2Fsdk-lib-safes%401.12.0) (2026-12-04)
+
+### Features
+
+* carry KRS provider and key id on safe keycards ([17d24c8](https://github.com/BitGo/BitGoJS/commit/17d24c856d06d9f5c89c1834226ba0a6f8e15db8))
+
+
 ## [1.11.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-safes%401.11.2...%40bitgo%2Fsdk-lib-safes%401.11.3) (2026-12-02)
 
 **Note:** Version bump only for package @bitgo/sdk-lib-safes

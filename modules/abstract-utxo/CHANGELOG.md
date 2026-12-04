@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.7.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.2...%40bitgo%2Fabstract-utxo%4013.7.3) (2026-12-04)
+
+### Bug Fixes
+
+* thread unifiedRecipientPreference through TSS payment intents ([c83469c](https://github.com/BitGo/BitGoJS/commit/c83469c9bea1dc863657cb83a78176d8e01e01dc))
+
+
 ## [13.7.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.1...%40bitgo%2Fabstract-utxo%4013.7.2) (2026-12-02)
 
 ### Bug Fixes

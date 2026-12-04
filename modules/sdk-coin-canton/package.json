@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/sdk-coin-canton",
-  "version": "1.39.0",
+  "version": "1.40.0",
   "description": "BitGo SDK coin library for Canton",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -59,15 +59,15 @@
   },
   "dependencies": {
     "@bitgo/public-types": "7.6.5",
-    "@bitgo/sdk-core": "^40.11.0",
-    "@bitgo/statics": "^59.35.0",
+    "@bitgo/sdk-core": "^40.12.0",
+    "@bitgo/statics": "^59.36.0",
     "@protobuf-ts/runtime": "^2.11.1",
     "bignumber.js": "^9.1.1"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.0.0",
+    "@bitgo/sdk-api": "^4.0.1",
     "@bitgo/sdk-lib-mpc": "^11.7.1",
-    "@bitgo/sdk-test": "^9.1.101"
+    "@bitgo/sdk-test": "^9.1.102"
   },
   "files": [
     "dist"

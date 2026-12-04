@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.11.0...%40bitgo%2Fsdk-core%4040.12.0) (2026-12-04)
+
+### Bug Fixes
+
+* thread unifiedRecipientPreference through TSS payment intents ([c83469c](https://github.com/BitGo/BitGoJS/commit/c83469c9bea1dc863657cb83a78176d8e01e01dc))
+
+### Features
+
+* carry KRS provider and key id on safe keycards ([17d24c8](https://github.com/BitGo/BitGoJS/commit/17d24c856d06d9f5c89c1834226ba0a6f8e15db8))
+* **sdk-coin-canton:** add CIP-0127 provisional FA unlock builder ([e1001db](https://github.com/BitGo/BitGoJS/commit/e1001db0cf0491edb823b5a2012435796012831e))
+* **sdk-coin-canton:** add CIP-0127 regular lock unlock builder ([1e619fa](https://github.com/BitGo/BitGoJS/commit/1e619fabc381632c61309c6673f9934c42c30908))
+* **sdk-core:** add SDK entry point to create CIP-0127 create-lock txRequests ([f62b62a](https://github.com/BitGo/BitGoJS/commit/f62b62a052f84b8a0600c45a4dfc65863772720f))
+* **sdk-core:** add SDK entry points to create CIP-0127 unlock txRequests ([2f50484](https://github.com/BitGo/BitGoJS/commit/2f50484d411d89d167c68b0d3dd76472527cfc3f))
+
+
 # [40.11.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.10.1...%40bitgo%2Fsdk-core%4040.11.0) (2026-12-02)
 
 ### Bug Fixes

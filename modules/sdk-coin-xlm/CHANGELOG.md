@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.6.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xlm%404.6.2...%40bitgo%2Fsdk-coin-xlm%404.6.3) (2026-12-04)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-xlm
+
+
+
+
+
 ## [4.6.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xlm%404.6.1...%40bitgo%2Fsdk-coin-xlm%404.6.2) (2026-12-02)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-xlm

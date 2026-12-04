@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/utxo-lib",
-  "version": "11.25.2",
+  "version": "11.25.3",
   "description": "Client-side Bitcoin JavaScript library",
   "main": "./dist/src/index.js",
   "engines": {
@@ -46,7 +46,7 @@
     "dist/src"
   ],
   "dependencies": {
-    "@bitgo/blake2b": "^3.2.4",
+    "@bitgo/blake2b": "^3.3.0",
     "@bitgo/secp256k1": "^1.11.1",
     "@brandonblack/musig": "^0.0.1-alpha.0",
     "bech32": "^2.0.0",
