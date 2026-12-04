@@ -39,7 +39,7 @@ import {
   AuditDecryptedKeyParams,
   TxIntentMismatchError,
 } from '@bitgo/sdk-core';
-import stellar from 'stellar-sdk';
+import { StrKey } from 'stellar-base';
 import BigNumber from 'bignumber.js';
 import Utils from './lib/utils';
 import { TxData } from './lib/ifaces';
@@ -1175,8 +1175,8 @@ export class Algo extends BaseCoin {
     }
 
     // we have a stellar key
-    if (stellar.StrKey.isValidEd25519PublicKey(addressOrPubKey)) {
-      const stellarPub = stellar.StrKey.decodeEd25519PublicKey(addressOrPubKey);
+    if (StrKey.isValidEd25519PublicKey(addressOrPubKey)) {
+      const stellarPub = StrKey.decodeEd25519PublicKey(addressOrPubKey);
       const algoAddress = AlgoLib.algoUtils.encodeAddress(stellarPub);
       if (this.isValidAddress(algoAddress)) {
         return algoAddress;

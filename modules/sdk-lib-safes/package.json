@@ -31,9 +31,9 @@
     "access": "public"
   },
   "dependencies": {
-    "@bitgo/public-types": "7.1.0",
+    "@bitgo/public-types": "7.6.5",
+    "@bitgo/secp256k1": "^1.11.1",
     "@bitgo/statics": "^59.36.0",
-    "@bitgo/utxo-lib": "^11.25.3",
     "create-hmac": "^1.1.7",
     "fp-ts": "^2.12.2",
     "io-ts": "npm:@bitgo-forks/io-ts@2.1.4",

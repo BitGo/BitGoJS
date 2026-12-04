@@ -33,7 +33,7 @@ import {
   RecoveryKeyMismatchError,
 } from '@bitgo/sdk-core';
 import { BigNumber } from 'bignumber.js';
-import * as stellar from 'stellar-sdk';
+import { StrKey } from 'stellar-base';
 import { SeedValidator } from './seedValidator';
 import { KeyPair as HbarKeyPair, TransactionBuilderFactory, Transaction, Recipient as HederaRecipient } from './lib';
 import * as Utils from './lib/utils';
@@ -889,7 +889,7 @@ export class Hbar extends BaseCoin {
     }
 
     if (SeedValidator.isValidEd25519SeedForCoin(seed, CoinFamily.XLM)) {
-      const keyFromSeed = new HbarKeyPair({ seed: stellar.StrKey.decodeEd25519SecretSeed(seed) });
+      const keyFromSeed = new HbarKeyPair({ seed: StrKey.decodeEd25519SecretSeed(seed) });
       const keys = keyFromSeed.getKeys();
       if (keys !== undefined && keys.prv) {
         return keys.prv;

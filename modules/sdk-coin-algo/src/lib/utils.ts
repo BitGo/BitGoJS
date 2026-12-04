@@ -1,5 +1,5 @@
 import algosdk from 'algosdk';
-import stellar from 'stellar-sdk';
+import { StrKey } from 'stellar-base';
 import * as hex from '@stablelib/hex';
 import * as nacl from 'tweetnacl';
 import base32 from 'hi-base32';
@@ -421,23 +421,23 @@ export class Utils implements BaseUtils {
   }
 
   /**
-   * Validates the key with the stellar-sdk
+   * Validates a Stellar StrKey public key
    *
    * @param publicKey
    * @returns boolean
    */
   protected isValidEd25519PublicKeyStellar(publicKey: string): boolean {
-    return stellar.StrKey.isValidEd25519PublicKey(publicKey);
+    return StrKey.isValidEd25519PublicKey(publicKey);
   }
 
   /**
-   * Decodes the key with the stellar-sdk
+   * Decodes a Stellar StrKey public key
    *
    * @param publicKey
    * @returns Buffer
    */
   protected decodeEd25519PublicKeyStellar(publicKey: string): Buffer {
-    return stellar.StrKey.decodeEd25519PublicKey(publicKey);
+    return StrKey.decodeEd25519PublicKey(publicKey);
   }
 
   /**
@@ -447,7 +447,7 @@ export class Utils implements BaseUtils {
    * @returns string the encoded seed
    */
   convertFromStellarSeed(seed: string): string {
-    return SeedEncoding.encode(stellar.StrKey.decodeEd25519SecretSeed(seed));
+    return SeedEncoding.encode(StrKey.decodeEd25519SecretSeed(seed));
   }
 
   /**

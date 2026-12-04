@@ -1034,32 +1034,10 @@
     "@scure/base" "1.1.5"
     micro-eth-signer "0.7.2"
 
-"@bitgo/public-types@6.90.0":
-  version "6.90.0"
-  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-6.90.0.tgz#01cbded37315be24451c0e357df57f99dc7668ca"
-  integrity sha512-8JmcPhiovAjfm75/z5/BCtFJC/jjyCL6D52yE+LtQL2T2A58XccNrzEQZey5Ndo5gs1ARyFqxatL3CD8CZkoGw==
-  dependencies:
-    fp-ts "^2.0.0"
-    io-ts "npm:@bitgo-forks/io-ts@2.1.4"
-    io-ts-types "^0.5.16"
-    monocle-ts "^2.3.13"
-    newtype-ts "^0.3.5"
-
-"@bitgo/public-types@7.1.0":
-  version "7.1.0"
-  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.1.0.tgz#659956b7dd280d5ba2f191783cf7e66af9dedaff"
-  integrity sha512-7HiK2ajVN2TVDc/YphQy/xPRAzoRIWsIMWLFn1k7ad/nnXYTtioTwrBIg2NzWSjaz2lAGy2hS2AkgBuf3x4GfQ==
-  dependencies:
-    fp-ts "^2.0.0"
-    io-ts "npm:@bitgo-forks/io-ts@2.1.4"
-    io-ts-types "^0.5.16"
-    monocle-ts "^2.3.13"
-    newtype-ts "^0.3.5"
-
-"@bitgo/public-types@7.6.0":
-  version "7.6.0"
-  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.6.0.tgz#4e4bc12c105b5785928df3cc7c4288a3c8089e63"
-  integrity sha512-QHjU8Xj++gCU86AZv9uHEhh68ulYSiER15Sg7GtzZwpox0J7++SelytyQJ4PUwNETJ57spDeiNqAismwqmAzQA==
+"@bitgo/public-types@7.6.5":
+  version "7.6.5"
+  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.6.5.tgz#6e9727fcc841911d3a98945eaf8706e4090920a4"
+  integrity sha512-E+gGIcFEQL+lZvANH2IGpfqxxIrooe3uzebiwZ19v7BvNGQ9GsyeQ7aaVhHg6L+2KYM35XC9SclZpYR9ZFPNCw==
   dependencies:
     fp-ts "^2.0.0"
     io-ts "npm:@bitgo-forks/io-ts@2.1.4"

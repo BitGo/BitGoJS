@@ -1,6 +1,6 @@
 import assert from 'assert';
 import should from 'should';
-import * as stellar from 'stellar-sdk';
+import { Keypair, StrKey } from 'stellar-base';
 import * as Utils from '../../src/lib/utils';
 import * as testData from '../resources/hbar';
 import { isValidEd25519PublicKey } from '@bitgo/sdk-core';
@@ -101,9 +101,9 @@ describe('HBAR util library', function () {
       const stellarPub = 'GBVEZT27ZUCMJABF76XIPPO7M3KUABVR4GZNPBAD3YTPXUSDA57ANRLD';
 
       const newPub = Utils.convertFromStellarPub(stellarPub);
-      const stellarDecoded = stellar.StrKey.encodeEd25519PublicKey(Buffer.from(newPub, 'hex'));
-      const beginStellarKeyPair = stellar.Keypair.fromPublicKey(stellarPub);
-      const endStellarKeyPair = stellar.Keypair.fromPublicKey(stellarDecoded);
+      const stellarDecoded = StrKey.encodeEd25519PublicKey(Buffer.from(newPub, 'hex'));
+      const beginStellarKeyPair = Keypair.fromPublicKey(stellarPub);
+      const endStellarKeyPair = Keypair.fromPublicKey(stellarDecoded);
 
       should.equal(beginStellarKeyPair.publicKey(), endStellarKeyPair.publicKey());
     });
