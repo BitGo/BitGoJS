@@ -3,8 +3,24 @@
  * Custom codec handlers for OpenAPI generation
  */
 
+const { Project } = require('@api-ts/openapi-generator');
+
+// The CLI merges this file over its built-in table one package key deep, so an 'io-ts' entry
+// replaces every built-in io-ts handler. Fall back to the built-ins through the public
+// Project#resolveKnownImport instead of copying them or importing the generator's dist internals.
+const builtins = new Project();
+const withBuiltins = (pkg, overrides) =>
+  new Proxy(overrides, {
+    get: (target, name) =>
+      typeof name === 'string' && !(name in target) ? builtins.resolveKnownImport(pkg, name) : target[name],
+  });
+
 module.exports = (E) => {
   return {
+    'io-ts': withBuiltins('io-ts', {
+      // A refinement only narrows decoding at runtime; its wire shape is the inner codec's.
+      refinement: (_, innerSchema) => E.right(innerSchema),
+    }),
     '.': {
       JsonFromStringifiedJson: () => E.right({ type: 'string' }),
       Optional: (_, innerSchema) => E.right({ type: 'union', schemas: [innerSchema, { type: 'undefined' }] }),

@@ -5,7 +5,8 @@ import { decodeTransferData } from '@bitgo/abstract-eth';
 import { getBuilder } from '../../getBuilder';
 import { TransactionBuilder, KeyPair } from '../../../src';
 import * as testData from '../../resources';
-import { defaultAbiCoder, keccak256 } from 'ethers/lib/utils';
+import { defaultAbiCoder } from '@ethersproject/abi';
+import { keccak256 } from '@ethersproject/keccak256';
 
 describe('Polygon transaction builder send', () => {
   describe('should sign and build', () => {
