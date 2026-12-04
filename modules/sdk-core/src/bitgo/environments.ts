@@ -9,6 +9,11 @@ interface EnvironmentTemplate {
   signingAddress: string;
   serverXpub: string;
   hsmXpub: string;
+  /**
+   * CoinCover P-256 attestation public keys (SEC1 hex) that safe backup-root proofs must verify
+   * against. Pinned here, never read from wallet platform.
+   */
+  coincoverSafeRootAttestationPublicKeys: string[];
   btcExplorerBaseUrl: string;
   etherscanBaseUrl: string;
   etherscanApiToken?: string;
@@ -136,6 +141,14 @@ export const hardcodedPublicKeys = Object.freeze({
     test: 'xpub661MyMwAqRbcGFKe4Bqvk4Sgric4gNFC8pUbw4tUkVjZxubjCA522gPzc1YaXb3bQVmDWc7CjG8AGNWRpcdAU38RETBh8n2bnqEU4kbV4oK',
     dev: 'xpub661MyMwAqRbcFWzoz8qnYRDYEFQpPLYwxVFoG6WLy3ck5ZupRGJTG4ju6yGb7Dj3ey6GsC4kstLRER2nKzgjLtmxyPgC4zHy7kVhUt6yfGn',
   },
+  // CoinCover's enclave signing key (kid `enclave-signing-key-v1`), from
+  // https://policies.keys.coincover.com/.well-known/jwks.json (prod) and
+  // https://policies.uat-keys.coincover.com/.well-known/jwks.json (test). To rotate, add the new
+  // key to the environment's list; do not replace the old one.
+  coincoverSafeRootAttestation: {
+    prod: '035495c6c95c45ed4449d5e92bce266bb5aa7fa6443e47e95c8e8b7d4ff44b28f3',
+    test: '0219eacf7ff51956e655351baa9f6e981df73807794627c8539105b6385d1ab243',
+  },
 });
 
 export type EnvironmentName =
@@ -170,6 +183,7 @@ const mainnetBase: EnvironmentTemplate = {
   signingAddress: '1BitGo3gxRZ6mQSEH52dvCKSUgVCAH4Rja',
   serverXpub: hardcodedPublicKeys.serverXpub.prod,
   hsmXpub: hardcodedPublicKeys.hsmXpub.prod,
+  coincoverSafeRootAttestationPublicKeys: [hardcodedPublicKeys.coincoverSafeRootAttestation.prod],
   btcExplorerBaseUrl: 'https://blockstream.info/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,
@@ -407,6 +421,7 @@ const testnetBase: EnvironmentTemplate = {
   signingAddress: 'msignBdFXteehDEgB6DNm7npRt7AcEZJP3',
   serverXpub: hardcodedPublicKeys.serverXpub.test,
   hsmXpub: hardcodedPublicKeys.hsmXpub.test,
+  coincoverSafeRootAttestationPublicKeys: [hardcodedPublicKeys.coincoverSafeRootAttestation.test],
   btcExplorerBaseUrl: 'https://blockstream.info/testnet/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,
@@ -697,6 +712,10 @@ export const Environments: Environments = {
     network: process.env.BITGO_CUSTOM_BITCOIN_NETWORK as V1Network,
     hsmXpub:
       process.env.NODE_ENV === 'production' ? hardcodedPublicKeys.hsmXpub.prod : hardcodedPublicKeys.hsmXpub.test,
+    coincoverSafeRootAttestationPublicKeys:
+      process.env.NODE_ENV === 'production'
+        ? [hardcodedPublicKeys.coincoverSafeRootAttestation.prod]
+        : [hardcodedPublicKeys.coincoverSafeRootAttestation.test],
     btcExplorerBaseUrl:
       process.env.BITGO_CUSTOM_BITCOIN_NETWORK !== 'bitcoin'
         ? 'https://blockstream.info/testnet/api'

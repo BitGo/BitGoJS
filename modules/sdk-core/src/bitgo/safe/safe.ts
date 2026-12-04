@@ -5,9 +5,17 @@
  * changes) before the public release.
  */
 import * as t from 'io-ts';
-import { FreezeSafeBody, SafeData, SafeShareData, SafeShareState, type RootKeyType } from '@bitgo/public-types';
+import {
+  FreezeSafeBody,
+  SafeData,
+  SafeShareData,
+  SafeShareState,
+  type MultisigRootKeyType,
+  type RootKeyType,
+} from '@bitgo/public-types';
 import { IBaseCoin } from '../baseCoin';
 import { BitGoBase } from '../bitgoBase';
+import { Environments } from '../environments';
 import { ApiResponseError, IncorrectPasswordError } from '../errors';
 import { decryptKeychainPrivateKey, type Keychain } from '../keychain';
 import { ECDSAUtils, parseSafeMpcKeyEnvelopes, EDDSAUtils } from '../utils';
@@ -28,6 +36,7 @@ import {
   UpdateSafeOptions,
   WalletShareData,
 } from './iSafe';
+import { assertCoinCoverBackupChild, verifyCoinCoverBackupRoot } from './coincoverBackupRoot';
 import { coinForRoot, SAFE_ROOT_SLOTS } from './rootCoin';
 import {
   RequestKeycardAccessConflictCodec,
@@ -149,6 +158,10 @@ export class Safe implements ISafe {
    *
    * `tss`: decrypt the user root blob, run the user/BitGo hard-derive ceremony at that path,
    * register the ordered child documents, then mint.
+   *
+   * For a CoinCover-backed slot, the backup root's issuance proof is verified before the user child
+   * is registered, and the minted backup child must be the root's soft derivation at the path, or
+   * this throws instead of returning the wallet.
    */
   async createWallet(params: CreateSafeWalletOptions): Promise<Wallet> {
     if (params.passphrase.length === 0) {
@@ -196,6 +209,8 @@ export class Safe implements ISafe {
       return this.createTssWalletInSafe(coin, slot, userRootId, backupRootId, bitgoRootId, path, params);
     }
 
+    // Past the TSS branch, onchainSlotForCoin chose the slot.
+    const multisigSlot = slot as MultisigRootKeyType;
     const keychains = coin.keychains();
     const rootKeychain = await keychains.get({ id: userRootId });
     if (rootKeychain.source !== 'user') {
@@ -204,6 +219,27 @@ export class Safe implements ISafe {
     const rootPrv = await decryptKeychainPrivateKey(this.bitgo, rootKeychain, params.passphrase);
     if (!rootPrv) {
       throw new IncorrectPasswordError();
+    }
+
+    // externalBackupSlots is immutable from initialize, so a safe with local backups makes no
+    // extra request here.
+    let coincoverBackupRoot: Keychain | undefined;
+    if (safeData.externalBackupSlots?.includes(multisigSlot)) {
+      const backupRootId = rootIdFromSafe(safeData, multisigSlot, 1);
+      if (backupRootId === undefined) {
+        throw new Error(`Safe ${this.id()} is missing rootKeys.hot.${multisigSlot} backup key`);
+      }
+      const backupRoot = await keychains.get({ id: backupRootId });
+      if (backupRoot.provider === 'coincover') {
+        await verifyCoinCoverBackupRoot({
+          backupKeychain: backupRoot,
+          slot: multisigSlot,
+          enterpriseId: this.enterpriseId(),
+          safeId: this.id(),
+          attestationPublicKeys: Environments[this.bitgo.getEnv()].coincoverSafeRootAttestationPublicKeys,
+        });
+        coincoverBackupRoot = backupRoot;
+      }
     }
 
     const derived =
@@ -232,7 +268,25 @@ export class Safe implements ISafe {
       multisigType,
       keys,
     }).result();
-    return new Wallet(this.bitgo, coin, response);
+    const wallet = new Wallet(this.bitgo, coin, response);
+    if (coincoverBackupRoot !== undefined) {
+      // Wallet platform returns the keys as [userChild, backupChild, bitgoChild].
+      const [, backupChildId] = wallet.keyIds();
+      if (typeof backupChildId !== 'string' || backupChildId.length === 0) {
+        throw new Error(`minted ${multisigSlot} wallet did not return its backup child key id`);
+      }
+      const backupChild = await keychains.get({ id: backupChildId });
+      await assertCoinCoverBackupChild({
+        coinChain: coin.getChain(),
+        slot: multisigSlot,
+        // verifyCoinCoverBackupRoot checked the pub is present.
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        rootPub: coincoverBackupRoot.pub!,
+        childPub: backupChild.pub,
+        path,
+      });
+    }
+    return wallet;
   }
 
   /**

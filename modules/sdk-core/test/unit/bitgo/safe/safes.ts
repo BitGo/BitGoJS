@@ -7,12 +7,19 @@ import {
   ApiResponseError,
   CreateSafeOptions,
   Enterprise,
+  Environments,
   Safe,
   SafeKeys,
   Safes,
   SafeMultisigRootKeys,
   encodeEd25519StrKeyPublicKey,
 } from '../../../../src';
+import {
+  ATTESTATION_PUBLIC_KEY_HEX,
+  SECP_PUBLIC_KEY_HEX,
+  SECP_ROOT_PUB,
+  signCoinCoverRoot,
+} from './coincoverProofFixture';
 
 /** A derivable slot-④ root: raw 32-byte public key plus raw 32-byte chain code in base32. */
 const COMPOSITE_BACKUP_PUB =
@@ -609,14 +616,34 @@ describe('Safes', function () {
         mockBitGo.post.returns({
           send: sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) }),
         });
-      const unverifiedRoot =
-        /the coincover backup root for secp256k1Multisig was not accepted: its issuance proof cannot be verified yet.*has been archived/;
+      /** A CoinCover root for safe-1 whose providerMetadata proof verifies against the fixture key. */
+      const coincoverRoot = {
+        id: 'tbtc-backup',
+        pub: SECP_ROOT_PUB,
+        provider: 'coincover',
+        providerMetadata: {
+          keyId: 'cc-key-id',
+          ...signCoinCoverRoot({
+            enterpriseId: 'test-enterprise-id',
+            safeId: 'safe-1',
+            keyId: 'cc-key-id',
+            publicKeyHex: SECP_PUBLIC_KEY_HEX,
+          }),
+        },
+      };
+      const pinFixtureKey = () =>
+        sinon.replace(Environments.test, 'coincoverSafeRootAttestationPublicKeys', [ATTESTATION_PUBLIC_KEY_HEX]);
+      const archiveUrl = '/enterprise/test-enterprise-id/safes/safe-1/archive';
 
-      it('requests the provider root with no pub or local backup, then archives because it is unverified', async function () {
-        archiveOk();
+      it('registers a verified provider root as the slot backup', async function () {
+        pinFixtureKey();
+        mockBitGo.coin('tbtc');
+        keychainsByCoin.tbtc.createBackup.resolves(coincoverRoot);
 
-        await safes.createSafeKeys(providerParams).should.be.rejectedWith(unverifiedRoot);
+        const result = await safes.createSafeKeys(providerParams);
 
+        result.rootKeys.hot.secp256k1Multisig!.should.eql(['tbtc-user', 'tbtc-backup', 'tbtc-bitgo']);
+        result.rootKeychains.secp256k1Multisig!.backupKeychain.keyId!.should.equal('cc-key-id');
         const btc = keychainsByCoin['tbtc'];
         sinon.assert.calledOnce(btc.createBackup);
         sinon.assert.calledWithExactly(btc.createBackup, {
@@ -626,7 +653,57 @@ describe('Safes', function () {
         });
         // no caller pub is registered either — the provider holds the backup root
         sinon.assert.neverCalledWith(btc.add, sinon.match({ source: 'backup' }));
-        sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+        sinon.assert.neverCalledWith(mockBitGo.post, archiveUrl);
+      });
+
+      it('archives and never finalizes when the proof does not verify', async function () {
+        // The real test-environment (UAT) key is pinned, so the fixture signer does not verify.
+        archiveOk();
+        mockBitGo.coin('tbtc');
+        keychainsByCoin.tbtc.createBackup.resolves(coincoverRoot);
+        sinon.stub(safes, 'initializeSafe').resolves({
+          id: 'safe-1',
+          status: 'initializing',
+          enabledRootSlots: ['secp256k1Multisig'],
+          externalBackupSlots: ['secp256k1Multisig'],
+        });
+        const finalizeStub = sinon.stub(safes, 'finalizeSafe');
+
+        await safes
+          .generateSafe({
+            label: 'my safe',
+            passphrase: 'pw',
+            backupKeyProvider: { provider: 'coincover', slots: ['secp256k1Multisig'] },
+          })
+          .should.be.rejectedWith(
+            /the coincover backup root for secp256k1Multisig was not accepted: CoinCover safe-root proof failed: signature.*has been archived/
+          );
+        sinon.assert.notCalled(finalizeStub);
+        sinon.assert.calledWith(mockBitGo.post, archiveUrl);
+      });
+
+      it('fails closed when the pinned attestation key list is empty', async function () {
+        sinon.replace(Environments.test, 'coincoverSafeRootAttestationPublicKeys', []);
+        archiveOk();
+        mockBitGo.coin('tbtc');
+        keychainsByCoin.tbtc.createBackup.resolves(coincoverRoot);
+
+        await safes
+          .createSafeKeys(providerParams)
+          .should.be.rejectedWith(/proof failed: no pinned attestation public keys.*has been archived/);
+        sinon.assert.calledWith(mockBitGo.post, archiveUrl);
+      });
+
+      it('archives a provider root that carries no issuance proof', async function () {
+        pinFixtureKey();
+        archiveOk();
+        mockBitGo.coin('tbtc');
+        keychainsByCoin.tbtc.createBackup.resolves({ id: 'tbtc-backup', pub: SECP_ROOT_PUB, provider: 'coincover' });
+
+        await safes
+          .createSafeKeys(providerParams)
+          .should.be.rejectedWith(/missing its pub or issuance proof.*has been archived/);
+        sinon.assert.calledWith(mockBitGo.post, archiveUrl);
       });
 
       it('archives before any key when the declared slots do not match backupKeyProvider.slots', async function () {

@@ -1,16 +1,30 @@
 import * as sinon from 'sinon';
 import 'should';
 import { SafeData } from '@bitgo/public-types';
+import { bip32 } from '@bitgo/secp256k1';
+import { deriveSoftPathRelative } from '@bitgo/sdk-lib-safes';
 import {
   ECDSAUtils,
   EDDSAUtils,
+  Environments,
   IncorrectPasswordError,
   buildSafeMpcKeyEnvelopes,
   Safe,
   buildSafeBip44Path,
   deriveSafeChildEd25519Hardened,
   deriveSafeChildHardenedFromXprv,
+  encodeEd25519StrKeyPublicKey,
+  softDeriveChildPubEd25519AtPath,
 } from '../../../../src';
+import {
+  ATTESTATION_PUBLIC_KEY_HEX,
+  ED_PUBLIC_KEY_HEX,
+  ED_ROOT_PUB,
+  SECP_PUBLIC_KEY_HEX,
+  SECP_ROOT,
+  SECP_ROOT_PUB,
+  signCoinCoverRoot,
+} from './coincoverProofFixture';
 
 const ROOT_XPRV =
   'xprv9s21ZrQH143K3hekyNj7TciR4XNYe1kMj68W2ipjJGNHETWP7o42AjDnSPgKhdZ4x8NBAvaL72RrXjuXNdmkMqLERZza73oYugGtbLFXG8g';
@@ -48,6 +62,7 @@ describe('Safe', function () {
       post: sinon.stub(),
       put: sinon.stub(),
       get: sinon.stub(),
+      getEnv: sinon.stub().returns('test'),
     };
     safeData = {
       id: 'test-safe-id',
@@ -553,6 +568,129 @@ describe('Safe', function () {
       await safe
         .createWallet({ coin: 'tbtc', label: 'w', passphrase: 'nope' })
         .should.be.rejectedWith(IncorrectPasswordError);
+    });
+
+    describe('CoinCover backup root (WCN-4946)', function () {
+      type Slot = 'secp256k1Multisig' | 'ed25519Multisig';
+      const userRoots = {
+        'user-root-id': {
+          id: 'user-root-id',
+          source: 'user',
+          encryptedPrv: `enc:${ROOT_XPRV}`,
+          pub: 'root-xpub',
+          type: 'independent',
+        },
+        'ed-user': {
+          id: 'ed-user',
+          source: 'user',
+          encryptedPrv: `enc:${ROOT_ED25519_SEED_STRKEY}`,
+          pub: 'GAB2CB576PHBBPQ5ODORRZ2LYCMWPZGWGCN2KDK7DXOIMZASKUY3QZ6Q',
+          type: 'independent',
+        },
+      };
+
+      /** A CoinCover backup root whose proof is signed for `safeId` by the fixture key. */
+      function coincoverRoot(slot: Slot, safeId = 'test-safe-id') {
+        const secp = slot === 'secp256k1Multisig';
+        return {
+          id: secp ? 'backup-root-id' : 'ed-backup',
+          pub: secp ? SECP_ROOT_PUB : ED_ROOT_PUB,
+          source: 'backup',
+          provider: 'coincover',
+          providerMetadata: {
+            keyId: 'cc-key-id',
+            ...signCoinCoverRoot({
+              enterpriseId: 'test-enterprise-id',
+              safeId,
+              keyId: 'cc-key-id',
+              publicKeyHex: secp ? SECP_PUBLIC_KEY_HEX : ED_PUBLIC_KEY_HEX,
+            }),
+          },
+        };
+      }
+
+      /** Stubs a CoinCover-backed `slot` whose minted backup child has `backupChildPub`. */
+      function setUp(
+        chain: string,
+        slot: Slot,
+        coinType: number,
+        backupChildPub: string,
+        backupRoot = coincoverRoot(slot)
+      ) {
+        sinon.replace(Environments.test, 'coincoverSafeRootAttestationPublicKeys', [ATTESTATION_PUBLIC_KEY_HEX]);
+        safe = new Safe(mockBitGo, { ...safeData, externalBackupSlots: [slot] });
+        stubCoin(chain);
+        const byId: Record<string, unknown> = {
+          ...userRoots,
+          [backupRoot.id]: backupRoot,
+          'backup-child': { id: 'backup-child', pub: backupChildPub, source: 'backup' },
+        };
+        keychainsGet.callsFake(async ({ id }: { id: string }) => byId[id]);
+        derivationQuery.returns({ result: sinon.stub().resolves({ slot, coinType, account: 0 }) });
+      }
+
+      const secpChildPub = (root: typeof SECP_ROOT) =>
+        deriveSoftPathRelative(root.neutered(), 'm/44/0/1/0' as Parameters<typeof deriveSoftPathRelative>[1])
+          .neutered()
+          .toBase58();
+      const edChildRaw = (path: string) => softDeriveChildPubEd25519AtPath(ED_ROOT_PUB, path);
+
+      it('mints a tbtc wallet whose backup child derives from the CoinCover root', async function () {
+        setUp('tbtc', 'secp256k1Multisig', 0, secpChildPub(SECP_ROOT));
+
+        const wallet = await safe.createWallet({ coin: 'tbtc', label: 'desk 1', passphrase: 'pw' });
+
+        wallet.id().should.equal('wallet-id');
+        keychainsGet.calledWithExactly({ id: 'backup-root-id' }).should.be.true();
+        keychainsGet.calledWithExactly({ id: 'backup-child' }).should.be.true();
+      });
+
+      it('rejects a tbtc backup child that does not derive from the CoinCover root', async function () {
+        setUp('tbtc', 'secp256k1Multisig', 0, secpChildPub(bip32.fromSeed(Buffer.alloc(32, 0x32))));
+
+        await safe
+          .createWallet({ coin: 'tbtc', label: 'desk 1', passphrase: 'pw' })
+          .should.be.rejectedWith(
+            /Safe wallet minted for secp256k1Multisig at m\/44'\/0'\/1'\/0': the backup child does not derive from the CoinCover backup root/
+          );
+      });
+
+      it('mints a txlm wallet whose StrKey backup child derives from the CoinCover root', async function () {
+        setUp('txlm', 'ed25519Multisig', 148, encodeEd25519StrKeyPublicKey(await edChildRaw('m/44/148/2/0')));
+
+        await safe.createWallet({ coin: 'txlm', label: 'xlm desk', passphrase: 'pw' });
+      });
+
+      it('rejects a txlm backup child that does not derive from the CoinCover root', async function () {
+        // Derived at another account, so a real key that is not this wallet's backup child.
+        setUp('txlm', 'ed25519Multisig', 148, encodeEd25519StrKeyPublicKey(await edChildRaw('m/44/148/2/1')));
+
+        await safe
+          .createWallet({ coin: 'txlm', label: 'xlm desk', passphrase: 'pw' })
+          .should.be.rejectedWith(/the backup child does not derive from the CoinCover backup root/);
+      });
+
+      it('accepts a thbar backup child stored as raw hex', async function () {
+        setUp('thbar', 'ed25519Multisig', 3030, (await edChildRaw('m/44/3030/2/0')).toString('hex'));
+
+        await safe.createWallet({ coin: 'thbar', label: 'hbar desk', passphrase: 'pw' });
+      });
+
+      it('rejects a root proof for another safe before registering the user child', async function () {
+        setUp(
+          'tbtc',
+          'secp256k1Multisig',
+          0,
+          secpChildPub(SECP_ROOT),
+          coincoverRoot('secp256k1Multisig', 'other-safe-id')
+        );
+
+        await safe
+          .createWallet({ coin: 'tbtc', label: 'desk 1', passphrase: 'pw' })
+          .should.be.rejectedWith(/CoinCover safe-root proof failed: external_package_id/);
+        keychainsAdd.notCalled.should.be.true();
+        mintSend.notCalled.should.be.true();
+      });
     });
   });
 
