@@ -61,6 +61,18 @@ export interface Keychain {
    * provider holds. @experimental
    */
   keyId?: string;
+  /**
+   * The provider's issuance-proof payload for this backup root (`signedPayload` in wallet-platform).
+   * Set only on a provider-issued safe backup root alongside `provider` and `keyId`.
+   * The SDK re-verifies it with `signature` before the root may be used. @experimental
+   */
+  signedPayload?: string;
+  /**
+   * The provider's base64 DER P-256 signature over `signedPayload`, as wallet-platform returned it.
+   * Set only on a provider-issued safe backup root alongside `provider` and `keyId`.
+   * The SDK re-verifies it before the root may be used. @experimental
+   */
+  signature?: string;
   commonPub?: string;
   commonKeychain?: string;
   keyShares?: ApiKeyShare[];

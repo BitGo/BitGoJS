@@ -5,11 +5,13 @@
  * changes) before the public release.
  */
 import * as t from 'io-ts';
+import { bip32 } from '@bitgo/utxo-lib';
 import { FreezeSafeBody, SafeData, SafeShareData, SafeShareState, type RootKeyType } from '@bitgo/public-types';
 import { IBaseCoin } from '../baseCoin';
 import { BitGoBase } from '../bitgoBase';
 import { ApiResponseError, IncorrectPasswordError } from '../errors';
-import { decryptKeychainPrivateKey, type Keychain } from '../keychain';
+import { Environments } from '../environments';
+import { decryptKeychainPrivateKey, type IKeychains, type Keychain } from '../keychain';
 import { ECDSAUtils, parseSafeMpcKeyEnvelopes, EDDSAUtils } from '../utils';
 import { boundedInt, decodeWithCodec } from '../utils/codecs';
 import { postWithCodec } from '../utils/postWithCodec';
@@ -42,11 +44,16 @@ import {
   buildSafeBip44Path,
   deriveAndSelfCheckSafeChildHardened,
   deriveSafeChildEd25519Hardened,
+  deriveSoftPathRelative,
   DerivedFromParentWithHardenedPath,
+  getEd25519MultisigCoinEncoders,
   getSafeBip44CoinType,
   onchainSlotForCoin,
+  toSoftTwinPath,
   tssSlotForCoin,
 } from '@bitgo/sdk-lib-safes';
+import { verifyCoinCoverSafeRootProof } from './coincoverRootProof';
+import { softDeriveChildPubEd25519AtPath } from './derivableEd25519Pub';
 
 const SafeRootKeySlot = t.keyof({
   secp256k1Multisig: null,
@@ -232,7 +239,87 @@ export class Safe implements ISafe {
       multisigType,
       keys,
     }).result();
+
+    // CoinCover holds some safes' backup roots. Re-verify the root's issuance proof and the backup
+    // child the server derived from it before handing back a wallet that would sign with it. One
+    // root fetch is the only extra cost for non-CoinCover safes.
+    if (slot === 'secp256k1Multisig' || slot === 'ed25519Multisig') {
+      const backupRootId = rootIdFromSafe(safeData, slot, 1);
+      if (backupRootId !== undefined) {
+        const backupRoot = await keychains.get({ id: backupRootId });
+        if (backupRoot.provider === 'coincover') {
+          const walletKeys =
+            typeof response === 'object' && response !== null && 'keys' in response ? response.keys : undefined;
+          await this.assertCoinCoverBackupChild({ keychains, coin, slot, backupRoot, walletKeys, path });
+        }
+      }
+    }
     return new Wallet(this.bitgo, coin, response);
+  }
+
+  /**
+   * Re-verify a CoinCover-backed safe's backup root and prove the minted backup child is its soft
+   * derivation at `path` (the user child is hardened; co-signers derive at the soft twin). Throws
+   * before any wallet is returned when either check fails.
+   */
+  private async assertCoinCoverBackupChild(params: {
+    keychains: IKeychains;
+    coin: IBaseCoin;
+    slot: 'secp256k1Multisig' | 'ed25519Multisig';
+    backupRoot: Keychain;
+    walletKeys: unknown;
+    path: DerivedFromParentWithHardenedPath;
+  }): Promise<void> {
+    const { keychains, coin, slot, backupRoot, walletKeys, path } = params;
+    const { pub, keyId, signedPayload, signature } = backupRoot;
+    if (pub === undefined || keyId === undefined || signedPayload === undefined || signature === undefined) {
+      throw new Error(`CoinCover backup root for ${slot} is missing its issuance proof; refusing to return the wallet`);
+    }
+    await verifyCoinCoverSafeRootProof({
+      pub,
+      slot,
+      keyId,
+      signedPayload,
+      signature,
+      enterpriseId: this.enterpriseId(),
+      safeId: this.id(),
+      attestationPublicKeys: Environments[this.bitgo.getEnv()].coinCoverAttestationPublicKeys,
+    });
+
+    const keyIds: unknown[] = Array.isArray(walletKeys) ? walletKeys : [];
+    if (keyIds.length !== 3) {
+      throw new Error(`minted ${slot} wallet did not return its [user, backup, bitgo] key ids`);
+    }
+    const backupChildId = keyIds[1];
+    if (typeof backupChildId !== 'string') {
+      throw new Error(`minted ${slot} wallet did not return a backup child key id`);
+    }
+    const backupChild = await keychains.get({ id: backupChildId });
+    if (backupChild.pub === undefined) {
+      throw new Error(`minted ${slot} wallet backup child ${backupChildId} has no pub`);
+    }
+
+    const softPath = toSoftTwinPath(path);
+    let derivedPub: string;
+    let mintedPub: string;
+    if (slot === 'secp256k1Multisig') {
+      derivedPub = deriveSoftPathRelative(bip32.fromBase58(pub), softPath).publicKey.toString('hex');
+      mintedPub = bip32.fromBase58(backupChild.pub).publicKey.toString('hex');
+    } else {
+      const encoders = getEd25519MultisigCoinEncoders(coin.getChain());
+      if (encoders === undefined) {
+        throw new Error(
+          `cannot verify the CoinCover backup child for ${slot}: coin '${coin.getChain()}' has no ed25519 multisig encoders`
+        );
+      }
+      derivedPub = encoders.encodePub(await softDeriveChildPubEd25519AtPath(pub, softPath));
+      mintedPub = backupChild.pub;
+    }
+    if (derivedPub !== mintedPub) {
+      throw new Error(
+        `Safe wallet minted for ${slot} at ${path}: the backup child does not derive from the CoinCover backup root`
+      );
+    }
   }
 
   /**
