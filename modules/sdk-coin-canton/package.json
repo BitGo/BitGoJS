@@ -58,7 +58,7 @@
     ]
   },
   "dependencies": {
-    "@bitgo/public-types": "7.6.0",
+    "@bitgo/public-types": "7.6.5",
     "@bitgo/sdk-core": "^40.11.0",
     "@bitgo/statics": "^59.35.0",
     "@protobuf-ts/runtime": "^2.11.1",

@@ -57,7 +57,7 @@
   },
   "dependencies": {
     "@bitgo/logger": "^1.4.0",
-    "@bitgo/public-types": "6.90.0",
+    "@bitgo/public-types": "7.6.5",
     "@bitgo/sdk-core": "^40.11.0",
     "@bitgo/sdk-lib-mpc": "^11.7.1",
     "@bitgo/statics": "^59.35.0",
