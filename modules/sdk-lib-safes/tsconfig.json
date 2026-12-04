@@ -11,10 +11,10 @@
   "exclude": ["node_modules"],
   "references": [
     {
-      "path": "../statics"
+      "path": "../secp256k1"
     },
     {
-      "path": "../utxo-lib"
+      "path": "../statics"
     }
   ]
 }

@@ -13,7 +13,7 @@
  */
 import * as t from 'io-ts';
 import * as nacl from 'tweetnacl';
-import { bip32, BIP32Interface } from '@bitgo/utxo-lib';
+import { bip32, BIP32Interface } from '@bitgo/secp256k1';
 import { coins, MAX_BIP32_INDEX, SAFE_ROOT_SLOT_ORDINALS } from '@bitgo/statics';
 import type { RootKeyType } from '@bitgo/public-types';
 import { Ed25519KeyDeriver } from './ed25519KeyDeriver';
