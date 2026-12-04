@@ -24,7 +24,7 @@ import {
 } from '@bitgo/sdk-core';
 import { MPSUtil } from '@bitgo/sdk-lib-mpc';
 
-import * as nearAPI from 'near-api-js';
+import { baseDecode, baseEncode } from '@near-js/utils';
 import { KeyPair, Near, TNear, Transaction } from '../../src';
 import nearUtils from '../../src/lib/utils';
 import { getBuilderFactory } from './getBuilderFactory';
@@ -1624,9 +1624,7 @@ describe('NEAR:', function () {
 
       const mpc = await EDDSAMethods.getInitializedMpcInstance();
       mpcV2AccountId = mpc.deriveUnhardened(mpcV2CommonKeyChain, 'm/0').slice(0, 64);
-      mpcV2Bs58EncodedPublicKey = nearAPI.utils.serialize.base_encode(
-        new Uint8Array(Buffer.from(mpcV2AccountId, 'hex'))
-      );
+      mpcV2Bs58EncodedPublicKey = baseEncode(new Uint8Array(Buffer.from(mpcV2AccountId, 'hex')));
 
       mismatchedBitgoKey = otherUserDkg.getCommonKeychain();
 
@@ -1634,9 +1632,7 @@ describe('NEAR:', function () {
       mpcV2TokenBackupKey = await encrypt(walletPassphrase, tokenBackupDkg.getReducedKeyShare().toString('base64'));
       mpcV2TokenCommonKeyChain = tokenUserDkg.getCommonKeychain();
       mpcV2TokenAccountId = mpc.deriveUnhardened(mpcV2TokenCommonKeyChain, 'm/0').slice(0, 64);
-      mpcV2TokenBs58EncodedPublicKey = nearAPI.utils.serialize.base_encode(
-        new Uint8Array(Buffer.from(mpcV2TokenAccountId, 'hex'))
-      );
+      mpcV2TokenBs58EncodedPublicKey = baseEncode(new Uint8Array(Buffer.from(mpcV2TokenAccountId, 'hex')));
     });
 
     beforeEach(() => {
@@ -1711,7 +1707,7 @@ describe('NEAR:', function () {
       should.equal(json.signerId, mpcV2AccountId);
       should.equal(json.publicKey, 'ed25519:' + mpcV2Bs58EncodedPublicKey);
 
-      const rawSignature = nearAPI.utils.serialize.base_decode(recovered.signature[0]);
+      const rawSignature = baseDecode(recovered.signature[0]);
       const isValidSignature = nacl.sign.detached.verify(
         new Uint8Array(recovered.signablePayload),
         new Uint8Array(rawSignature),
@@ -1792,9 +1788,7 @@ describe('NEAR:', function () {
       const mismatchedAccountId = (await EDDSAMethods.getInitializedMpcInstance())
         .deriveUnhardened(mismatchedBitgoKey, 'm/0')
         .slice(0, 64);
-      const mismatchedBs58 = nearAPI.utils.serialize.base_encode(
-        new Uint8Array(Buffer.from(mismatchedAccountId, 'hex'))
-      );
+      const mismatchedBs58 = baseEncode(new Uint8Array(Buffer.from(mismatchedAccountId, 'hex')));
 
       callBack
         .withArgs({
@@ -1919,7 +1913,7 @@ describe('NEAR:', function () {
 
       const recovered = new Transaction(coin);
       recovered.fromRawTransaction((result as MPCTx).serializedTx);
-      const rawSignature = nearAPI.utils.serialize.base_decode(recovered.signature[0]);
+      const rawSignature = baseDecode(recovered.signature[0]);
       const isValidSignature = nacl.sign.detached.verify(
         new Uint8Array(recovered.signablePayload),
         new Uint8Array(rawSignature),
@@ -1945,7 +1939,7 @@ describe('NEAR:', function () {
 
       const mpc = await EDDSAMethods.getInitializedMpcInstance();
       const accountId = mpc.deriveUnhardened(commonKeychain, 'm/0').slice(0, 64);
-      const bs58EncodedPublicKey = nearAPI.utils.serialize.base_encode(new Uint8Array(Buffer.from(accountId, 'hex')));
+      const bs58EncodedPublicKey = baseEncode(new Uint8Array(Buffer.from(accountId, 'hex')));
 
       const callBack = sandBox.stub(Near.prototype, 'getDataFromNode' as keyof Near);
       callBack.withArgs().resolves(NearResponses.getProtocolConfigResp);

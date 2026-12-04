@@ -2,7 +2,7 @@ import { BaseCoin as CoinConfig } from '@bitgo/statics';
 import { BaseKey, BuildTransactionError, TransactionType } from '@bitgo/sdk-core';
 import { TransactionBuilder } from './transactionBuilder';
 import { Transaction } from './transaction';
-import * as NearAPI from 'near-api-js';
+import { actionCreators } from '@near-js/transactions';
 import assert from 'assert';
 import BigNumber from 'bignumber.js';
 
@@ -28,7 +28,7 @@ export class TransferBuilder extends TransactionBuilder {
   /** @inheritdoc */
   protected async buildImplementation(): Promise<Transaction> {
     assert(this._amount, new BuildTransactionError('amount is required before building transfer'));
-    super.actions([NearAPI.transactions.transfer(BigInt(this._amount))]);
+    super.actions([actionCreators.transfer(BigInt(this._amount))]);
     const tx = await super.buildImplementation();
     tx.setTransactionType(TransactionType.Send);
     return tx;

@@ -1,5 +1,5 @@
 import { DefaultKeys, KeyPairOptions, Ed25519KeyPair, toHex, toUint8Array } from '@bitgo/sdk-core';
-import * as nearApi from 'near-api-js';
+import { baseDecode } from '@near-js/utils';
 import * as nacl from 'tweetnacl';
 
 export class KeyPair extends Ed25519KeyPair {
@@ -14,13 +14,13 @@ export class KeyPair extends Ed25519KeyPair {
 
   /** @inheritdoc */
   recordKeysFromPrivateKeyInProtocolFormat(prv: string): DefaultKeys {
-    const rawPrv = new Uint8Array(nearApi.utils.serialize.base_decode(prv));
+    const rawPrv = new Uint8Array(baseDecode(prv));
     return new KeyPair({ prv: toHex(rawPrv) }).keyPair;
   }
 
   /** @inheritdoc */
   recordKeysFromPublicKeyInProtocolFormat(pub: string): DefaultKeys {
-    const rawPub = new Uint8Array(nearApi.utils.serialize.base_decode(pub));
+    const rawPub = new Uint8Array(baseDecode(pub));
     return { pub: toHex(rawPub) };
   }
 

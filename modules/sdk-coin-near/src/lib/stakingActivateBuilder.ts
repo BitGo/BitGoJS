@@ -2,7 +2,7 @@ import { BaseCoin as CoinConfig } from '@bitgo/statics';
 import { BuildTransactionError, TransactionType } from '@bitgo/sdk-core';
 import { Transaction } from './transaction';
 import BigNumber from 'bignumber.js';
-import * as NearAPI from 'near-api-js';
+import { actionCreators } from '@near-js/transactions';
 import assert from 'assert';
 
 import { ContractCallWrapper } from './contractCallWrapper';
@@ -68,7 +68,7 @@ export class StakingActivateBuilder extends TransactionBuilder {
     assert(gas, new BuildTransactionError('gas is required before building staking activate'));
     assert(deposit, new BuildTransactionError('amount is required before building staking activate'));
 
-    super.actions([NearAPI.transactions.functionCall(methodName, args, BigInt(gas), BigInt(deposit))]);
+    super.actions([actionCreators.functionCall(methodName, args, BigInt(gas), BigInt(deposit))]);
     const tx = await super.buildImplementation();
     tx.setTransactionType(TransactionType.StakingActivate);
     return tx;

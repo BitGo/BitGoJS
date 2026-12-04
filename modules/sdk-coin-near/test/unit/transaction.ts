@@ -20,6 +20,19 @@ describe('Near Transaction', () => {
     });
   });
 
+  describe('from raw transaction with unsupported actions', () => {
+    it('should reject a single deleteKey action', () => {
+      assert.throws(
+        () => tx.fromRawTransaction(NearResources.rawTx.deleteKey),
+        /unsupported action in raw transaction/
+      );
+    });
+
+    it('should reject a deleteKey and stake batch', () => {
+      assert.throws(() => tx.fromRawTransaction(NearResources.rawTx.deleteKeyAndStake), /invalid action for batching/);
+    });
+  });
+
   describe('sign transaction', () => {
     it('can sign', () => {
       should.deepEqual(tx.canSign({ key: NearResources.accounts.account2.secretKey }), true);
