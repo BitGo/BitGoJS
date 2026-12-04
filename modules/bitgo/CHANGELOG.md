@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [54.6.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.5.2...bitgo%4054.6.0) (2026-12-04)
+
+### Features
+
+* **sdk-core:** add SDK entry point to create CIP-0127 create-lock txRequests ([f62b62a](https://github.com/BitGo/BitGoJS/commit/f62b62a052f84b8a0600c45a4dfc65863772720f))
+* **sdk-core:** add SDK entry points to create CIP-0127 unlock txRequests ([2f50484](https://github.com/BitGo/BitGoJS/commit/2f50484d411d89d167c68b0d3dd76472527cfc3f))
+
+
 ## [54.5.2](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.5.1...bitgo%4054.5.2) (2026-12-02)
 
 **Note:** Version bump only for package bitgo

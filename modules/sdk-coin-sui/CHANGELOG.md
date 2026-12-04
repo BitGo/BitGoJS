@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.1.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.0.14...%40bitgo%2Fsdk-coin-sui%407.1.0) (2026-12-04)
+
+### Features
+
+* add Hashi hBTC config and address helpers to sdk-coin-sui ([78e80ef](https://github.com/BitGo/BitGoJS/commit/78e80ef1258cfbdd019a70c8c4a6c97ad9ded3fc))
+* add Hashi mint and redeem builder to sdk-coin-sui ([58b7f6d](https://github.com/BitGo/BitGoJS/commit/58b7f6dd8d58481ad3410604548af96ffba10009))
+* apply builder gas data in CustomTransactionBuilder ([88b5616](https://github.com/BitGo/BitGoJS/commit/88b5616ea68bbb9e4f72f7369b68be52909eb280))
+
+
 ## [7.0.14](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.0.13...%40bitgo%2Fsdk-coin-sui%407.0.14) (2026-12-02)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sui

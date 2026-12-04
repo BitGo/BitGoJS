@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.7.67](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-avaxp%405.7.66...%40bitgo%2Fsdk-coin-avaxp%405.7.67) (2026-12-04)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-avaxp
+
+
+
+
+
 ## [5.7.66](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-avaxp%405.7.65...%40bitgo%2Fsdk-coin-avaxp%405.7.66) (2026-12-02)
 
 ### Bug Fixes

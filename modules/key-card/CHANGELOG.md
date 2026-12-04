@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.39.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.38.3...%40bitgo%2Fkey-card%400.39.0) (2026-12-04)
+
+### Features
+
+* carry KRS provider and key id on safe keycards ([17d24c8](https://github.com/BitGo/BitGoJS/commit/17d24c856d06d9f5c89c1834226ba0a6f8e15db8))
+
+
 ## [0.38.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.38.2...%40bitgo%2Fkey-card%400.38.3) (2026-12-02)
 
 **Note:** Version bump only for package @bitgo/key-card

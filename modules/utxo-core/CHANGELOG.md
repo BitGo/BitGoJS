@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.42.5](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-core%401.42.4...%40bitgo%2Futxo-core%401.42.5) (2026-12-04)
+
+**Note:** Version bump only for package @bitgo/utxo-core
+
+
+
+
+
 ## [1.42.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-core%401.42.3...%40bitgo%2Futxo-core%401.42.4) (2026-12-02)
 
 ### Bug Fixes

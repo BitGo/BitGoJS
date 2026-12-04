@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.36.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.35.0...%40bitgo%2Fstatics%4059.36.0) (2026-12-04)
+
+### Bug Fixes
+
+* **statics:** correct decimals for 5 BSC tokens in bot token files ([4094f7e](https://github.com/BitGo/BitGoJS/commit/4094f7e307b06a588c224974ee04d51f7e392232))
+* **statics:** gate CSHLD-2340 tokens for BitGo Singapore ([78ddd46](https://github.com/BitGo/BitGoJS/commit/78ddd46c825badad8c1b84005653c9bf5d13ff80)), closes [#10252](https://github.com/BitGo/BitGoJS/issues/10252)
+* **statics:** restore factory extras on gated arbeth and opeth tokens ([e018ab3](https://github.com/BitGo/BitGoJS/commit/e018ab38b916f6730d72a13aeb71780f0ac12464)), closes [#10254](https://github.com/BitGo/BitGoJS/issues/10254)
+
+### Features
+
+* add new tokens from AMS API ([5ae9609](https://github.com/BitGo/BitGoJS/commit/5ae960916683361750d86f6d0cddf94ef9da0f2d))
+* add new tokens from AMS API ([915b907](https://github.com/BitGo/BitGoJS/commit/915b907625b83f3e2322e81560ad81be986473f6))
+* add new tokens from AMS API ([a00ba6a](https://github.com/BitGo/BitGoJS/commit/a00ba6a25385dcb4741c1bd6224cff4e3370a893))
+* add new tokens from AMS API ([a05a84d](https://github.com/BitGo/BitGoJS/commit/a05a84d545d001664defef1b06dc22b24c75c03e))
+* **statics:** add Solana account explorer URLs ([ef9414a](https://github.com/BitGo/BitGoJS/commit/ef9414af3a25655be4b7a6b145fbdf8283ece65b))
+* **statics:** onboard xlm:crdt and xrp:aus tokens with OFC versions ([9a7b1d8](https://github.com/BitGo/BitGoJS/commit/9a7b1d8a9cd69de679545b6657484ffe0fec2cb1))
+
+
 # [59.35.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.34.0...%40bitgo%2Fstatics%4059.35.0) (2026-12-02)
 
 ### Bug Fixes

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-irys%401.2.1...%40bitgo%2Fsdk-coin-irys%401.2.2) (2026-12-04)
+
+### Bug Fixes
+
+* **sdk-coin-irys:** narrow byte conversion and hashing dependencies ([70c5b54](https://github.com/BitGo/BitGoJS/commit/70c5b545e0c83d2885bfc4a28a87576064382575))
+
+
 ## [1.2.1](https://github.com/BitGo/BitGoJS/compare/@bitgo/sdk-coin-irys@1.2.0...@bitgo/sdk-coin-irys@1.2.1) (2026-09-01)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-irys
