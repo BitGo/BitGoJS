@@ -27,6 +27,14 @@ describe('formatValidationErrors', function () {
     );
   });
 
+  it('should redact walletPassword regardless of value type', function () {
+    const errors: t.Errors = [{ value: 123456, context: [{ key: 'walletPassword', type: t.string }] }];
+    assert.strictEqual(
+      formatValidationErrors(errors),
+      "Invalid value for 'walletPassword': expected string, got '[REDACTED]'."
+    );
+  });
+
   it('should interpolate structured values on a non-sensitive path', function () {
     const errors: t.Errors = [{ value: { invalid: 'object' }, context: [{ key: 'webauthnInfo', type: t.string }] }];
     assert.strictEqual(
