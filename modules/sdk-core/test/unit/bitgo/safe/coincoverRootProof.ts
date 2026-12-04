@@ -7,8 +7,10 @@ import {
   buildCoinCoverRootPub,
   type CoinCoverDerivedRoot,
   type CoinCoverRootProof,
+  type CoinCoverStoredRootProof,
   CoinCoverRootProofError,
   verifyCoinCoverSafeRootProof,
+  verifyCoinCoverStoredRootProof,
 } from '../../../../src/bitgo/safe/coincoverRootProof';
 
 const ENTERPRISE_ID = 'enterprise-id';
@@ -391,6 +393,40 @@ describe('verifyCoinCoverSafeRootProof', function () {
 
   it('rejects an empty pinned attestation key list', async function () {
     await verifyCoinCoverSafeRootProof(buildProof({ attestationPublicKeys: [] })).should.be.rejectedWith(
+      /no pinned attestation public keys/
+    );
+  });
+});
+
+describe('verifyCoinCoverStoredRootProof', function () {
+  /** A stored root: wallet platform keeps neither derived_root nor the top-level signed_fields. */
+  function stored(proof: CoinCoverRootProof): CoinCoverStoredRootProof {
+    const { pub, slot, keyId, signedPayload, signature, enterpriseId, safeId, attestationPublicKeys } = proof;
+    return { pub, slot, keyId, signedPayload, signature, enterpriseId, safeId, attestationPublicKeys };
+  }
+
+  it('accepts a valid secp256k1 stored proof', async function () {
+    await verifyCoinCoverStoredRootProof(stored(buildProof()));
+  });
+
+  it('accepts a valid ed25519 stored proof', async function () {
+    await verifyCoinCoverStoredRootProof(stored(buildEd25519Proof()));
+  });
+
+  it('rejects a proof for another safe', async function () {
+    await verifyCoinCoverStoredRootProof(stored(buildProof({ safeId: 'other-safe' }))).should.be.rejectedWith(
+      /external_package_id/
+    );
+  });
+
+  it('rejects a signature from a key that is not pinned', async function () {
+    await verifyCoinCoverStoredRootProof(
+      stored(buildProof({ attestationPublicKeys: [OTHER_ATTESTATION_PUBLIC_KEY_HEX] }))
+    ).should.be.rejectedWith(/signature/);
+  });
+
+  it('rejects an empty pinned attestation key list', async function () {
+    await verifyCoinCoverStoredRootProof(stored(buildProof({ attestationPublicKeys: [] }))).should.be.rejectedWith(
       /no pinned attestation public keys/
     );
   });
