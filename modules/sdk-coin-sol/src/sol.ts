@@ -2880,5 +2880,13 @@ export class Sol extends BaseCoin {
     if (params.version !== undefined) {
       intent.version = params.version;
     }
+
+    // enableToken's ConfigureAccount opt-in (Solana Token-2022 confidential transfers).
+    // Scoped to enableToken like the sdk-core tail, and guarded on `!== undefined`: an
+    // explicit `null` is rejected by the Wallet Platform intent codec, and an absent key
+    // keeps the legacy ATA-init lane untouched.
+    if (params.intentType === 'enableToken' && params.configureAccount !== undefined) {
+      intent.configureAccount = params.configureAccount;
+    }
   }
 }
