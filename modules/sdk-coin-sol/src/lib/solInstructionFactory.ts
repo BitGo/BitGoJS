@@ -65,6 +65,7 @@ import {
   VerifyEqualityProof,
   VerifyPubkeyValidity,
   VerifyRangeProof,
+  VerifyRangeProofU64,
   VerifyValidityProof,
   WalletInit,
   SetComputeUnitLimit,
@@ -145,7 +146,9 @@ export function solInstructionFactory(
     case InstructionBuilderTypes.VerifyValidityProof:
       return verifyValidityProofInstruction(instructionToBuild, zkProofProgramId);
     case InstructionBuilderTypes.VerifyRangeProof:
-      return verifyRangeProofInstruction(instructionToBuild, zkProofProgramId);
+      return verifyRangeProofInstruction(instructionToBuild, PROOF_VERIFY_RANGE_U128, zkProofProgramId);
+    case InstructionBuilderTypes.VerifyRangeProofU64:
+      return verifyRangeProofInstruction(instructionToBuild, PROOF_VERIFY_RANGE_U64, zkProofProgramId);
     default:
       throw new Error(`Invalid instruction type or not supported`);
   }
@@ -969,6 +972,7 @@ const CT_APPLY_PENDING_BALANCE_DISCRIMINATOR = 8;
 const PROOF_VERIFY_PUBKEY_VALIDITY = 4;
 const PROOF_VERIFY_EQUALITY = 3;
 const PROOF_VERIFY_VALIDITY_3HANDLES = 12;
+const PROOF_VERIFY_RANGE_U64 = 6;
 const PROOF_VERIFY_RANGE_U128 = 7;
 
 /**
@@ -1505,14 +1509,20 @@ function verifyValidityProofInstruction(
 }
 
 /**
- * Build a VerifyBatchedRangeProofU128 proof instruction.
+ * Build a batched range proof verification instruction.
  *
- * Used with Transfer. Discriminator: [7]
+ * Withdraw verifies a BatchedRangeProofU64 — discriminator [6], 936-byte proof.
+ * Transfer verifies a BatchedRangeProofU128 — discriminator [7], 1000-byte proof.
+ *
  * Note: range proofs do not use a context state account in the same way as
  * equality/validity proofs — the proof is either inline or read from a
  * record account at the given offset.
  */
-function verifyRangeProofInstruction(data: VerifyRangeProof, zkProofProgramId?: string): TransactionInstruction[] {
+function verifyRangeProofInstruction(
+  data: VerifyRangeProof | VerifyRangeProofU64,
+  discriminator: number,
+  zkProofProgramId?: string
+): TransactionInstruction[] {
   const {
     params: { proofData, contextStateAccountAddress, contextStateAuthorityAddress, offset },
   } = data;
@@ -1523,7 +1533,7 @@ function verifyRangeProofInstruction(data: VerifyRangeProof, zkProofProgramId?: 
     keys.push({ pubkey: new PublicKey(contextStateAuthorityAddress), isSigner: false, isWritable: false });
   }
 
-  const dataBuffer = buildProofDataOrOffsetBuffer(PROOF_VERIFY_RANGE_U128, proofData, offset, false);
+  const dataBuffer = buildProofDataOrOffsetBuffer(discriminator, proofData, offset, false);
   return [
     new TransactionInstruction({
       keys,

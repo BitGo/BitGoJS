@@ -63,7 +63,8 @@ export type InstructionParams =
   | VerifyPubkeyValidity
   | VerifyEqualityProof
   | VerifyValidityProof
-  | VerifyRangeProof;
+  | VerifyRangeProof
+  | VerifyRangeProofU64;
 
 export interface Memo {
   type: InstructionBuilderTypes.Memo;
@@ -368,7 +369,8 @@ export type ValidInstructionTypes =
   | 'VerifyPubkeyValidity'
   | 'VerifyEqualityProof'
   | 'VerifyValidityProof'
-  | 'VerifyRangeProof';
+  | 'VerifyRangeProof'
+  | 'VerifyRangeProofU64';
 
 export type StakingAuthorizeParams = {
   stakingAddress: string;
@@ -643,6 +645,21 @@ export interface VerifyRangeProof {
     /** Offset into context state account (if using context state). */
     offset?: number;
   };
+}
+
+/**
+ * Verifies batched range proof U64 (used with Withdraw).
+ *
+ * The KMS returns a 936-byte proof for a withdraw (vs 1000 bytes for a transfer's
+ * U128), and the on-chain program rejects a U128 discriminator carrying U64 bytes.
+ *
+ * Discriminator: [6] + proof_data or [6] + offset(i32)
+ * Program: zk-elgamal-proof
+ * Accounts: [] (inline proof) or [contextState(writable), authority] (context state)
+ */
+export interface VerifyRangeProofU64 {
+  type: InstructionBuilderTypes.VerifyRangeProofU64;
+  params: VerifyRangeProof['params'];
 }
 
 export class TokenAssociateRecipient {
