@@ -2,7 +2,7 @@ import * as t from 'io-ts';
 import { httpRoute, httpRequest, optional } from '@api-ts/io-ts-http';
 import { MultisigRootKeyType, RootKeyType } from '@bitgo/public-types';
 import { BitgoExpressError } from '../../schemas/error';
-import { SafeMultisigRoots } from './generateSafe';
+import { SafeBackupKeyProvider, SafeMultisigRoots } from './generateSafe';
 
 /**
  * Path parameters for Phase-2-only Safe key ceremonies.
@@ -26,6 +26,8 @@ export const GenerateSafeKeysBody = {
   enabledRootSlots: optional(t.array(RootKeyType)),
   /** Bring-your-own backup key per multisig slot. Must match `externalBackupSlots` exactly. */
   multisigRoots: optional(SafeMultisigRoots),
+  /** KRS-held backup roots for the external slots. Mutually exclusive with `multisigRoots`. */
+  backupKeyProvider: optional(SafeBackupKeyProvider),
   /** The safe's external backup slots as returned by initialize. Omit when every backup root is local. */
   externalBackupSlots: optional(t.array(MultisigRootKeyType)),
 } as const;

@@ -833,10 +833,14 @@ export async function handleV2GenerateSafe(
   req: ExpressApiRouteRequest<'express.v2.safes.generate', 'post'>
 ): Promise<any> {
   const safes = new Safes(req.bitgo, req.decoded.enterpriseId);
+  if (req.decoded.multisigRoots !== undefined && req.decoded.backupKeyProvider !== undefined) {
+    throw new ApiResponseError('backupKeyProvider and multisigRoots are mutually exclusive', 400);
+  }
   const { safe } = await safes.generateSafe({
     label: req.decoded.label,
     passphrase: req.decoded.passphrase,
     ...(req.decoded.multisigRoots === undefined ? {} : { multisigRoots: req.decoded.multisigRoots }),
+    ...(req.decoded.backupKeyProvider === undefined ? {} : { backupKeyProvider: req.decoded.backupKeyProvider }),
   });
   return safe.toJSON();
 }
@@ -863,12 +867,16 @@ export async function handleV2GenerateSafeWallet(
  */
 export async function handleV2GenerateSafeKeys(req: ExpressApiRouteRequest<'express.v2.safes.keys.generate', 'post'>) {
   const safes = new Safes(req.bitgo, req.decoded.enterpriseId);
+  if (req.decoded.multisigRoots !== undefined && req.decoded.backupKeyProvider !== undefined) {
+    throw new ApiResponseError('backupKeyProvider and multisigRoots are mutually exclusive', 400);
+  }
   const created = await safes.createSafeKeys({
     label: '',
     passphrase: req.decoded.passphrase,
     safeId: req.decoded.safeId,
     enabledRootSlots: req.decoded.enabledRootSlots,
     multisigRoots: req.decoded.multisigRoots,
+    backupKeyProvider: req.decoded.backupKeyProvider,
     externalBackupSlots: req.decoded.externalBackupSlots,
   });
   // The root triplets are client-side keycard material (encrypted private keys); the express
