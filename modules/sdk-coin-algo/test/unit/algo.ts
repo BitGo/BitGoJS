@@ -932,6 +932,21 @@ describe('ALGO:', function () {
     });
   });
 
+  describe('Stellar seed conversion', function () {
+    const stellarSeed = 'SBMWLNV75BPI2VB4G27RWOMABVRTSSF7352CCYGVELZDSHCXWCYFKXIX';
+
+    it('should recognize a Stellar seed', function () {
+      basecoin.isStellarSeed(stellarSeed).should.be.true();
+      basecoin.isStellarSeed(receiver.secretKey.toString('hex')).should.be.false();
+    });
+
+    it('should convert a Stellar seed to the Algorand seed for the same key', function () {
+      basecoin
+        .convertFromStellarSeed(stellarSeed)
+        .should.equal('LFS3NP7IL2GVIPBWX4NTTAANMM4URP67OQQWBVJC6I4RYV5QWBKUJUZOCE');
+    });
+  });
+
   describe('deriveKeyWithSeed', function () {
     it('should derive key with seed', function () {
       (() => {

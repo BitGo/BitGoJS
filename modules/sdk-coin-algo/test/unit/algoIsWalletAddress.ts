@@ -125,5 +125,15 @@ describe('Algo class', function () {
         }
       });
     });
+
+    it('should validate the root address when keychains hold the same keys as Stellar public keys', async function () {
+      const stellarKeychains = [
+        { pub: 'GDVBD5YS46XGQOONPBS7KUSIOIPZXHHMJFKLA5JWCGT6G3IASYEFTBSV' },
+        { pub: 'GDZFS6IHP5SY2MBNMKSSVEZJQLROAKTMQRE6GGTFRB2CLQJ5OCTJKI62' },
+        { pub: 'GBY7OYRPLKV7YQB6VCQ6TEJIHDEREWJPEPNLR5LTRTEKWIDSEWIHK6T3' },
+      ];
+      const params = { ...makeVerifyAddressOptions(ROOT_ADDRESS, ROOT_ADDRESS), keychains: stellarKeychains };
+      (await basecoin.isWalletAddress(params)).should.be.true();
+    });
   });
 });

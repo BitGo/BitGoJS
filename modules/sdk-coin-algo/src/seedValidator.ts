@@ -1,4 +1,4 @@
-import * as stellar from 'stellar-sdk';
+import { StrKey } from 'stellar-base';
 import * as _ from 'lodash';
 import { CoinFamily } from '@bitgo/statics';
 import { algoUtils } from './lib';
@@ -23,7 +23,7 @@ export class SeedValidator {
       // competing seed format check
 
       if (algoUtils.isValidSeed(seed)) coin = CoinFamily.ALGO;
-      if (stellar.StrKey.isValidEd25519SecretSeed(seed)) coin = CoinFamily.XLM;
+      if (StrKey.isValidEd25519SecretSeed(seed)) coin = CoinFamily.XLM;
       if (SeedValidator.isValidHbarSeedFormat(seed)) coin = CoinFamily.HBAR;
     }
 
@@ -47,7 +47,7 @@ export class SeedValidator {
    */
   static hasCompetingSeedFormats(seed: string): boolean {
     const isAlgoSeed = algoUtils.isValidSeed(seed);
-    const isStellarSeed = stellar.StrKey.isValidEd25519SecretSeed(seed);
+    const isStellarSeed = StrKey.isValidEd25519SecretSeed(seed);
     const isHbarSeed = SeedValidator.isValidHbarSeedFormat(seed);
 
     return _.sum([isAlgoSeed, isStellarSeed, isHbarSeed]) !== 1;
