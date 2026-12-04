@@ -7773,6 +7773,18 @@ export const botTokens = [
     undefined,
     Networks.test.hoodi
   ),
+  AccountCtors.terc20(
+    'cbd0f763-61b7-4276-9431-101ff9cf3ee2',
+    'hteth:amstokentest',
+    'ams token test',
+    6,
+    '0xdb8636c57df062c6d3ef13a0b6a6e4553b851ca4',
+    'hteth:amstokentest' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth'),
+    undefined,
+    undefined,
+    Networks.test.hoodi
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
