@@ -5,6 +5,7 @@ import { logger } from '@bitgo/logger';
 import {
   CommitmentShareRecord,
   CreateNetworkConnectionParams,
+  CreateSafeOptions,
   CustomCommitmentGeneratingFunction,
   CustomGShareGeneratingFunction,
   CustomKShareGeneratingFunction,
@@ -837,6 +838,9 @@ export async function handleV2GenerateSafe(
     label: req.decoded.label,
     passphrase: req.decoded.passphrase,
     ...(req.decoded.multisigRoots === undefined ? {} : { multisigRoots: req.decoded.multisigRoots }),
+    ...(req.decoded.backupKeyProvider === undefined
+      ? {}
+      : { backupKeyProvider: req.decoded.backupKeyProvider as CreateSafeOptions['backupKeyProvider'] }),
   });
   return safe.toJSON();
 }
@@ -869,6 +873,7 @@ export async function handleV2GenerateSafeKeys(req: ExpressApiRouteRequest<'expr
     safeId: req.decoded.safeId,
     enabledRootSlots: req.decoded.enabledRootSlots,
     multisigRoots: req.decoded.multisigRoots,
+    backupKeyProvider: req.decoded.backupKeyProvider as CreateSafeOptions['backupKeyProvider'],
     externalBackupSlots: req.decoded.externalBackupSlots,
   });
   // The root triplets are client-side keycard material (encrypted private keys); the express

@@ -30,6 +30,11 @@ export interface InitializeSafeOptions {
    * Omit when every backup root is local.
    */
   externalBackupSlots?: MultisigRootKeyType[];
+  /**
+   * KRS provider holding the declared slots' backup roots, e.g. `coincover`. Omit when the
+   * external backup roots are caller-supplied (BYOK) or there are none.
+   */
+  backupKeyProvider?: string;
 }
 
 /** @experimental */

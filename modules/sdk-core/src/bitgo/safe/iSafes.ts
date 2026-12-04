@@ -34,6 +34,27 @@ export interface CreateSafeOptions {
    * through it. Supply a caller-generated composite pub to control the chain code yourself.
    */
   multisigRoots?: SafeMultisigRootKeys;
+  /**
+   * Backup root held by a key recovery service (KRS). Mutually exclusive with `multisigRoots`:
+   * a safe's backup roots are either generated locally (neither option), caller-supplied BYOK
+   * (`multisigRoots`), or KRS-held (`backupKeyProvider`) — never a mix.
+   *
+   * `slots` names the multisig slots whose backup root the provider holds and defaults to both
+   * multisig slots; the server rejects a slot the safe does not enable. `provider` must be a
+   * registered KRS provider (`krsProviders`).
+   */
+  backupKeyProvider?: BackupKeyProviderOptions;
+}
+
+/**
+ * Options for a KRS-held multisig backup root.
+ * @experimental
+ */
+export interface BackupKeyProviderOptions {
+  /** Registered KRS provider name, e.g. `coincover`. */
+  provider: 'coincover';
+  /** Multisig slots whose backup root the provider holds; defaults to both multisig slots. */
+  slots?: MultisigRootKeyType[];
 }
 
 /**

@@ -1,5 +1,6 @@
 import * as t from 'io-ts';
 import { httpRoute, httpRequest, optional } from '@api-ts/io-ts-http';
+import { MultisigRootKeyType } from '@bitgo/public-types';
 import { BitgoExpressError } from '../../schemas/error';
 
 /**
@@ -20,6 +21,24 @@ export const SafeMultisigRoots = t.partial({
   secp256k1Multisig: SafeMultisigRootKeyOptions,
   ed25519Multisig: SafeMultisigRootKeyOptions,
 });
+
+/**
+ * KRS-held backup roots: the provider mints and custodies the backup root for the named multisig
+ * slots; the SDK never sees its private key. Mutually exclusive with `multisigRoots` — rejected in
+ * `sdk-core` before the safe is created. `slots` defaults to both multisig slots.
+ */
+export const SafeBackupKeyProvider = t.intersection([
+  t.type({
+    /** Registered KRS provider name, e.g. `coincover` */
+    provider: t.string,
+  }),
+  // `optional()` inside `t.type` yields a required key typed `| undefined`, which a JSON body
+  // cannot carry; `t.partial` makes `slots` genuinely absent-able.
+  t.partial({
+    /** Multisig slots whose backup root the provider holds; defaults to both multisig slots */
+    slots: t.array(MultisigRootKeyType),
+  }),
+]);
 
 /**
  * Path parameters for one-shot Safe generation.
@@ -45,6 +64,11 @@ export const GenerateSafeBody = {
    * initialize, so it also needs the external backup root feature enabled for the enterprise.
    */
   multisigRoots: optional(SafeMultisigRoots),
+  /**
+   * KRS-held backup roots. A provider is used instead of `multisigRoots`, never with it; `slots`
+   * defaults to both multisig slots.
+   */
+  backupKeyProvider: optional(SafeBackupKeyProvider),
 } as const;
 
 /**
