@@ -569,6 +569,48 @@ describe('Safes', function () {
       });
     });
 
+    describe('CoinCover backup roots', function () {
+      const archiveOk = () => {
+        const send = sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) });
+        mockBitGo.post.returns({ send });
+      };
+
+      it('archives the safe when the provider backup root proof does not verify', async function () {
+        keychainsByCoin['tbtc'] = makeKeychains('tbtc');
+        // The provider returned a root with a proof wallet platform claims is CoinCover's; the
+        // environment has no pinned attestation keys, so it must not be trusted.
+        keychainsByCoin['tbtc'].createBackup = sinon.stub().resolves({
+          id: 'tbtc-backup',
+          pub: EXTERNAL_XPUB,
+          provider: 'coincover',
+          keyId: 'cc-key-id',
+          signedPayload: JSON.stringify({
+            external_customer_id: 'test-enterprise-id',
+            external_package_id: 'safe-1',
+            key_id: 'cc-key-id',
+            public_key: '00'.repeat(64),
+          }),
+          signature: Buffer.alloc(70, 1).toString('base64'),
+        });
+        archiveOk();
+
+        await safes
+          .createSafeKeys({
+            label: 'my safe',
+            passphrase: 'pw',
+            safeId: 'safe-1',
+            backupKeyProvider: { provider: 'coincover' },
+            externalBackupSlots: ['secp256k1Multisig'],
+            enabledRootSlots: ['secp256k1Multisig'],
+          })
+          .should.be.rejectedWith(
+            /unable to verify the CoinCover backup root for secp256k1Multisig:.*has been archived; no backup root was registered for it/
+          );
+
+        sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+      });
+    });
+
     it('archives the safe and throws listing every failed ceremony', async function () {
       // Two ceremonies fail (an MPC and a multisig root).
       keychainsByCoin['hteth'] = makeKeychains('hteth');

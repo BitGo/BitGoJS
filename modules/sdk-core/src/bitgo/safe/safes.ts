@@ -16,6 +16,7 @@ import {
 } from '@bitgo/public-types';
 import { BitGoBase } from '../bitgoBase';
 import { ApiResponseError } from '../errors';
+import { Environments } from '../environments';
 import { decodeWithCodec } from '../utils/codecs';
 import {
   decodeEd25519StrKeyPublicKey,
@@ -39,6 +40,7 @@ import {
   SafeMultisigRootKeyOptions,
   SafeMultisigRootKeys,
 } from './iSafes';
+import { verifyCoinCoverSafeRootProof } from './coincoverRootProof';
 import { coinForRoot, SAFE_ROOT_SLOTS } from './rootCoin';
 import { Safe } from './safe';
 import type { SafeKeychainRoots } from './keycard';
@@ -123,6 +125,38 @@ function prepareExternalBackupPub(
     );
   }
   return pub;
+}
+
+/**
+ * Verify the issuance proof a KRS returns with a safe backup root. Wallet platform saying a root
+ * came from the provider is not enough; every proof part is required — a missing piece fails closed
+ * rather than skipping the check.
+ */
+async function verifyCoinCoverBackupRoot(params: {
+  backupKeychain: Keychain;
+  slot: MultisigRootKeyType;
+  enterpriseId: string;
+  safeId: string;
+  attestationPublicKeys: readonly string[];
+}): Promise<void> {
+  const { backupKeychain, slot, enterpriseId, safeId, attestationPublicKeys } = params;
+  const { provider, pub, keyId, signedPayload, signature } = backupKeychain;
+  if (provider !== 'coincover') {
+    throw new Error('the registered root is not identified as a CoinCover root');
+  }
+  if (pub === undefined || keyId === undefined || signedPayload === undefined || signature === undefined) {
+    throw new Error('the registered root is missing its pub, key id, signed payload or signature');
+  }
+  await verifyCoinCoverSafeRootProof({
+    pub,
+    slot,
+    keyId,
+    signedPayload,
+    signature,
+    enterpriseId,
+    safeId,
+    attestationPublicKeys,
+  });
 }
 
 /**
@@ -368,6 +402,43 @@ export class Safes implements ISafes {
           `unable to register the supplied backup xpub for ${registration.slot}: ${reasonText}. ${remedy}` +
             `The safe (${safeId}) has been archived; backup xpubs registered before this failure are consumed — ` +
             'supply fresh backup xpubs for the new safe'
+        );
+      }
+    }
+
+    // A provider-held backup root is not trusted because wallet platform returned it: verify the
+    // provider's issuance proof before the root is assembled into the triplets, so a bad root can
+    // never reach finalize. Runs after registration so a failure follows the same abandonment path.
+    for (const registration of settledTriplets) {
+      if (registration.providerBackup !== true || provider !== 'coincover') {
+        continue;
+      }
+      const slot = registration.slot;
+      const backupKeychain: Keychain | undefined = registration.triplet.backupKeychain;
+      if (backupKeychain === undefined) {
+        throw new Error(`internal error: ${slot} backup keychain was not registered`);
+      }
+      if (slot !== 'secp256k1Multisig' && slot !== 'ed25519Multisig') {
+        throw new Error(`internal error: ${slot} cannot hold a CoinCover backup root`);
+      }
+      try {
+        await verifyCoinCoverBackupRoot({
+          backupKeychain,
+          slot,
+          enterpriseId: enterprise,
+          safeId,
+          attestationPublicKeys: Environments[this.bitgo.getEnv()].coinCoverAttestationPublicKeys,
+        });
+      } catch (e) {
+        const reasonText = e instanceof Error ? e.message : String(e);
+        try {
+          await this.archiveSafe(safeId);
+        } catch (archiveError) {
+          // The primary error carries the verification failure; note it if the cleanup also failed.
+        }
+        throw new Error(
+          `unable to verify the CoinCover backup root for ${slot}: ${reasonText}. The safe (${safeId}) has been ` +
+            'archived; no backup root was registered for it'
         );
       }
     }

@@ -1,9 +1,13 @@
 import * as sinon from 'sinon';
 import 'should';
+import { createHash } from 'crypto';
+import { p256 } from '@noble/curves/p256';
+import { bip32 } from '@bitgo/utxo-lib';
 import { SafeData } from '@bitgo/public-types';
 import {
   ECDSAUtils,
   EDDSAUtils,
+  Environments,
   IncorrectPasswordError,
   buildSafeMpcKeyEnvelopes,
   Safe,
@@ -48,6 +52,7 @@ describe('Safe', function () {
       post: sinon.stub(),
       put: sinon.stub(),
       get: sinon.stub(),
+      getEnv: sinon.stub().returns('test'),
     };
     safeData = {
       id: 'test-safe-id',
@@ -275,6 +280,91 @@ describe('Safe', function () {
       addArgs.derivedFromParentWithPath.should.equal("m/44'/0'/1'/7'");
       addArgs.should.not.have.property('path');
       addArgs.should.not.have.property('derivedFromParentWithSeed');
+    });
+
+    it('refuses to return a wallet whose backup child does not derive from the CoinCover root', async function () {
+      // Fixed scalar mirrors the WCN-4832 verifier fixtures.
+      const attestationPrivateKey = Buffer.from(
+        'c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721',
+        'hex'
+      );
+      const attestationPublicKeyHex = Buffer.from(p256.getPublicKey(attestationPrivateKey, true)).toString('hex');
+      const backupRoot = bip32.fromSeed(Buffer.alloc(32, 0x31)).neutered();
+      const signedPayload = JSON.stringify({
+        external_customer_id: 'test-enterprise-id',
+        external_package_id: 'test-safe-id',
+        key_id: 'cc-key-id',
+        public_key: Buffer.concat([backupRoot.publicKey, backupRoot.chainCode]).toString('hex'),
+      });
+      const signature = Buffer.from(
+        p256
+          .sign(createHash('sha256').update(Buffer.from(signedPayload, 'utf8')).digest(), attestationPrivateKey, {
+            lowS: false,
+          })
+          .toDERRawBytes()
+      ).toString('base64');
+      // A valid xpub that is not the root's soft child at m/44/0/1/0.
+      const wrongChildPub = bip32.fromSeed(Buffer.alloc(32, 0x32)).derivePath('m/44/0/1/0').neutered().toBase58();
+
+      keychainsGet.callsFake(async ({ id }: { id: string }) => {
+        if (id === 'backup-root-id') {
+          return {
+            id,
+            source: 'backup',
+            pub: backupRoot.toBase58(),
+            provider: 'coincover',
+            keyId: 'cc-key-id',
+            signedPayload,
+            signature,
+            type: 'independent',
+          };
+        }
+        if (id === 'backup-child-id') {
+          return { id, pub: wrongChildPub, type: 'independent' };
+        }
+        return {
+          id: 'user-root-id',
+          source: 'user',
+          encryptedPrv: `enc:${ROOT_XPRV}`,
+          pub: 'root-xpub',
+          type: 'independent',
+        };
+      });
+      mockBitGo.post.returns({
+        send: sinon.stub().returns({
+          result: sinon.stub().resolves({
+            id: 'wallet-id',
+            coin: 'tbtc',
+            keys: ['child-key-id', 'backup-child-id', 'bitgo-child-id'],
+            type: 'hot',
+            multisigType: 'onchain',
+            enterprise: 'test-enterprise-id',
+            safe: 'test-safe-id',
+          }),
+        }),
+      });
+
+      // The environment config is the SDK's pinned-key source, so inject this test's attestation key.
+      const testEnv = Environments.test as { coinCoverAttestationPublicKeys: readonly string[] };
+      const previousAttestationKeys = testEnv.coinCoverAttestationPublicKeys;
+      testEnv.coinCoverAttestationPublicKeys = [attestationPublicKeyHex];
+      let wallet: unknown;
+      let error: unknown;
+      try {
+        wallet = await safe.createWallet({ coin: 'tbtc', label: 'desk 1', passphrase: 'pw' });
+      } catch (e) {
+        error = e;
+      } finally {
+        testEnv.coinCoverAttestationPublicKeys = previousAttestationKeys;
+      }
+
+      (wallet === undefined).should.be.true();
+      if (!(error instanceof Error)) {
+        throw new Error('expected createWallet to throw');
+      }
+      error.message.should.match(
+        /Safe wallet minted for secp256k1Multisig at m\/44'\/0'\/1'\/0': the backup child does not derive from the CoinCover backup root/
+      );
     });
 
     it('rejects a server coinType that differs from local statics before registering anything', async function () {
