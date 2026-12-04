@@ -1,3 +1,4 @@
+export * from './coincoverRootProof';
 export * from './derivableEd25519Pub';
 export * from './iSafe';
 export * from './iSafes';

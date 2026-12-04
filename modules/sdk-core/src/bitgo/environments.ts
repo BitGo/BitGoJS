@@ -9,6 +9,12 @@ interface EnvironmentTemplate {
   signingAddress: string;
   serverXpub: string;
   hsmXpub: string;
+  /**
+   * Pinned CoinCover attestation public keys used to verify safe-root issuance proofs. Empty
+   * until the real keys arrive (WCN-5246), so verification against an environment config fails
+   * closed instead of accepting an unverifiable proof.
+   */
+  coinCoverAttestationPublicKeys: readonly string[];
   btcExplorerBaseUrl: string;
   etherscanBaseUrl: string;
   etherscanApiToken?: string;
@@ -136,6 +142,11 @@ export const hardcodedPublicKeys = Object.freeze({
     test: 'xpub661MyMwAqRbcGFKe4Bqvk4Sgric4gNFC8pUbw4tUkVjZxubjCA522gPzc1YaXb3bQVmDWc7CjG8AGNWRpcdAU38RETBh8n2bnqEU4kbV4oK',
     dev: 'xpub661MyMwAqRbcFWzoz8qnYRDYEFQpPLYwxVFoG6WLy3ck5ZupRGJTG4ju6yGb7Dj3ey6GsC4kstLRER2nKzgjLtmxyPgC4zHy7kVhUt6yfGn',
   },
+  coinCoverAttestationPublicKeys: {
+    // The real keys arrive with WCN-5246. Empty lists keep verification failing closed.
+    prod: [] as readonly string[],
+    test: [] as readonly string[],
+  },
 });
 
 export type EnvironmentName =
@@ -170,6 +181,7 @@ const mainnetBase: EnvironmentTemplate = {
   signingAddress: '1BitGo3gxRZ6mQSEH52dvCKSUgVCAH4Rja',
   serverXpub: hardcodedPublicKeys.serverXpub.prod,
   hsmXpub: hardcodedPublicKeys.hsmXpub.prod,
+  coinCoverAttestationPublicKeys: hardcodedPublicKeys.coinCoverAttestationPublicKeys.prod,
   btcExplorerBaseUrl: 'https://blockstream.info/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,
@@ -407,6 +419,7 @@ const testnetBase: EnvironmentTemplate = {
   signingAddress: 'msignBdFXteehDEgB6DNm7npRt7AcEZJP3',
   serverXpub: hardcodedPublicKeys.serverXpub.test,
   hsmXpub: hardcodedPublicKeys.hsmXpub.test,
+  coinCoverAttestationPublicKeys: hardcodedPublicKeys.coinCoverAttestationPublicKeys.test,
   btcExplorerBaseUrl: 'https://blockstream.info/testnet/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,
@@ -638,6 +651,7 @@ const testnetBase: EnvironmentTemplate = {
 
 const devBase: EnvironmentTemplate = Object.assign({}, testnetBase, {
   hsmXpub: hardcodedPublicKeys.hsmXpub.dev,
+  coinCoverAttestationPublicKeys: hardcodedPublicKeys.coinCoverAttestationPublicKeys.test,
   hmacVerificationEnforced: false,
 });
 
@@ -697,6 +711,10 @@ export const Environments: Environments = {
     network: process.env.BITGO_CUSTOM_BITCOIN_NETWORK as V1Network,
     hsmXpub:
       process.env.NODE_ENV === 'production' ? hardcodedPublicKeys.hsmXpub.prod : hardcodedPublicKeys.hsmXpub.test,
+    coinCoverAttestationPublicKeys:
+      process.env.NODE_ENV === 'production'
+        ? hardcodedPublicKeys.coinCoverAttestationPublicKeys.prod
+        : hardcodedPublicKeys.coinCoverAttestationPublicKeys.test,
     btcExplorerBaseUrl:
       process.env.BITGO_CUSTOM_BITCOIN_NETWORK !== 'bitcoin'
         ? 'https://blockstream.info/testnet/api'
