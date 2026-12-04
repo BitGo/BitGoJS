@@ -3,7 +3,7 @@ import nacl from 'tweetnacl';
 
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { BitGoAPI, encrypt } from '@bitgo/sdk-api';
-import { Sui, TokenTransferTransaction, TransferTransaction, Tsui } from '../../src';
+import { Sui, SuiToken, TokenTransferTransaction, TransferTransaction, Tsui } from '../../src';
 import * as testData from '../resources/sui';
 import _ from 'lodash';
 import sinon from 'sinon';
@@ -23,8 +23,10 @@ import {
   MPCRecoveryOptions,
   MPCTxs,
   RecoveryProviderError,
+  resolveEffectiveTxParams,
   signRecoveryEddsaMPCv2,
   TransactionPrebuild,
+  TxRequest,
   Wallet,
 } from '@bitgo/sdk-core';
 import nock from 'nock';
@@ -328,6 +330,134 @@ describe('SUI:', function () {
       } catch (e) {
         assert.fail('Transaction should pass verification');
       }
+    });
+
+    it('should verify an AddStake transaction via resolveEffectiveTxParams', async function () {
+      const txRequest = {
+        intent: {
+          intentType: 'stake',
+          stakingRequestId: 'c3228b1c-8c7e-4b0e-9c93-5f47044a75e1',
+          recipients: [
+            {
+              address: { address: testData.requestAddStake.validatorAddress },
+              amount: { value: testData.requestAddStake.amount.toString(), symbol: 'tsui' },
+            },
+          ],
+        },
+      } as unknown as TxRequest;
+      const effectiveTxParams = resolveEffectiveTxParams(txRequest, undefined, basecoin.getChain());
+      const isVerified = await basecoin.verifyTransaction({
+        txPrebuild: { txHex: Buffer.from(testData.ADD_STAKE, 'base64').toString('hex') },
+        txParams: effectiveTxParams,
+      });
+      isVerified.should.equal(true);
+    });
+
+    it('should verify an AddStake transaction with fundsInAddressBalance', async function () {
+      const factory = getBuilderFactory('tsui');
+      const txBuilder = factory.getStakingBuilder();
+      txBuilder.type(SuiTransactionType.AddStake);
+      txBuilder.sender(testData.sender.address);
+      txBuilder.stake([testData.requestAddStake]);
+      txBuilder.gasData(testData.gasData);
+      txBuilder.fundsInAddressBalance('5000000000');
+      const tx = await txBuilder.build();
+
+      const isVerified = await basecoin.verifyTransaction({
+        txPrebuild: { txHex: Buffer.from(tx.toBroadcastFormat(), 'base64').toString('hex') },
+        txParams: {
+          recipients: [
+            {
+              address: testData.requestAddStake.validatorAddress,
+              amount: testData.requestAddStake.amount.toString(),
+            },
+          ],
+        },
+      });
+      isVerified.should.equal(true);
+    });
+
+    it('should verify WalrusStakeWithPool transactions (coin objects and fundsInAddressBalance) on SuiToken', async function () {
+      const walBitgo = TestBitGo.decorate(BitGoAPI, { env: 'test' });
+      SuiToken.createTokenConstructors().forEach(({ name, coinConstructor }) => {
+        walBitgo.safeRegister(name, coinConstructor);
+      });
+      walBitgo.initializeTestVars();
+      const tsuiWal = walBitgo.coin('tsui:wal');
+      const factory = getBuilderFactory('tsui:wal');
+
+      const coinObjTx = await factory
+        .getWalrusStakingBuilder()
+        .type(SuiTransactionType.WalrusStakeWithPool)
+        .sender(testData.sender.address)
+        .stake([testData.requestWalrusStakeWithPool])
+        .gasData(testData.gasData)
+        .inputObjects([testData.walToken])
+        .build();
+
+      const addrBalTx = await factory
+        .getWalrusStakingBuilder()
+        .type(SuiTransactionType.WalrusStakeWithPool)
+        .sender(testData.sender.address)
+        .stake([testData.requestWalrusStakeWithPool])
+        .gasData(testData.gasData)
+        .fundsInAddressBalance(testData.STAKING_AMOUNT.toString())
+        .build();
+
+      const txRequest = {
+        intent: {
+          intentType: 'stake',
+          stakingRequestId: 'f4c69c5b-5db9-4c9a-9f67-86a076214f52',
+          recipients: [
+            {
+              address: { address: testData.requestWalrusStakeWithPool.validatorAddress },
+              amount: { value: testData.requestWalrusStakeWithPool.amount.toString(), symbol: 'tsui:wal' },
+            },
+          ],
+        },
+      } as unknown as TxRequest;
+      const effectiveTxParams = resolveEffectiveTxParams(txRequest, undefined, tsuiWal.getChain());
+
+      for (const tx of [coinObjTx, addrBalTx]) {
+        const isVerified = await tsuiWal.verifyTransaction({
+          txPrebuild: { txHex: Buffer.from(tx.toBroadcastFormat(), 'base64').toString('hex') },
+          txParams: effectiveTxParams,
+          wallet: {} as unknown as Wallet,
+        });
+        isVerified.should.equal(true);
+      }
+    });
+
+    it('should reject an AddStake transaction when validator address or amount does not match', async function () {
+      const txPrebuild = { txHex: Buffer.from(testData.ADD_STAKE, 'base64').toString('hex') };
+
+      await basecoin
+        .verifyTransaction({
+          txPrebuild,
+          txParams: {
+            recipients: [
+              {
+                address: testData.VALIDATOR_ADDRESS_2,
+                amount: testData.requestAddStake.amount.toString(),
+              },
+            ],
+          },
+        })
+        .should.be.rejectedWith('Tx outputs does not match with expected txParams recipients');
+
+      await basecoin
+        .verifyTransaction({
+          txPrebuild,
+          txParams: {
+            recipients: [
+              {
+                address: testData.requestAddStake.validatorAddress,
+                amount: (testData.requestAddStake.amount + 1).toString(),
+              },
+            ],
+          },
+        })
+        .should.be.rejectedWith('Tx outputs does not match with expected txParams recipients');
     });
   });
 
