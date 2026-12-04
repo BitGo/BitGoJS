@@ -48,7 +48,7 @@
     "nock": "^13.3.1"
   },
   "dependencies": {
-    "@bitgo/public-types": "6.90.0",
+    "@bitgo/public-types": "7.6.5",
     "@bitgo/sdk-core": "^40.11.0",
     "@bitgo/secp256k1": "^1.11.1",
     "@bitgo/statics": "^59.35.0",
