@@ -8951,6 +8951,18 @@ export const allCoinsAndTokens = [
     SUI_TOKEN_FEATURES
   ),
   suiToken(
+    '52d55080-f106-4624-9ae0-535948b0d4f2',
+    'sui:hbtc',
+    'Hashi BTC',
+    8,
+    '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06',
+    'btc',
+    'BTC',
+    '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06::btc::BTC',
+    UnderlyingAsset['sui:hbtc'],
+    SUI_TOKEN_FEATURES
+  ),
+  suiToken(
     '2287dcde-353b-44d4-901a-b2f1310085ef',
     'sui:alkimi',
     'Alkimi',

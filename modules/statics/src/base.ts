@@ -4418,6 +4418,7 @@ export enum UnderlyingAsset {
   'sui:wal' = 'sui:wal',
   'sui:xmn' = 'sui:xmn',
   'sui:xaum' = 'sui:xaum',
+  'sui:hbtc' = 'sui:hbtc',
   'sui:alkimi' = 'sui:alkimi',
   'sui:dmc' = 'sui:dmc',
   'sui:mmt' = 'sui:mmt',
