@@ -66,7 +66,8 @@ export interface ConcreteDepositResult {
 
 export interface Erc4626DepositResult {
   operationId: string;
-  txRequestIds: { approve: string; deposit: string };
+  /** The deposit leg id; absent when the deposit leg has not been issued yet — a gated approve stops its creation (D7); resume again once the approve signs. */
+  txRequestIds: { approve: string; deposit?: string };
   /** Set when a wallet policy gated the legs; ids of the legs' pending approvals. */
   pendingApprovalIds?: { approve?: string; deposit?: string };
 }
