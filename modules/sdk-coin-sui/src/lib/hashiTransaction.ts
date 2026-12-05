@@ -166,7 +166,7 @@ function assertCanonical(
   coinConfig: Readonly<CoinConfig>
 ): void {
   const operation = parseHashiOperation(suiTransaction.tx);
-  const config = getHashiConfig(coinConfig);
+  const config = getHashiConfig(coinConfig.network.type);
   const packageId = normalizeSuiAddress(config.originalPackageId);
   if (operation.callPackageId !== packageId) {
     throw invalid(`calls package ${operation.callPackageId}, expected ${config.originalPackageId}`);
@@ -253,7 +253,7 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
       return;
     }
     const operation = this.operation;
-    const coin = getHashiConfig(this._coinConfig).hbtcTokenName;
+    const coin = getHashiConfig(this._coinConfig.network.type).hbtcTokenName;
     this._outputs = this.recipients(operation).map((recipient) => ({
       address: recipient.address,
       value: String(recipient.amount),

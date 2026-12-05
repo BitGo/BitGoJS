@@ -10,7 +10,7 @@ import {
 } from '@bitgo/sdk-core';
 import BigNumber from 'bignumber.js';
 import { SUI_ADDRESS_LENGTH } from './constants';
-import { getHashiTestnetOriginalPackageId } from './hashi/config';
+import { getHashiMainnetOriginalPackageId, getHashiTestnetOriginalPackageId } from './hashi/config';
 import { isPureArg } from './mystenlab/types/sui-bcs';
 import { BCS, fromB64 } from '@mysten/bcs';
 import {
@@ -299,9 +299,11 @@ export class Utils implements BaseUtils {
    * other than the canonical one when it is rebuilt from raw.
    */
   getHashiTransactionType(commands: TransactionCommandType[]): SuiTransactionType | undefined {
-    const hashiPackage = normalizeSuiAddress(getHashiTestnetOriginalPackageId());
+    const hashiPackages = [getHashiTestnetOriginalPackageId(), getHashiMainnetOriginalPackageId()].map((packageId) =>
+      normalizeSuiAddress(packageId)
+    );
     const targets = commands.flatMap((command) =>
-      command.kind === 'MoveCall' && normalizeSuiAddress(command.target.split('::')[0]) === hashiPackage
+      command.kind === 'MoveCall' && hashiPackages.includes(normalizeSuiAddress(command.target.split('::')[0]))
         ? [command.target]
         : []
     );
