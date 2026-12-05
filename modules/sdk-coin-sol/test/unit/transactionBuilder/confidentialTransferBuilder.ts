@@ -455,6 +455,94 @@ describe('Solana Confidential Transfer Builder', () => {
       const data = solTx(tx).instructions[0].data;
       data[0].should.equal(7); // VerifyBatchedRangeProofU128
       data.length.should.equal(1 + 1000);
+      tx.toJson().instructionsData[0].type.should.equal('VerifyRangeProof');
+    });
+
+    it('should build a VerifyBatchedRangeProofU64 with inline proof data', async () => {
+      const builder = ctBuilder();
+      // Withdraw proofs are 936 bytes (BatchedRangeProofU64), vs 1000 for Transfer (U128).
+      builder.verifyRangeProofU64({ proofData: '00'.repeat(936) });
+
+      const tx = await builder.build();
+      const data = solTx(tx).instructions[0].data;
+      data[0].should.equal(6); // VerifyBatchedRangeProofU64
+      data.length.should.equal(1 + 936);
+      tx.toJson().instructionsData[0].type.should.equal('VerifyRangeProofU64');
+    });
+
+    it('should build a VerifyBatchedRangeProofU64 from a context state account', async () => {
+      const builder = ctBuilder();
+      builder.verifyRangeProofU64({
+        contextStateAccountAddress: rangeCtxAddress,
+        contextStateAuthorityAddress: authorityAddress,
+        offset: 0,
+      });
+
+      const tx = await builder.build();
+      const rawIx = solTx(tx).instructions[0];
+      rawIx.data[0].should.equal(6);
+      rawIx.data.readInt32LE(1).should.equal(0);
+      rawIx.keys.should.have.length(2);
+      rawIx.keys[0].pubkey.toString().should.equal(rangeCtxAddress);
+      rawIx.keys[0].isWritable.should.be.true();
+      rawIx.keys[1].pubkey.toString().should.equal(authorityAddress);
+    });
+  });
+
+  describe('range proof width resolution', () => {
+    const withdraw = (rangeProofInstructionOffset: number) =>
+      ({
+        tokenAddress,
+        mintAddress,
+        authorityAddress,
+        amount: '500000',
+        decimals: 6,
+        newDecryptableAvailableBalance: zeroBytes36,
+        equalityProofInstructionOffset: 1,
+        rangeProofInstructionOffset,
+      } as const);
+
+    it('should reject a withdraw whose range proof offset misses the proof instruction', async () => {
+      const builder = ctBuilder();
+      builder
+        .confidentialWithdraw(withdraw(1)) // resolves to the equality proof
+        .verifyEqualityProof({ proofData: proofDataHex })
+        .verifyRangeProof({ proofData: '00'.repeat(936) });
+
+      await builder
+        .build()
+        .should.be.rejectedWith(/ConfidentialWithdraw at instruction 0 resolves its range proof to instruction 1/);
+    });
+
+    it('should reject a range proof whose byte length does not match the consumer width', async () => {
+      const builder = ctBuilder();
+      builder
+        .confidentialWithdraw(withdraw(2))
+        .verifyEqualityProof({ proofData: proofDataHex })
+        .verifyRangeProof({ proofData: '00'.repeat(1000) }); // U128 proof for a U64 consumer
+
+      await builder.build().should.be.rejectedWith(/is 1000 bytes but ConfidentialWithdraw requires a 936-byte proof/);
+    });
+
+    it('should reject one range proof consumed at two different widths', async () => {
+      const builder = ctBuilder();
+      builder
+        .confidentialWithdraw(withdraw(2))
+        .confidentialTransfer({
+          sourceTokenAddress: tokenAddress,
+          mintAddress,
+          destinationTokenAddress,
+          authorityAddress,
+          newSourceDecryptableAvailableBalance: zeroBytes36,
+          transferAmountAuditorCiphertextLo: zeroBytes64,
+          transferAmountAuditorCiphertextHi: zeroBytes64,
+          equalityProofInstructionOffset: 0,
+          ciphertextValidityProofInstructionOffset: 0,
+          rangeProofInstructionOffset: 1,
+        })
+        .verifyRangeProof({ proofData: '00'.repeat(936) });
+
+      await builder.build().should.be.rejectedWith(/Range proof at instruction 2 is consumed at both u64 and u128/);
     });
   });
 
@@ -479,9 +567,10 @@ describe('Solana Confidential Transfer Builder', () => {
           newSourceDecryptableAvailableBalance: zeroBytes36,
           transferAmountAuditorCiphertextLo: zeroBytes64,
           transferAmountAuditorCiphertextHi: zeroBytes64,
-          equalityProofInstructionOffset: 1,
-          ciphertextValidityProofInstructionOffset: 2,
-          rangeProofInstructionOffset: 3,
+          // The proofs precede the transfer, so the relative offsets are negative.
+          equalityProofInstructionOffset: -3,
+          ciphertextValidityProofInstructionOffset: -2,
+          rangeProofInstructionOffset: -1,
         });
 
       const tx = await builder.build();
