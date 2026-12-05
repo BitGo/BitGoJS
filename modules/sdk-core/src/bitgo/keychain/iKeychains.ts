@@ -169,6 +169,14 @@ export interface UpdatePasswordOptions {
    * invokes it.
    */
   progressCallback?: KeychainPasswordUpdateProgressCallback;
+  /**
+   * Opt-in cooperative-yielding boundary: after every N listed keychain records handled by a rotation
+   * loop (updated, skipped, or missing-envelope), yield to a new macrotask (`setTimeout(..., 0)`) so the
+   * host event loop can process I/O, worker messages, or repaints between bounded stretches of keychain
+   * crypto. Must be a positive safe integer. When omitted, no yield timer is ever created and the existing
+   * behavior is preserved exactly.
+   */
+  yieldEvery?: number;
 }
 
 export interface UpdateSingleKeychainPasswordOptions {
