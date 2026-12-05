@@ -1,7 +1,5 @@
 import { BaseCoin } from '@bitgo/statics';
-import { getHashiConfig } from './config';
-
-export type HashiBitcoinNetwork = 'mainnet' | 'signet';
+import { getHashiConfig, HashiBitcoinNetwork, HashiConfig } from './config';
 
 export interface WitnessProgram {
   version: number;
@@ -91,7 +89,7 @@ function assertSameObjectId(actual: unknown, expected: string, what: string): vo
  * version 1 makes the object fail this check until the SDK is updated for the new package version.
  */
 export function assertHashiObjectIdentity(hashiObject: HashiIdentityFields, coinConfig: Readonly<BaseCoin>): void {
-  const { hashiObject: pinned } = getHashiConfig(coinConfig);
+  const { hashiObject: pinned } = getHashiConfig(coinConfig.network.type);
   assertSameObjectId(hashiObject?.id, pinned.objectId, 'id');
   const enabledVersions = hashiObject?.versioning?.enabled_versions?.contents;
   if (!Array.isArray(enabledVersions)) {
@@ -135,6 +133,26 @@ export function extractHbtcDepositKeys(hashiObject: HashiDepositKeyFields): Hbtc
   };
 }
 
+function assertPinnedDepositKeys(keys: HbtcDepositKeys, config: Readonly<HashiConfig>): void {
+  const pinned = config.depositKeys;
+  if (!pinned?.mpcMasterCompressed || !pinned?.guardianBtcXOnly) {
+    throw new Error('Invalid Hashi config: pinned deposit keys are missing');
+  }
+  const toHex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
+  if (toHex(keys.mpcMasterCompressed) !== pinned.mpcMasterCompressed.toLowerCase()) {
+    throw new Error(
+      'Hashi committee key does not match the pinned value; the committee may have rotated. ' +
+        'Do not derive a deposit address until the pin is updated and security-reviewed'
+    );
+  }
+  if (toHex(keys.guardianBtcXOnly) !== pinned.guardianBtcXOnly.toLowerCase()) {
+    throw new Error(
+      'Hashi guardian key does not match the pinned value. ' +
+        'Do not derive a deposit address until the pin is updated and security-reviewed'
+    );
+  }
+}
+
 export function deriveHbtcDepositAddress(
   suiAddress: string,
   keys: HbtcDepositKeys,
@@ -155,16 +173,19 @@ export function deriveHbtcDepositAddress(
  * The Sui address must be the full 32-byte form (0x followed by 64 hex characters). The committee and guardian
  * keys are read from the supplied on-chain Hashi object.
  * The object's id must match the deployment pinned in the SDK config and package version 1 must be enabled.
- * The keys are taken from the supplied object as is, so it must be fetched from a trusted node.
+ * The keys are verified against the values pinned per network in the SDK config. A mismatch is a hard error
+ * that stays in place until the pin is updated and reviewed.
  */
 export function getHbtcDepositAddress(
   suiAddress: string,
   hashiObject: HashiObjectFields,
   coinConfig: Readonly<BaseCoin>
 ): string {
-  const { bitcoinNetwork } = getHashiConfig(coinConfig);
+  const config = getHashiConfig(coinConfig.network.type);
   assertHashiObjectIdentity(hashiObject, coinConfig);
-  return deriveHbtcDepositAddress(suiAddress, extractHbtcDepositKeys(hashiObject), bitcoinNetwork);
+  const keys = extractHbtcDepositKeys(hashiObject);
+  assertPinnedDepositKeys(keys, config);
+  return deriveHbtcDepositAddress(suiAddress, keys, config.bitcoinNetwork);
 }
 
 /**
@@ -172,7 +193,7 @@ export function getHbtcDepositAddress(
  * configured network. Throws for P2WSH, legacy, wrong-network and wrong-checksum encodings.
  */
 export function hbtcRedeemAddressToWitnessProgram(address: string, coinConfig: Readonly<BaseCoin>): WitnessProgram {
-  const { bitcoinNetwork } = getHashiConfig(coinConfig);
+  const { bitcoinNetwork } = getHashiConfig(coinConfig.network.type);
   return loadMystenHashi().bitcoinAddressToWitnessProgram(address, bitcoinNetwork);
 }
 
@@ -181,6 +202,6 @@ export function hbtcRedeemAddressToWitnessProgram(address: string, coinConfig: R
  * bech32m for 32 bytes (P2TR). Inverse of `hbtcRedeemAddressToWitnessProgram`.
  */
 export function witnessProgramToHbtcRedeemAddress(program: Uint8Array, coinConfig: Readonly<BaseCoin>): string {
-  const { bitcoinNetwork } = getHashiConfig(coinConfig);
+  const { bitcoinNetwork } = getHashiConfig(coinConfig.network.type);
   return loadMystenHashi().witnessProgramToAddress(program, bitcoinNetwork);
 }
