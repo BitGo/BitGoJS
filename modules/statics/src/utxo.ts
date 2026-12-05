@@ -173,6 +173,7 @@ const TZEC_FEATURES = [...ZEC_FEATURES.filter((feature) => feature !== CoinFeatu
 const PEARL_FEATURES = [
   ...UtxoCoin.DEFAULT_FEATURES,
   CoinFeature.BULK_TRANSACTION,
+  CoinFeature.COLD_BULK_TRANSACTION,
   CoinFeature.DISTRIBUTED_CUSTODY,
   CoinFeature.CUSTODY_BITGO_NEW_YORK,
   CoinFeature.CUSTODY_BITGO_GERMANY,
