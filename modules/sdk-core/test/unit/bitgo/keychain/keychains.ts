@@ -476,6 +476,72 @@ describe('Keychains.updatePassword (safe mode)', function () {
     changedKeys.should.deepEqual({ 'pub-good': 'new-envelope' });
     sinon.assert.notCalled(put);
   });
+
+  it('yields between listed records when yieldEvery is provided', async function () {
+    stubListPages([[key('root-1'), key('root-2'), key('root-3')]]);
+
+    const timeline: string[] = [];
+    sessionEncrypt.callsFake(async (plaintext: string) => {
+      timeline.push(`encrypt:${plaintext}`);
+      if (timeline.length === 1) {
+        // A zero-delay timer scheduled from the first re-encryption is enqueued before the
+        // loop's own yield timer, so with a per-record boundary it must run before the second
+        // record begins.
+        setTimeout(() => timeline.push('macrotask'), 0);
+      }
+      return `enc:${plaintext}`;
+    });
+
+    await keychains.updatePassword({
+      oldPassword: OLD_PASSWORD,
+      newPassword: NEW_PASSWORD,
+      safeId: SAFE_ID,
+      yieldEvery: 1,
+    });
+
+    timeline.should.deepEqual(['encrypt:prv-root-1', 'macrotask', 'encrypt:prv-root-2', 'encrypt:prv-root-3']);
+  });
+
+  it('counts missing-envelope records toward the yieldEvery boundary', async function () {
+    stubListPages([[key('no-env', { encryptedPrv: undefined }), key('root-2'), key('root-3')]]);
+
+    const timeline: string[] = [];
+    sessionEncrypt.callsFake(async (plaintext: string) => {
+      timeline.push(`encrypt:${plaintext}`);
+      if (timeline.length === 1) {
+        setTimeout(() => timeline.push('macrotask'), 0);
+      }
+      return `enc:${plaintext}`;
+    });
+
+    await keychains.updatePassword({
+      oldPassword: OLD_PASSWORD,
+      newPassword: NEW_PASSWORD,
+      safeId: SAFE_ID,
+      // the missing-envelope record is record 1 and 'root-2' is record 2, so the boundary
+      // fires after root-2 only if missing-envelope records are counted
+      yieldEvery: 2,
+    });
+
+    timeline.should.deepEqual(['encrypt:prv-root-2', 'macrotask', 'encrypt:prv-root-3']);
+  });
+
+  it('rejects invalid yieldEvery values before touching any keychain', async function () {
+    stubListPages([[key('root-1')]]);
+
+    const invalidValues: unknown[] = [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1, '1'];
+    for (const yieldEvery of invalidValues) {
+      await keychains
+        .updatePassword({
+          oldPassword: OLD_PASSWORD,
+          newPassword: NEW_PASSWORD,
+          safeId: SAFE_ID,
+          yieldEvery: yieldEvery as number,
+        })
+        .should.be.rejectedWith('yieldEvery must be a positive safe integer');
+    }
+    sinon.assert.notCalled(put);
+  });
 });
 
 describe('Keychains.list safeId filter', function () {
@@ -665,5 +731,68 @@ describe('Keychains.updatePassword (legacy mode, slim walk)', function () {
 
     changedKeys.should.deepEqual({});
     events.should.deepEqual([{ status: 'skipped', currentKeychainId: 'pub-slim-no-env' }]);
+  });
+
+  it('yields between listed records when yieldEvery is provided', async function () {
+    sinon.stub(keychains, 'list').resolves({ keys: [key('a'), key('b'), key('c')], nextBatchPrevId: undefined });
+
+    const timeline: string[] = [];
+    await keychains.updatePassword({
+      oldPassword: OLD_PASSWORD,
+      newPassword: NEW_PASSWORD,
+      yieldEvery: 1,
+      progressCallback: (p) => {
+        timeline.push(`progress:${p.currentKeychainId}`);
+        if (timeline.length === 1) {
+          // A zero-delay timer scheduled from the first progress callback is enqueued before
+          // the loop's own yield timer, so with a per-record boundary it must run before the
+          // second record begins.
+          setTimeout(() => timeline.push('macrotask'), 0);
+        }
+      },
+    });
+
+    timeline.should.deepEqual(['progress:pub-a', 'macrotask', 'progress:pub-b', 'progress:pub-c']);
+  });
+
+  it('counts skipped missing-envelope records toward the yieldEvery boundary', async function () {
+    const noEnvelope: Keychain = { id: 'slim-no-env', pub: 'pub-slim-no-env', type: 'independent' };
+    sinon.stub(keychains, 'list').resolves({
+      keys: [noEnvelope, key('a'), key('b')],
+      nextBatchPrevId: undefined,
+    });
+
+    const timeline: string[] = [];
+    await keychains.updatePassword({
+      oldPassword: OLD_PASSWORD,
+      newPassword: NEW_PASSWORD,
+      // noEnvelope is record 1 and key('a') is record 2, so the boundary fires after 'a' only
+      // if missing-envelope records are counted
+      yieldEvery: 2,
+      progressCallback: (p) => {
+        timeline.push(`progress:${p.currentKeychainId}`);
+        if (timeline.length === 1) {
+          setTimeout(() => timeline.push('macrotask'), 0);
+        }
+      },
+    });
+
+    timeline.should.deepEqual(['progress:pub-slim-no-env', 'progress:pub-a', 'macrotask', 'progress:pub-b']);
+  });
+
+  it('rejects invalid yieldEvery values before touching any keychain', async function () {
+    sinon.stub(keychains, 'list').resolves({ keys: [key('a')], nextBatchPrevId: undefined });
+
+    const invalidValues: unknown[] = [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1, '1'];
+    for (const yieldEvery of invalidValues) {
+      await keychains
+        .updatePassword({
+          oldPassword: OLD_PASSWORD,
+          newPassword: NEW_PASSWORD,
+          yieldEvery: yieldEvery as number,
+        })
+        .should.be.rejectedWith('yieldEvery must be a positive safe integer');
+    }
+    sinon.assert.notCalled(decryptStub);
   });
 });

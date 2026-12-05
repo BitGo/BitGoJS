@@ -406,15 +406,15 @@ describe('Constructor', function () {
       sinon.restore();
     });
 
-    it('should set User-Agent header when running in Node.js (typeof window === undefined)', async function () {
+    it('should set User-Agent header when running in Node.js (no XMLHttpRequest)', async function () {
       const bitgo = new BitGoAPI({
         env: 'custom',
         customRootURI: 'https://app.example.local',
         userAgent: 'TestAgent/1.0',
       });
 
-      // Ensure we're in a Node.js environment by verifying window is undefined
-      (typeof window).should.equal('undefined');
+      // Ensure we're in a Node.js environment by verifying XMLHttpRequest is undefined
+      (typeof XMLHttpRequest).should.equal('undefined');
 
       const scope = nock('https://app.example.local')
         .get('/api/v1/ping')
@@ -433,10 +433,11 @@ describe('Constructor', function () {
       scope.isDone().should.be.true();
     });
 
-    it('should not set User-Agent header when running in browser (typeof window !== undefined)', async function () {
-      // Mock the window object to simulate browser environment
+    it('should not set User-Agent header when running in browser (window and XMLHttpRequest available)', async function () {
+      // Mock the browser globals: window and XMLHttpRequest
       const windowStub = { location: 'mock' };
       (global as any).window = windowStub;
+      (global as any).XMLHttpRequest = class MockXMLHttpRequest {};
 
       try {
         const bitgo = new BitGoAPI({
@@ -467,8 +468,48 @@ describe('Constructor', function () {
 
         scope.isDone().should.be.true();
       } finally {
-        // Clean up the global window mock
+        // Clean up the global browser mocks
         delete (global as any).window;
+        delete (global as any).XMLHttpRequest;
+      }
+    });
+
+    it('should not set User-Agent header in a dedicated worker runtime (no window, XMLHttpRequest available)', async function () {
+      // Dedicated workers expose XMLHttpRequest but not `window`; user-agent detection must be
+      // XHR-based rather than window-based so worker requests never attempt to set User-Agent.
+      (typeof window).should.equal('undefined');
+      (global as any).XMLHttpRequest = class MockXMLHttpRequest {};
+
+      try {
+        const bitgo = new BitGoAPI({
+          env: 'custom',
+          customRootURI: 'https://app.example.local',
+          userAgent: 'TestAgent/1.0',
+        });
+
+        const scope = nock('https://app.example.local')
+          .get('/api/v1/ping')
+          .reply(function () {
+            // Verify User-Agent header is NOT set to our custom value
+            const userAgent = this.req.headers['user-agent'];
+            if (userAgent && userAgent.includes('TestAgent/1.0')) {
+              throw new Error('User-Agent should not be set in a dedicated worker');
+            }
+            return [200, { status: 'ok' }];
+          });
+
+        await bitgo.ping({
+          reqId: {
+            toString: () => 'test-123',
+            inc: () => {
+              /* mock */
+            },
+          } as any,
+        });
+
+        scope.isDone().should.be.true();
+      } finally {
+        delete (global as any).XMLHttpRequest;
       }
     });
   });
@@ -1344,6 +1385,42 @@ describe('Constructor', function () {
 
       sinon.assert.calledWithMatch(v1UpdatePasswordStub, { encryptionVersion: 2 });
       sinon.assert.calledWithMatch(v2UpdatePasswordStub, { encryptionVersion: 2 });
+    });
+    it('forwards yieldEvery to both v1 and v2 keychains().updatePassword calls', async function () {
+      nock(ROOT).get('/api/v2/user/checkBatchingPasswordFlow').query(true).reply(200, { isBatchingFlowEnabled: false });
+      nock(ROOT)
+        .post('/api/v1/user/changepassword', (body: any) => !!body.keychains && !!body.v2_keychains)
+        .reply(200, {});
+
+      await bitgo.changePassword({ oldPassword: 'oldpw', newPassword: 'newpw', yieldEvery: 1 });
+
+      sinon.assert.calledWithMatch(v1UpdatePasswordStub, { yieldEvery: 1 });
+      sinon.assert.calledWithMatch(v2UpdatePasswordStub, { yieldEvery: 1 });
+    });
+    it('passes yieldEvery: undefined to both lower-level calls when not requested', async function () {
+      nock(ROOT).get('/api/v2/user/checkBatchingPasswordFlow').query(true).reply(200, { isBatchingFlowEnabled: false });
+      nock(ROOT)
+        .post('/api/v1/user/changepassword', (body: any) => !!body.keychains && !!body.v2_keychains)
+        .reply(200, {});
+
+      await bitgo.changePassword({ oldPassword: 'oldpw', newPassword: 'newpw' });
+
+      // sinon records untyped args; the shape is pinned by the calledWithMatch assertions above.
+      const v1Params = v1UpdatePasswordStub.firstCall.args[0] as { yieldEvery?: number };
+      const v2Params = v2UpdatePasswordStub.firstCall.args[0] as { yieldEvery?: number };
+      // the key is forwarded but carries no value, preserving the no-yield behavior exactly
+      (v1Params.yieldEvery === undefined).should.be.true();
+      (v2Params.yieldEvery === undefined).should.be.true();
+    });
+    it('rejects invalid yieldEvery values at the public entry before any rotation work', async function () {
+      const invalidValues: unknown[] = [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1, '1'];
+      for (const yieldEvery of invalidValues) {
+        await bitgo
+          .changePassword({ oldPassword: 'oldpw', newPassword: 'newpw', yieldEvery: yieldEvery as number })
+          .should.be.rejectedWith('yieldEvery must be a positive safe integer');
+      }
+      sinon.assert.notCalled(v1UpdatePasswordStub);
+      sinon.assert.notCalled(v2UpdatePasswordStub);
     });
     it('creates one encryption session, passes it to both keychain update calls, and destroys it', async function () {
       nock(ROOT).get('/api/v2/user/checkBatchingPasswordFlow').query(true).reply(200, { isBatchingFlowEnabled: false });

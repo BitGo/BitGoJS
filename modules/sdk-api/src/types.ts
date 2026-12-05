@@ -322,6 +322,13 @@ export interface ChangePasswordOptions {
   encryptionVersion?: EncryptionVersion;
   /** Optional observer invoked as the password rotation progresses through keychains and finalization. */
   progressCallback?: PasswordRotationProgressCallback;
+  /**
+   * Opt-in cooperative-yielding boundary: after every N listed keychain records handled by a
+   * rotation loop, yield to a new macrotask so the host event loop can process I/O, worker
+   * messages, or repaints between bounded stretches of keychain crypto. Must be a positive safe
+   * integer. When omitted, the existing behavior is preserved exactly.
+   */
+  yieldEvery?: number;
 }
 
 /**

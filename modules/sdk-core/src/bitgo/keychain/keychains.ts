@@ -173,6 +173,7 @@ export class Keychains implements IKeychains {
   async updatePassword(params: UpdatePasswordOptions): Promise<ChangedKeychains>;
   async updatePassword(params: UpdatePasswordOptions): Promise<ChangedKeychains | KeyBulkUpdateResponse> {
     common.validateParams(params, ['oldPassword', 'newPassword'], ['safeId']);
+    common.validateYieldEvery(params.yieldEvery);
     if (!_.isUndefined(params.safeId)) {
       return this.updateSafePassword(params as UpdatePasswordOptions & { safeId: string });
     }
@@ -199,6 +200,12 @@ export class Keychains implements IKeychains {
       return fetch;
     };
     let pendingFetch: Promise<ListKeychainsResult> | undefined = startFetch();
+    // Opt-in cooperative-yielding boundary: every `yieldEvery` listed keychain records —
+    // updated, skipped, and missing-envelope alike — yields to a new macrotask so the host
+    // event loop can process I/O, worker messages, or repaints between bounded stretches of
+    // keychain crypto. `undefined` preserves the existing behavior exactly (no timer is ever
+    // allocated and no await is inserted).
+    let processedRecords = 0;
     while (pendingFetch !== undefined) {
       const result: ListKeychainsResult = await pendingFetch;
       if (total === undefined && result.totalCount !== undefined) {
@@ -217,42 +224,46 @@ export class Keychains implements IKeychains {
           // silently dropped — it is counted by the list total, and the walk still
           // leaves it untouched (no re-encryption, no entry in the changedKeys map).
           notifyProgress('skipped', observationId(key));
-          continue;
-        }
-        try {
-          const updatedKeychain = await this.updateSingleKeychainPassword({
-            keychain: key,
-            oldPassword: params.oldPassword,
-            newPassword: params.newPassword,
-            encryptionVersion: params.encryptionVersion,
-            encryptionSession: params.encryptionSession,
-          });
-          if (updatedKeychain.encryptedPrv) {
-            // Both TSS and multi-user-ofc keys have multiple public keys in their key document and thus need to use objectID
-            const changedKeyIdentifier =
-              updatedKeychain.type === 'tss' || Keychains.isMultiUserKey(updatedKeychain)
-                ? updatedKeychain.id
-                : updatedKeychain.pub;
-            if (changedKeyIdentifier) {
-              changedKeys[changedKeyIdentifier] = updatedKeychain.encryptedPrv;
-              notifyProgress('updated', changedKeyIdentifier);
+        } else {
+          try {
+            const updatedKeychain = await this.updateSingleKeychainPassword({
+              keychain: key,
+              oldPassword: params.oldPassword,
+              newPassword: params.newPassword,
+              encryptionVersion: params.encryptionVersion,
+              encryptionSession: params.encryptionSession,
+            });
+            if (updatedKeychain.encryptedPrv) {
+              // Both TSS and multi-user-ofc keys have multiple public keys in their key document and thus need to use objectID
+              const changedKeyIdentifier =
+                updatedKeychain.type === 'tss' || Keychains.isMultiUserKey(updatedKeychain)
+                  ? updatedKeychain.id
+                  : updatedKeychain.pub;
+              if (changedKeyIdentifier) {
+                changedKeys[changedKeyIdentifier] = updatedKeychain.encryptedPrv;
+                notifyProgress('updated', changedKeyIdentifier);
+              } else {
+                notifyProgress('skipped', observationId(key));
+              }
             } else {
               notifyProgress('skipped', observationId(key));
             }
-          } else {
+          } catch (e) {
+            // A decrypt failure is usually not a wrong password — the keychain may be
+            // encrypted under a different passphrase. updateSingleKeychainPassword wraps
+            // such failures as 'failed to update keychain password: ...'; rethrow the rest.
+            if (
+              !e.message.includes('private key is incorrect') &&
+              !e.message.includes('failed to update keychain password')
+            ) {
+              throw e;
+            }
             notifyProgress('skipped', observationId(key));
           }
-        } catch (e) {
-          // A decrypt failure is usually not a wrong password — the keychain may be
-          // encrypted under a different passphrase. updateSingleKeychainPassword wraps
-          // such failures as 'failed to update keychain password: ...'; rethrow the rest.
-          if (
-            !e.message.includes('private key is incorrect') &&
-            !e.message.includes('failed to update keychain password')
-          ) {
-            throw e;
-          }
-          notifyProgress('skipped', observationId(key));
+        }
+        processedRecords++;
+        if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
       }
     }
@@ -278,42 +289,52 @@ export class Keychains implements IKeychains {
     try {
       let prevId: string | undefined;
       let keysLeft = true;
+      // Opt-in cooperative-yielding boundary, same contract as the legacy loop: every
+      // `yieldEvery` listed records (including missing-envelope records that are skipped
+      // without re-encryption) yields to a new macrotask. Safe mode remains progress-silent,
+      // but the boundary still applies so the opt-in option is never silently ignored here.
+      // `undefined` preserves the existing behavior exactly.
+      let processedRecords = 0;
       while (keysLeft) {
         const result: ListKeychainsResult = await this.list({ limit: 500, prevId, safeId: params.safeId });
         for (const key of result.keys) {
           const oldEncryptedPrv = key.encryptedPrv;
-          if (_.isUndefined(oldEncryptedPrv)) {
-            // Public-only multisig children and MPC child backup/bitgo placeholders carry no
-            // user-held envelope — nothing to rotate.
-            continue;
+          if (!_.isUndefined(oldEncryptedPrv)) {
+            // One session (one Argon2 run) is shared across the whole fan-out; created lazily so
+            // a safe with nothing to rotate pays no KDF.
+            if (!session) {
+              session =
+                params.encryptionSession ??
+                (await this.bitgo.createEncryptionSession(params.newPassword, params.encryptionVersion));
+              ownSession = !params.encryptionSession;
+            }
+            let decryptedPrv: string;
+            try {
+              decryptedPrv = await this.bitgo.decrypt({ input: oldEncryptedPrv, password: params.oldPassword });
+            } catch (e) {
+              // Deliberate divergence from the legacy path's skip-and-continue: a key that no
+              // longer decrypts with the old passphrase would silently split the passphrase space
+              // if left behind.
+              const errorDetail = e instanceof Error ? e.message : String(e);
+              throw new IncorrectPasswordError(
+                `failed to decrypt keychain ${key.id} with the old passphrase: ${errorDetail}`
+              );
+            }
+            updates.push({
+              keyId: key.id,
+              encryptedPrv: await session.encrypt(decryptedPrv),
+              // Compare-and-swap against the exact envelope we decrypted, so an in-flight mint
+              // racing the rotation is detected instead of silently mixing envelopes.
+              expectedOldEncryptedPrv: oldEncryptedPrv,
+            });
           }
-          // One session (one Argon2 run) is shared across the whole fan-out; created lazily so
-          // a safe with nothing to rotate pays no KDF.
-          if (!session) {
-            session =
-              params.encryptionSession ??
-              (await this.bitgo.createEncryptionSession(params.newPassword, params.encryptionVersion));
-            ownSession = !params.encryptionSession;
+          // Public-only multisig children and MPC child backup/bitgo placeholders carry no
+          // user-held envelope — nothing to rotate, but they still count toward the yield
+          // boundary so the loop's spacing is a function of listed records, not outcomes.
+          processedRecords++;
+          if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
           }
-          let decryptedPrv: string;
-          try {
-            decryptedPrv = await this.bitgo.decrypt({ input: oldEncryptedPrv, password: params.oldPassword });
-          } catch (e) {
-            // Deliberate divergence from the legacy path's skip-and-continue: a key that no
-            // longer decrypts with the old passphrase would silently split the passphrase space
-            // if left behind.
-            const errorDetail = e instanceof Error ? e.message : String(e);
-            throw new IncorrectPasswordError(
-              `failed to decrypt keychain ${key.id} with the old passphrase: ${errorDetail}`
-            );
-          }
-          updates.push({
-            keyId: key.id,
-            encryptedPrv: await session.encrypt(decryptedPrv),
-            // Compare-and-swap against the exact envelope we decrypted, so an in-flight mint
-            // racing the rotation is detected instead of silently mixing envelopes.
-            expectedOldEncryptedPrv: oldEncryptedPrv,
-          });
         }
         if (result.nextBatchPrevId) {
           prevId = result.nextBatchPrevId;

@@ -33,6 +33,22 @@ export function getNetwork(): V1Network {
 }
 
 /**
+ * Validate the opt-in cooperative-yielding boundary for password-rotation loops.
+ * Accepts `undefined` (existing behavior preserved exactly) or a positive safe integer.
+ *
+ * @param value the caller-supplied `yieldEvery` option
+ * @throws Error when the value is defined but not a positive safe integer
+ */
+export function validateYieldEvery(value: number | undefined): void {
+  if (value === undefined) {
+    return;
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error('yieldEvery must be a positive safe integer');
+  }
+}
+
+/**
  * Helper function to validate the input parameters to an SDK method.
  * Only validates for strings - if parameter is different, check that manually
  *

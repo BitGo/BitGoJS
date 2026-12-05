@@ -22,6 +22,8 @@ type V1KeychainsCtor = new (bitgo: V1Bitgo) => {
     newPassword: string;
     encryptionVersion?: number;
     encryptionSession?: IEncryptionSession;
+    progressCallback?: (progress: { status: 'updated' | 'skipped'; currentKeychainId: string }) => void;
+    yieldEvery?: number;
   }): Promise<V1UpdatePasswordResult>;
 };
 
@@ -118,5 +120,47 @@ describe('v1 Keychains.updatePassword', function () {
     result.keychains.xpubUndecryptable.should.equal(undecryptableEnvelope);
     result.keychains.xpubV1.should.equal('re-encrypted');
     result.keychains.xpubV2.should.equal('re-encrypted');
+  });
+
+  it('yields to the event loop between records when yieldEvery: 1 is provided', async function () {
+    const stored = { xpubA: v1Envelope, xpubB: v1Envelope, xpubC: v1Envelope };
+    nock(ROOT).post('/api/v1/user/encrypted').reply(200, { version: 25, keychains: stored });
+
+    const encryptStub = sinon.stub().resolves('re-encrypted');
+    const keychains = new Keychains(makeBitgo(stored, { [v1Envelope]: 'plain-v1' }, encryptStub));
+
+    const timeline: string[] = [];
+    await keychains.updatePassword({
+      oldPassword: 'oldpw',
+      newPassword: 'newpw',
+      yieldEvery: 1,
+      progressCallback: (progress) => {
+        timeline.push(`progress:${progress.currentKeychainId}`);
+        if (timeline.length === 1) {
+          // A zero-delay timer scheduled from the first progress callback is enqueued before
+          // the loop's own yield timer, so with a per-record boundary it must run before the
+          // second record begins. Without yielding it would run after every record.
+          setTimeout(() => timeline.push('macrotask'), 0);
+        }
+      },
+    });
+
+    timeline.should.deepEqual(['progress:xpubA', 'macrotask', 'progress:xpubB', 'progress:xpubC']);
+  });
+
+  it('rejects invalid yieldEvery values before touching any keychain', async function () {
+    const stored = { xpubA: v1Envelope };
+    nock(ROOT).post('/api/v1/user/encrypted').reply(200, { version: 25, keychains: stored });
+
+    const encryptStub = sinon.stub().resolves('re-encrypted');
+    const keychains = new Keychains(makeBitgo(stored, { [v1Envelope]: 'plain-v1' }, encryptStub));
+
+    const invalidValues: unknown[] = [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1, '1'];
+    for (const yieldEvery of invalidValues) {
+      await keychains
+        .updatePassword({ oldPassword: 'oldpw', newPassword: 'newpw', yieldEvery: yieldEvery as number })
+        .should.be.rejectedWith('yieldEvery must be a positive safe integer');
+    }
+    encryptStub.called.should.equal(false);
   });
 });

@@ -712,10 +712,11 @@ export class BitGoAPI implements BitGoBase {
       // prevent IE from caching requests
       req.set('If-Modified-Since', 'Mon, 26 Jul 1997 05:00:00 GMT');
 
-      if (typeof window === 'undefined' && this._userAgent) {
-        // If not in the browser, set the User-Agent. Browsers don't allow
-        // setting of User-Agent, so we must disable this when run in the
-        // browser (browserify sets process.browser).
+      if (typeof XMLHttpRequest === 'undefined' && this._userAgent) {
+        // Set the User-Agent only in XHR-less runtimes (Node). Browsers don't allow setting of
+        // User-Agent, so we must disable this when XMLHttpRequest is available. Detection must
+        // be based on XHR rather than `window`: dedicated workers have no `window` but still
+        // run in a browser/XHR context where setting User-Agent fails.
         req.set('User-Agent', this._userAgent);
       }
 
@@ -2114,6 +2115,7 @@ export class BitGoAPI implements BitGoBase {
     newPassword,
     encryptionVersion,
     progressCallback,
+    yieldEvery,
   }: ChangePasswordOptions): Promise<any> {
     if (!_.isString(oldPassword)) {
       throw new Error('expected string oldPassword');
@@ -2122,6 +2124,8 @@ export class BitGoAPI implements BitGoBase {
     if (!_.isString(newPassword)) {
       throw new Error('expected string newPassword');
     }
+
+    common.validateYieldEvery(yieldEvery);
 
     const user = this.user();
     if (typeof user !== 'object' || !user.username) {
@@ -2200,6 +2204,7 @@ export class BitGoAPI implements BitGoBase {
         encryptionVersion,
         encryptionSession,
         progressCallback: makeKeychainProgressCallback('v1'),
+        yieldEvery,
       });
       // Every v1 entry emits exactly one progress event, so the returned map's size is
       // the v1 contribution to the denominator; v2 events below add it to their total.
@@ -2212,6 +2217,7 @@ export class BitGoAPI implements BitGoBase {
           encryptionVersion,
           encryptionSession,
           progressCallback: makeKeychainProgressCallback('v2'),
+          yieldEvery,
         });
 
       // A v1-only account emits no v2 event, so its total would stay undefined for the

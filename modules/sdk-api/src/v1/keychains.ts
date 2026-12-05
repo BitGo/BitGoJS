@@ -183,6 +183,7 @@ Keychains.prototype.list = function (params, callback) {
 Keychains.prototype.updatePassword = function (params, callback) {
   return async function coUpdatePassword() {
     common.validateParams(params, ['oldPassword', 'newPassword'], [], callback);
+    common.validateYieldEvery(params.yieldEvery);
     // @ts-expect-error - no implicit this
     const encrypted = await this.bitgo.post(this.bitgo.url('/user/encrypted')).result();
     const newKeychains = {};
@@ -198,6 +199,11 @@ Keychains.prototype.updatePassword = function (params, callback) {
         // ignore observer exceptions so a throwing callback never affects rotation results
       }
     };
+    // Opt-in cooperative-yielding boundary: every `yieldEvery` listed records — updated and
+    // skipped alike — yields to a new macrotask so the host event loop can process I/O, worker
+    // messages, or repaints between bounded stretches of keychain crypto. `undefined` preserves
+    // the existing behavior exactly.
+    let processedRecords = 0;
     for (const [xpub, oldEncryptedXprv] of Object.entries((encrypted as any).keychains)) {
       try {
         const decryptedPrv = await self.bitgo.decrypt({
@@ -216,6 +222,10 @@ Keychains.prototype.updatePassword = function (params, callback) {
         // decrypting the keychain with the old password didn't work so we just keep it the way it is
         newKeychains[xpub] = oldEncryptedXprv as string;
         notifyProgress('skipped', xpub);
+      }
+      processedRecords++;
+      if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
     }
     return { keychains: newKeychains, version: (encrypted as any).version };
