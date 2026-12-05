@@ -1,7 +1,7 @@
 /**
  * Structural surface of the GrpcCoreClient namespace of @mysten/sui that the
  * Sui SDK's node interactions rely on. Shapes are verified against
- * @mysten/sui@2.20.0 (src/grpc/core.ts); the exact version pin in package.json
+ * @mysten/sui@3.1.1 (dist/grpc/core.d.mts); the exact version pin in package.json
  * keeps them stable across upgrades, so no field is silently defaulted —
  * helpers below hard-throw when expected fields are missing.
  */
@@ -77,18 +77,14 @@ function isBrowserEnvironment(): boolean {
   return typeof window !== 'undefined' && typeof window.document !== 'undefined';
 }
 
-// protobuf-ts service clients hold their transport under a private `_transport`
-// field that the structural SuiGrpcClient type cannot express; the shape is
-// fixed at the pinned @mysten/sui version.
-function transportOf(client: SuiGrpcClient): unknown {
-  const transportHolder = client as unknown as { transactionExecutionService: { _transport: unknown } };
-  return transportHolder.transactionExecutionService._transport;
-}
+// SuiGrpcClient wraps the transport it is given, and @mysten/sui 3.x hands its service clients a
+// plain object without `close`, so the SDK keeps a reference to the transport it built.
+const clientTransports = new WeakMap<SuiGrpcClient, unknown>();
 const clientCache = new Map<string, { client: SuiGrpcClient }>();
 
 /**
  * Creates a Sui gRPC client. Node: native transport; browser: gRPC-web
- * (SuiGrpcClient's default fetch transport, given the URL as base). One
+ * (the gRPC-web transport from @mysten/sui/grpc, given the URL as base). One
  * client (and connection) is cached per url+network and reused across calls.
  */
 export async function createSuiGrpcClient(url: string, network: 'mainnet' | 'testnet'): Promise<SuiGrpcClient> {
@@ -100,17 +96,14 @@ export async function createSuiGrpcClient(url: string, network: 'mainnet' | 'tes
 
   // TS cannot resolve this ESM-only exports subpath under CJS resolution.
   const grpcModule = require('@mysten/sui/grpc') as {
-    SuiGrpcClient: new (options: {
-      network: 'mainnet' | 'testnet';
-      transport?: unknown;
-      baseUrl?: string;
-    }) => SuiGrpcClient;
+    SuiGrpcClient: new (options: { network: 'mainnet' | 'testnet'; transport: unknown }) => SuiGrpcClient;
+    /** gRPC-web transport; `baseUrl` must be an absolute http(s) URL. */
+    GrpcWebFetchTransport: new (options: { baseUrl: string }) => unknown;
   };
 
-  let client: SuiGrpcClient;
+  let transport: unknown;
   if (isBrowserEnvironment()) {
-    const { SuiGrpcClient } = grpcModule;
-    client = new SuiGrpcClient({ network, baseUrl: url });
+    transport = new grpcModule.GrpcWebFetchTransport({ baseUrl: url });
   } else {
     const [{ GrpcTransport }, { ChannelCredentials }] = await Promise.all([
       import('@protobuf-ts/grpc-transport'),
@@ -118,14 +111,14 @@ export async function createSuiGrpcClient(url: string, network: 'mainnet' | 'tes
     ]);
     const isTls = !url.startsWith('http://');
     const host = url.replace(/^https?:\/\//i, '');
-    const transport = new GrpcTransport({
+    transport = new GrpcTransport({
       host,
       channelCredentials: isTls ? ChannelCredentials.createSsl() : ChannelCredentials.createInsecure(),
       timeout: SUI_GRPC_CALL_TIMEOUT_MS,
     });
-    const { SuiGrpcClient: NativeSuiGrpcClient } = grpcModule;
-    client = new NativeSuiGrpcClient({ network, transport });
   }
+  const client = new grpcModule.SuiGrpcClient({ network, transport });
+  clientTransports.set(client, transport);
   clientCache.set(key, { client });
   return client;
 }
@@ -141,9 +134,9 @@ export function closeSuiGrpcClient(client: SuiGrpcClient): void {
       clientCache.delete(key);
     }
   }
-  const transport = transportOf(client) as { close?: () => void };
+  const transport = clientTransports.get(client) as { close?: () => void } | undefined;
   try {
-    transport.close?.();
+    transport?.close?.();
   } catch {
     // transport already closed
   }
@@ -155,4 +148,9 @@ export function __resetSuiGrpcClientCacheForTest(): void {
     closeSuiGrpcClient(client);
   }
   clientCache.clear();
+}
+
+/** Test-only: the transport a client was built with. */
+export function __getSuiGrpcTransportForTest(client: SuiGrpcClient): unknown {
+  return clientTransports.get(client);
 }

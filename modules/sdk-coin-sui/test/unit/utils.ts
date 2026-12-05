@@ -456,22 +456,22 @@ describe('Sui util library', function () {
       const grpcClientModule = require('../../src/lib/grpcClient');
       grpcClientModule.__resetSuiGrpcClientCacheForTest();
     });
-    it('uses the gRPC-web default transport in browser environments', async function () {
-      const { createSuiGrpcClient } = require('../../src/lib/grpcClient');
+    it('uses the gRPC-web transport in browser environments', async function () {
+      const { createSuiGrpcClient, __getSuiGrpcTransportForTest } = require('../../src/lib/grpcClient');
+      const { GrpcWebFetchTransport } = require('@mysten/sui/grpc');
       (global as any).window = { document: {} };
       try {
-        const client = await createSuiGrpcClient('fullnode.testnet.sui.io:443', 'testnet');
-        const transportName = (client as any).transactionExecutionService._transport.constructor.name;
-        transportName.should.equal('GrpcWebFetchTransport');
+        const client = await createSuiGrpcClient('https://fullnode.testnet.sui.io:443', 'testnet');
+        should(__getSuiGrpcTransportForTest(client)).be.instanceOf(GrpcWebFetchTransport);
       } finally {
         delete (global as any).window;
       }
     });
     it('uses the native transport in Node environments', async function () {
-      const { createSuiGrpcClient } = require('../../src/lib/grpcClient');
+      const { createSuiGrpcClient, __getSuiGrpcTransportForTest } = require('../../src/lib/grpcClient');
+      const { GrpcTransport } = require('@protobuf-ts/grpc-transport');
       const client = await createSuiGrpcClient('fullnode.testnet.sui.io:443', 'testnet');
-      const transportName = (client as any).transactionExecutionService._transport.constructor.name;
-      transportName.should.equal('GrpcTransport');
+      should(__getSuiGrpcTransportForTest(client)).be.instanceOf(GrpcTransport);
     });
 
     it('caches one client per url and network', async function () {
@@ -485,9 +485,13 @@ describe('Sui util library', function () {
     });
 
     it('closeSuiGrpcClient evicts the cache and closes the transport', async function () {
-      const { createSuiGrpcClient, closeSuiGrpcClient } = require('../../src/lib/grpcClient');
+      const {
+        createSuiGrpcClient,
+        closeSuiGrpcClient,
+        __getSuiGrpcTransportForTest,
+      } = require('../../src/lib/grpcClient');
       const client = await createSuiGrpcClient('fullnode.testnet.sui.io:443', 'testnet');
-      const transport = (client as any).transactionExecutionService._transport;
+      const transport = __getSuiGrpcTransportForTest(client);
       const closeSpy = sinon.spy(transport, 'close');
       closeSuiGrpcClient(client);
       sinon.assert.calledOnce(closeSpy);
