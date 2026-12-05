@@ -62,14 +62,36 @@ export interface BaseContractAddressConfig extends BaseNetworkConfig {
   tokenContractAddress: string;
 }
 
+/**
+ * Project the ERC-3643 (T-REX) capability marker into a token config.
+ *
+ * Every getter returning an EVM-family token config MUST route through this helper —
+ * consequence: an ERC-3643 token on any EVM chain (Arbitrum, BSC, Polygon, ...) would
+ * otherwise silently lose its marker in the chain-specific getters and the WP admission
+ * flow would fail open (CECHO-2834 review).
+ */
+function withErc3643Marker<T extends BaseContractAddressConfig>(coin: BaseCoin, config: T): T {
+  return coin.features.includes(CoinFeature.ERC3643) ? { ...config, erc3643: true } : config;
+}
+
 export type AvaxcTokenConfig = BaseContractAddressConfig;
 export type CeloTokenConfig = BaseContractAddressConfig;
-export type EthLikeTokenConfig = BaseContractAddressConfig;
+export type EthLikeTokenConfig = BaseContractAddressConfig & {
+  /** ERC-3643 (T-REX) capability marker — see Erc20TokenConfig.erc3643. */
+  erc3643?: boolean;
+};
 export type EosTokenConfig = BaseContractAddressConfig & {
   contractName: string;
   contractAddress: string;
 };
-export type Erc20TokenConfig = BaseContractAddressConfig;
+export type Erc20TokenConfig = BaseContractAddressConfig & {
+  /**
+   * ERC-3643 (T-REX) capability marker, set only on explicitly identified isolated fixture
+   * tokens — never on production assets (CECHO-2834). Wallet-platform gates restricted
+   * operations through its shared admission flow when this is present.
+   */
+  erc3643?: boolean;
+};
 export type Erc7984TokenConfig = BaseContractAddressConfig & {
   /** Wrapper↔underlying shield metadata; set for every registered shield pair (mainnet and Hoodi). */
   underlyingErc20Address?: string;
@@ -346,14 +368,14 @@ function getErc20TokenConfig(coin: Erc20Coin): Erc20TokenConfig {
     default:
       throw new Error(`Erc20 token ${coin.name} has an unsupported network`);
   }
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: baseCoin,
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 
 // Get the list of ERC-20 tokens from statics and format it properly
@@ -387,7 +409,7 @@ function getErc7984TokenConfig(coin: Erc7984Coin): Erc7984TokenConfig {
     default:
       throw new Error(`ERC-7984 token ${coin.name} has an unsupported network`);
   }
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: baseCoin,
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
@@ -401,7 +423,7 @@ function getErc7984TokenConfig(coin: Erc7984Coin): Erc7984TokenConfig {
     ...(coin.requiresApprovalReset !== undefined && {
       requiresApprovalReset: coin.requiresApprovalReset,
     }),
-  };
+  });
 }
 
 // Get the list of ERC-7984 confidential tokens from statics and format it properly
@@ -463,14 +485,14 @@ const getFormattedOfcCoins = (customCoinMap = coins) =>
   }, []);
 
 function getCeloTokenConfig(coin: CeloCoin): CeloTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'celo' : 'tcelo',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedCeloTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: CeloTokenConfig[], coin) => {
@@ -481,14 +503,14 @@ const getFormattedCeloTokens = (customCoinMap = coins) =>
   }, []);
 
 function getBscTokenConfig(coin: BscCoin): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'bsc' : 'tbsc',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedBscTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -499,7 +521,7 @@ const getFormattedBscTokens = (customCoinMap = coins) =>
   }, []);
 
 function getEosTokenConfig(coin: EosCoin): EosTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'eos' : 'teos',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
@@ -508,7 +530,7 @@ function getEosTokenConfig(coin: EosCoin): EosTokenConfig {
     decimalPlaces: coin.decimalPlaces,
     contractName: coin.contractName,
     contractAddress: coin.contractAddress,
-  };
+  });
 }
 const getFormattedEosTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EosTokenConfig[], coin) => {
@@ -519,14 +541,14 @@ const getFormattedEosTokens = (customCoinMap = coins) =>
   }, []);
 
 function getAvaxCTokenConfig(coin: AvaxERC20Token): AvaxcTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'avaxc' : 'tavaxc',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedAvaxCTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: AvaxcTokenConfig[], coin) => {
@@ -537,14 +559,14 @@ const getFormattedAvaxCTokens = (customCoinMap = coins) =>
   }, []);
 
 function getPolygonTokenConfig(coin: PolygonERC20Token | Erc721Coin | Erc1155Coin): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'polygon' : 'tpolygon',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedPolygonTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -558,14 +580,14 @@ const getFormattedPolygonTokens = (customCoinMap = coins) =>
   }, []);
 
 function getSoneiumTokenConfig(coin: Erc721Coin | Erc1155Coin): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'soneium' : 'tsoneium',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedSoneiumTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -576,14 +598,14 @@ const getFormattedSoneiumTokens = (customCoinMap = coins) =>
   }, []);
 
 function getErc721TokenConfig(coin: Erc721Coin): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'eth' : 'hteth',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedErc721Tokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -594,14 +616,14 @@ const getFormattedErc721Tokens = (customCoinMap = coins) =>
   }, []);
 
 function getArbethTokenConfig(coin: ArbethERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'arbeth' : 'tarbeth',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedArbethTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -612,14 +634,14 @@ const getFormattedArbethTokens = (customCoinMap = coins) =>
   }, []);
 
 function getOpethTokenConfig(coin: OpethERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'opeth' : 'topeth',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedOpethTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -630,14 +652,14 @@ const getFormattedOpethTokens = (customCoinMap = coins) =>
   }, []);
 
 function getBaseethTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'baseeth' : 'tbaseeth',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedBaseethTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -648,14 +670,14 @@ const getFormattedBaseethTokens = (customCoinMap = coins) =>
   }, []);
 
 function getOgTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'og' : 'tog',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedOgTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -666,14 +688,14 @@ const getFormattedOgTokens = (customCoinMap = coins) =>
   }, []);
 
 function getSeievmTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'seievm' : 'tseievm',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedSeievmTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -684,14 +706,14 @@ const getFormattedSeievmTokens = (customCoinMap = coins) =>
   }, []);
 
 function getMonTokenConfig(coin: MonERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'mon' : 'tmon',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedMonTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -702,14 +724,14 @@ const getFormattedMonTokens = (customCoinMap = coins) =>
   }, []);
 
 function getFlowTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'flow' : 'tflow',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedFlowTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -720,14 +742,14 @@ const getFormattedFlowTokens = (customCoinMap = coins) =>
   }, []);
 
 function getLineaethTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'lineaeth' : 'tlineaeth',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedLineaethTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -738,7 +760,7 @@ const getFormattedLineaethTokens = (customCoinMap = coins) =>
   }, []);
 
 function getZkethTokenConfig(coin: ZkethERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     // Tokens live on the zksyncera network/family (CECHO-2215). Names stay zketh:* for compatibility.
     coin: coin.network.type === NetworkType.MAINNET ? 'zksyncera' : 'tzksyncera',
@@ -746,7 +768,7 @@ function getZkethTokenConfig(coin: ZkethERC20Token): EthLikeTokenConfig {
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedZkethTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -757,14 +779,14 @@ const getFormattedZkethTokens = (customCoinMap = coins) =>
   }, []);
 
 function getBeraTokenConfig(coin: BeraERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'bera' : 'tbera',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedBeraTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -775,14 +797,14 @@ const getFormattedBeraTokens = (customCoinMap = coins) =>
   }, []);
 
 function getCoredaoTokenConfig(coin: CoredaoERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'coredao' : 'tcoredao',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedCoredaoTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -793,14 +815,14 @@ const getFormattedCoredaoTokens = (customCoinMap = coins) =>
   }, []);
 
 function getWorldTokenConfig(coin: WorldERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'world' : 'tworld',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedWorldTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -811,14 +833,14 @@ const getFormattedWorldTokens = (customCoinMap = coins) =>
   }, []);
 
 function getFlrTokenConfig(coin: FlrERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'flr' : 'tflr',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedFlrTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -829,14 +851,14 @@ const getFormattedFlrTokens = (customCoinMap = coins) =>
   }, []);
 
 function getXdcTokenConfig(coin: XdcERC20Token): EthLikeTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'xdc' : 'txdc',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedXdcTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: EthLikeTokenConfig[], coin) => {
@@ -925,14 +947,14 @@ const getFormattedAdaTokens = (customCoinMap = coins) =>
   }, []);
 
 function getTrxTokenConfig(coin: TronErc20Coin): TrxTokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'trx' : 'ttrx',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 const getFormattedTrxTokens = (customCoinMap = coins) =>
   customCoinMap.reduce((acc: TrxTokenConfig[], coin) => {
@@ -1230,14 +1252,14 @@ const getFormattedJettonTokens = (customCoinMap = coins) =>
  * dynamically
  */
 function getTip20TokenConfig(coin: Tip20Token): Tip20TokenConfig {
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: coin.network.type === NetworkType.MAINNET ? 'tempo' : 'ttempo',
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 
 /**
@@ -1265,27 +1287,27 @@ export enum TokenTypeEnum {
 function getEthLikeTokenConfig(coin: EthLikeERC20Token): EthLikeTokenConfig {
   const network = coin.network as EthereumNetwork;
   const baseCoin = coins.coinNameFromChainId(network.chainId) ?? coin.name.split(':')[0].toLowerCase();
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: baseCoin,
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 
 function getEthLikeERC721TokenConfig(coin: EthLikeERC721Token): EthLikeERC721TokenConfig {
   const network = coin.network as EthereumNetwork;
   const baseCoin = coins.coinNameFromChainId(network.chainId) ?? coin.name.split(':')[0].toLowerCase();
-  return {
+  return withErc3643Marker(coin, {
     type: coin.name,
     coin: baseCoin,
     network: coin.network.type === NetworkType.MAINNET ? 'Mainnet' : 'Testnet',
     name: coin.fullName,
     tokenContractAddress: coin.contractAddress.toString().toLowerCase(),
     decimalPlaces: coin.decimalPlaces,
-  };
+  });
 }
 
 export const getFormattedEthLikeTokenConfig = (
