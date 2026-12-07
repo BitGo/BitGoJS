@@ -57,9 +57,10 @@ describe('Solana Confidential Transfer Builder - v1', () => {
         newSourceDecryptableAvailableBalance: zeroBytes36,
         transferAmountAuditorCiphertextLo: zeroBytes64,
         transferAmountAuditorCiphertextHi: zeroBytes64,
-        equalityProofInstructionOffset: 1,
-        ciphertextValidityProofInstructionOffset: 2,
-        rangeProofInstructionOffset: 3,
+        // Proofs precede the transfer, so the relative offsets are negative.
+        equalityProofInstructionOffset: -3,
+        ciphertextValidityProofInstructionOffset: -2,
+        rangeProofInstructionOffset: -1,
       });
   };
 

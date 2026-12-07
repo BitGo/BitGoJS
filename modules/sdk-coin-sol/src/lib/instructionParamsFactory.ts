@@ -1430,6 +1430,7 @@ function isConfidentialTransferInstruction(type: InstructionBuilderTypes): boole
     case InstructionBuilderTypes.VerifyEqualityProof:
     case InstructionBuilderTypes.VerifyValidityProof:
     case InstructionBuilderTypes.VerifyRangeProof:
+    case InstructionBuilderTypes.VerifyRangeProofU64:
     case InstructionBuilderTypes.ReallocateConfidentialTransferAccount:
       return true;
     default:
