@@ -5,6 +5,8 @@ import { coins } from '@bitgo/statics';
 
 import { TransferBuilder, Transaction } from '../../../../src';
 import { CantonTransferRequest } from '../../../../src/lib/iface';
+import { HASHING_SCHEME_VERSION_V3 } from '../../../../src/lib/constant';
+import utils from '../../../../src/lib/utils';
 
 import { CantonTokenTransferPrepareResponse, TransferObj, TrasferPrepareResponse } from '../../../resources';
 
@@ -76,6 +78,22 @@ describe('Transfer Builder', () => {
     txBuilder.initBuilder(transferTx);
     txBuilder.setTransaction(TrasferPrepareResponse);
     txBuilder.validateRawTransaction(TrasferPrepareResponse.preparedTransaction);
+  });
+
+  it('should validate raw transaction with hashing scheme V3 from the prepare response', async function () {
+    const v3PrepareResponse = {
+      ...TrasferPrepareResponse,
+      hashingSchemeVersion: HASHING_SCHEME_VERSION_V3,
+      preparedTransactionHash: await utils.computeHashFromPrepareSubmissionResponse(
+        TrasferPrepareResponse.preparedTransaction,
+        HASHING_SCHEME_VERSION_V3
+      ),
+    };
+    const txBuilder = new TransferBuilder(coins.get('tcanton'));
+    const transferTx = new Transaction(coins.get('tcanton'));
+    txBuilder.initBuilder(transferTx);
+    txBuilder.setTransaction(v3PrepareResponse);
+    await txBuilder.validateRawTransaction(v3PrepareResponse.preparedTransaction);
   });
 
   it('should validate the transaction', function () {
