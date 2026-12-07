@@ -1,16 +1,19 @@
 import assert from 'assert';
 
+import * as sinon from 'sinon';
 import { getSeed } from '@bitgo/sdk-test';
 import { bip32 } from '@bitgo/utxo-lib';
-import { BIP32 as WasmBIP32, fixedScriptWallet } from '@bitgo/wasm-utxo';
+import { BIP32 as WasmBIP32, fixedScriptWallet, hasPsbtMagic } from '@bitgo/wasm-utxo';
 import {
   buildSafeRecoverKeyParams,
   deriveSafeWalletKeys,
   RecoveryKeyMismatchError,
+  type Secp256k1ExternalBackupChildKeys,
   type Secp256k1MultisigChildKeys,
   type Triple,
 } from '@bitgo/sdk-core';
 
+import { CoingeckoApi } from '../../../src';
 import { defaultBitGo, getMinUtxoCoins, getWalletAddress, toUnspentWithPrevTx } from '../util';
 import type { WalletUnspentWithPrevTx } from '../util/unspents';
 import type { Unspent } from '../../../src/unspent';
@@ -51,6 +54,16 @@ getMinUtxoCoins().forEach((coin) => {
     let walletAddress: string;
     let recoveryDestination: string;
     let unspents: Unspent<bigint>[];
+    let usdPriceStub: sinon.SinonStub;
+
+    before(function () {
+      // Stub the USD price lookup to keep the test offline.
+      usdPriceStub = sinon.stub(CoingeckoApi.prototype, 'getUSDPrice').resolves(69_420);
+    });
+
+    after(function () {
+      usdPriceStub.restore();
+    });
 
     before(async function () {
       const derived = await deriveSafeWalletKeys({
@@ -130,6 +143,66 @@ getMinUtxoCoins().forEach((coin) => {
           }),
         RecoveryKeyMismatchError
       );
+    });
+
+    it('builds a KRS (coincover) half-signed PSBT signed only by the user child', async function () {
+      // The backup root is provider-held: only its xpub is on the keycard.
+      const roots = getSafeRoots();
+      const derived = await deriveSafeWalletKeys({
+        coin: coin.getChain(),
+        slot: 'secp256k1Multisig',
+        account: 0,
+        roots: {
+          secp256k1Multisig: {
+            ...roots,
+            backup: {
+              external: true,
+              pub: bip32.fromBase58(roots.backup).neutered().toBase58(),
+              provider: 'coincover',
+            },
+          },
+        },
+      });
+      assert(derived.slot === 'secp256k1Multisig');
+      const krsKeys: Secp256k1ExternalBackupChildKeys = derived.keys;
+      assert.strictEqual(krsKeys.backup.prv, undefined);
+      // Same wallet as the funded fixture.
+      assert.strictEqual(krsKeys.backup.pub, derivedKeys.backup.pub);
+
+      const recoverParams = await buildSafeRecoverKeyParams({
+        bitgo: defaultBitGo,
+        coin: coin.getChain(),
+        mode: 'krs',
+        slot: 'secp256k1Multisig',
+        keys: krsKeys,
+        walletAddress,
+      });
+      assert.strictEqual(recoverParams.mode, 'krs');
+      assert.strictEqual(recoverParams.krsProvider, 'coincover');
+      assert.strictEqual(recoverParams.backupKey, krsKeys.backup.pub);
+
+      const result = await coin.recover({
+        ...recoverParams,
+        recoveryDestination,
+        ignoreAddressTypes: [],
+        feeRate: FEE_RATE_SAT_VB,
+        blockHeight: 3146400,
+        recoveryProvider: new MockRecoveryProvider(unspents),
+      });
+
+      assert('transactionHex' in result && 'backupKey' in result);
+      assert.strictEqual(result.inputs, undefined);
+      assert.strictEqual(result.backupKey, krsKeys.backup.pub);
+      assert.strictEqual(result.coin, coin.getChain());
+      assert.ok(result.recoveryAmount > 0);
+      const txBytes = Buffer.from(result.transactionHex, 'hex');
+      assert.strictEqual(hasPsbtMagic(txBytes), true);
+
+      // Half-signed: the user child signed the single funded input; the provider countersigns later.
+      const psbt = fixedScriptWallet.BitGoPsbt.fromBytes(txBytes, coin.wasmName);
+      assert.strictEqual(psbt.verifySignature(0, derivedKeys.user.prv), true);
+      assert.strictEqual(psbt.verifySignature(0, derivedKeys.backup.prv), false);
+      assert.strictEqual(psbt.verifySignature(0, derivedKeys.bitgo.pub), false);
     });
   });
 });
