@@ -347,10 +347,11 @@ describe('safe keycard end to end (generateSafe / claim → keycard → recovery
     delete claimed.secp256k1Multisig.backup.encryptedPrv;
     Object.assign(claimed.secp256k1Multisig.backup, { provider: 'coincover', keyId });
 
-    const material = await new Safe(
-      httpBitGo({ '/keycard': () => wire }),
-      safeDataWire as never
-    ).claimKeycardMaterial();
+    const material = await new Safe(httpBitGo({ '/keycard': () => wire }), {
+      ...safeDataWire,
+      externalBackupSlots: ['secp256k1Multisig'],
+      backupKeyProvider: 'coincover',
+    } as never).claimKeycardMaterial();
     const roots = await buildSafeKeycardRoots({
       bitgo: cryptoBitGo,
       material,
@@ -362,7 +363,7 @@ describe('safe keycard end to end (generateSafe / claim → keycard → recovery
       roots,
       passphrase: CREATION_PW,
       passcodeEncryptionCode: CODE,
-      externalBackupSlots: ['secp256k1Multisig'],
+      externalBackupSlots: material.externalBackupSlots,
       backupKeyProvider: 'coincover',
     });
 
@@ -384,4 +385,55 @@ describe('safe keycard end to end (generateSafe / claim → keycard → recovery
     });
     decrypted.secp256k1Multisig!.backup.should.deepEqual({ external: true, ...expected });
   });
+
+  for (const slot of ['secp256k1Multisig', 'ed25519Multisig'] as const) {
+    it(`regenerates the keycard of a safe with an external (BYOK) ${slot} backup`, async function () {
+      const fixture = f[slot];
+      if (fixture.mpc) {
+        throw new Error(`the ${slot} fixture must be a multisig root`);
+      }
+      const wire = await claimWire(f, [slot]);
+      // WP serializes a declared external backup as pub-only (claimWire already sets its pub).
+      delete (wire.roots as Record<string, { backup: Record<string, unknown> }>)[slot].backup.encryptedPrv;
+
+      const material = await new Safe(httpBitGo({ '/keycard': () => wire }), {
+        ...safeDataWire,
+        externalBackupSlots: [slot],
+      } as never).claimKeycardMaterial();
+      material.externalBackupSlots!.should.deepEqual([slot]);
+
+      const roots = await buildSafeKeycardRoots({
+        bitgo: cryptoBitGo,
+        material,
+        currentPassphrase: CHANGED_PW,
+        keycardPassphrase: CREATION_PW,
+      });
+      const qr = await generateSafeQrData({
+        coin: coins.get('btc'),
+        roots,
+        passphrase: CREATION_PW,
+        passcodeEncryptionCode: CODE,
+        externalBackupSlots: material.externalBackupSlots,
+      });
+
+      safesLib.parseSafeKeycardBox(reassemble(qr.backup!.data))[slot]!.should.deepEqual({
+        kind: 'external',
+        pub: fixture.backupPub,
+      });
+      if (slot === 'ed25519Multisig') {
+        // The derivable composite: 64 bytes as unpadded base32.
+        fixture.backupPub.length.should.equal(103);
+      }
+
+      const decrypted = await decryptSafeKeycard({
+        bitgo: cryptoBitGo,
+        userKeyBox: reassemble(qr.user.data),
+        backupKeyBox: reassemble(qr.backup!.data),
+        bitgoKeyBox: reassemble(qr.bitgo!.data),
+        password: CREATION_PW,
+      });
+      decrypted[slot]!.backup.should.deepEqual({ external: true, pub: fixture.backupPub });
+      decrypted[slot]!.user.should.equal(fixture.user);
+    });
+  }
 });
