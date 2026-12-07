@@ -7785,6 +7785,26 @@ export const botTokens = [
     undefined,
     Networks.test.hoodi
   ),
+  AccountCtors.tsolToken(
+    'a185ac7e-2361-457e-a39f-7e0b8029577a',
+    'tsol:001kcelldf',
+    'KCELL Digital Double',
+    0,
+    '6uZpiVhnzX7Xedx6jd42nxKFiDrQwH2yxcKUFtbjKLJ4',
+    '6uZpiVhnzX7Xedx6jd42nxKFiDrQwH2yxcKUFtbjKLJ4',
+    'tsol:001kcelldf' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    Networks.test.sol
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
@@ -20369,6 +20389,60 @@ export const botTokens = [
     '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
     '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
     'sol:glxyv2' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20Token(
+    '5a34fa4d-e23e-45f9-8fe4-aa5a47b3dbee',
+    'arcusdc:xten',
+    'Extended',
+    6,
+    '0x10dedcbc9601aec2a941edbb4d13fca7fc820f38',
+    'arcusdc:xten' as unknown as UnderlyingAsset,
+    Networks.main.arcusdc,
+    getTokenFeatures('arcusdc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20(
+    'a8d1180d-873f-4a1c-b920-ee3001d1ded1',
+    'eth:usdplus',
+    'USD+',
+    6,
+    '0xc9e3df3d230980b45adc623c81c3df4a73a5350f',
+    'eth:usdplus' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.solToken(
+    '934641a4-791a-4e46-a315-36b5353fbad0',
+    'sol:secz',
+    'Securitize',
+    6,
+    '5VzwKkvynPJzcgwhBe7ESEyNgqMbo15yBu7Sehssd9ED',
+    '5VzwKkvynPJzcgwhBe7ESEyNgqMbo15yBu7Sehssd9ED',
+    'sol:secz' as unknown as UnderlyingAsset,
     getTokenFeatures('sol', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
