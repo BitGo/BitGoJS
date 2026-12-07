@@ -156,7 +156,7 @@ export class Transaction extends BaseTransaction {
         Empty: {},
       },
       submissionId: this.id,
-      hashingSchemeVersion: HASHING_SCHEME_VERSION,
+      hashingSchemeVersion: this._prepareCommand.hashingSchemeVersion || HASHING_SCHEME_VERSION,
       minLedgerTime: this._prepareCommand.custodialTiming?.minLedgerTime ?? {
         time: {
           Empty: {},

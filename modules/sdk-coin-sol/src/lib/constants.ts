@@ -137,6 +137,7 @@ export enum ValidInstructionTypesEnum {
   VerifyEqualityProof = 'VerifyEqualityProof',
   VerifyValidityProof = 'VerifyValidityProof',
   VerifyRangeProof = 'VerifyRangeProof',
+  VerifyRangeProofU64 = 'VerifyRangeProofU64',
 }
 
 // Internal instructions types
@@ -174,6 +175,7 @@ export enum InstructionBuilderTypes {
   VerifyEqualityProof = 'VerifyEqualityProof',
   VerifyValidityProof = 'VerifyValidityProof',
   VerifyRangeProof = 'VerifyRangeProof',
+  VerifyRangeProofU64 = 'VerifyRangeProofU64',
 }
 
 export const VALID_SYSTEM_INSTRUCTION_TYPES: ValidInstructionTypes[] = [

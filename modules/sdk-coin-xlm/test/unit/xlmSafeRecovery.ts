@@ -207,6 +207,35 @@ describe('Safe XLM recovery end-to-end', function () {
     Sinon.assert.notCalled(decryptSpy);
   });
 
+  it('builds a KRS (coincover) half-signed XDR signed only by the user child', async function () {
+    const { derived, userPub, backupPub } = await deriveChildren(externalEd25519Roots());
+    assert(derived.keys.backup.kind === 'external');
+    nockHorizon([userPub, backupPub]);
+
+    const keyParams = await buildSafeRecoverKeyParams({
+      bitgo,
+      coin: 'txlm',
+      slot: 'ed25519Multisig',
+      keys: derived.keys,
+      mode: 'krs',
+    });
+    assert(keyParams.mode === 'krs');
+    assert.strictEqual(keyParams.backupKey, backupPub);
+    assert.strictEqual(keyParams.krsProvider, 'coincover');
+    assert(!('externalBackupSigner' in keyParams));
+
+    // Spread the params whole into recover(); the extra slot/mode/bitgoKey fields must be ignored.
+    const recovery = await basecoin.recover({ ...keyParams, rootAddress, recoveryDestination });
+
+    // Half-signed: the user child signed; the provider countersigns with the backup child.
+    const tx = new stellar.Transaction(recovery.txBase64, stellar.Networks.TESTNET);
+    assert.strictEqual(tx.signatures.length, 1);
+    assert.ok(stellar.Keypair.fromPublicKey(userPub).verify(tx.hash(), tx.signatures[0].signature()));
+    assert.ok(!stellar.Keypair.fromPublicKey(backupPub).verify(tx.hash(), tx.signatures[0].signature()));
+    assert.strictEqual(recovery.backupKey, backupPub);
+    assert.strictEqual(recovery.coin, 'txlm');
+  });
+
   it('fails closed with RecoveryKeyMismatchError when the derived keys are not signers of rootAddress', async function () {
     const { derived } = await deriveChildren();
     const otherSigner = stellar.Keypair.random().publicKey();

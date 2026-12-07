@@ -1010,9 +1010,12 @@ export class Utils implements BaseUtils {
     return this.computeHashFromTopologyTransaction(txBuffers);
   }
 
-  async computeHashFromPrepareSubmissionResponse(preparedTransactionBase64: string): Promise<string> {
+  async computeHashFromPrepareSubmissionResponse(
+    preparedTransactionBase64: string,
+    hashingSchemeVersion?: string
+  ): Promise<string> {
     const preparedTransaction = this.decodePreparedTransaction(preparedTransactionBase64);
-    const hash = await computePreparedTransaction(preparedTransaction);
+    const hash = await computePreparedTransaction(preparedTransaction, hashingSchemeVersion);
     return Buffer.from(hash).toString('base64');
   }
 

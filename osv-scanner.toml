@@ -98,3 +98,7 @@ reason = "node-tar unbounded in-memory buffering of decompressed data within the
 [[IgnoredVulns]]
 id = "GHSA-xm6h-2993-3ch9"
 reason = "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth (CVE-2026-140230); fix only in tar 8.0.0 (major bump) — tar 8 is a breaking API rewrite (ESM-first, requires Node >=22) unsupported by the tar-7-pinned publish toolchain (lerna/pacote/node-gyp/cacache); resolved via root resolutions **/tar 7.5.24; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+reason = "node-tar DoS via unbounded memory allocation bypassing maxDecompressionRatio (zstd decompression bomb, CVE-2026-140229); fix only in tar 8.0.0 (major bump) — tar 8 is a breaking API rewrite (ESM-first) unsupported by the tar-7-pinned publish toolchain (lerna/pacote/node-gyp/cacache); resolved via root resolutions **/tar 7.5.24; transitive via lerna/node-gyp/cacache — dev-time tooling only, no published @bitgo/* package depends on tar; extracted archives are trusted registry/toolchain downloads, never user-supplied. Re-evaluate on 2027-01-15: drop this exclusion if a 7.x patch ships or the dev toolchain moves to tar 8"

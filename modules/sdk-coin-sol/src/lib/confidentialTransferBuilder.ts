@@ -17,6 +17,7 @@ import {
   VerifyEqualityProof,
   VerifyPubkeyValidity,
   VerifyRangeProof,
+  VerifyRangeProofU64,
   VerifyValidityProof,
 } from './iface';
 import { compileTransactionMessage } from './serialization/compileTransactionMessage';
@@ -25,6 +26,57 @@ import { serializeWireTransaction } from './serialization/wire-transaction';
 import { solInstructionFactory } from './solInstructionFactory';
 import { buildAdvanceNonceAccountInstruction } from './v1TransactionBuilder';
 import assert from 'assert';
+
+/** Range-proof payload sizes the KMS returns, in bytes. */
+const RANGE_PROOF_LENGTH_BY_WIDTH = { u64: 936, u128: 1000 } as const;
+
+type RangeProofWidth = keyof typeof RANGE_PROOF_LENGTH_BY_WIDTH;
+
+/** The CT instructions that consume a range proof — the members carrying the offset. */
+type RangeProofConsumerInstruction = Extract<InstructionParams, { params: { rangeProofInstructionOffset: number } }>;
+
+/**
+ * Range-proof width each consumer requires: Withdraw verifies a BatchedRangeProofU64
+ * (disc 6), Transfer a BatchedRangeProofU128 (disc 7).
+ *
+ * `satisfies` makes this exhaustive over {@link RangeProofConsumerInstruction}: an op that
+ * carries `rangeProofInstructionOffset` without a width here (e.g. a fee-bearing
+ * withdraw) fails to compile instead of silently keeping the U128 discriminator on the
+ * wire. A new consumer must also be added to {@link rangeProofOffset}.
+ */
+const RANGE_PROOF_WIDTH_BY_CONSUMER = {
+  [InstructionBuilderTypes.ConfidentialWithdraw]: 'u64',
+  [InstructionBuilderTypes.ConfidentialTransfer]: 'u128',
+} satisfies Record<RangeProofConsumerInstruction['type'], RangeProofWidth>;
+
+/** Narrows to a CT instruction that carries `rangeProofInstructionOffset`. */
+function isRangeProofConsumer(instruction: InstructionParams): instruction is RangeProofConsumerInstruction {
+  return instruction.type in RANGE_PROOF_WIDTH_BY_CONSUMER;
+}
+
+/** Relative offset to the range proof verification of a CT instruction (0 = context state). */
+function rangeProofOffset(instruction: RangeProofConsumerInstruction): number {
+  switch (instruction.type) {
+    case InstructionBuilderTypes.ConfidentialWithdraw:
+    case InstructionBuilderTypes.ConfidentialTransfer:
+      return instruction.params.rangeProofInstructionOffset;
+    default: {
+      // Exhaustiveness: a new CT op carrying `rangeProofInstructionOffset` is a non-`never`
+      // type here, so it cannot ship until it also states where its proof lives.
+      const unhandled: never = instruction;
+      throw new BuildTransactionError(`Unhandled range proof consumer: ${JSON.stringify(unhandled)}`);
+    }
+  }
+}
+
+function isRangeProofInstruction(
+  instruction: InstructionParams
+): instruction is VerifyRangeProof | VerifyRangeProofU64 {
+  return (
+    instruction.type === InstructionBuilderTypes.VerifyRangeProof ||
+    instruction.type === InstructionBuilderTypes.VerifyRangeProofU64
+  );
+}
 
 /**
  * Builder for Token-2022 confidential transfer transactions.
@@ -126,6 +178,7 @@ export class ConfidentialTransferBuilder extends TransactionBuilder {
         case InstructionBuilderTypes.VerifyEqualityProof:
         case InstructionBuilderTypes.VerifyValidityProof:
         case InstructionBuilderTypes.VerifyRangeProof:
+        case InstructionBuilderTypes.VerifyRangeProofU64:
           this._ctInstructions.push(instruction);
           break;
         default:
@@ -293,6 +346,15 @@ export class ConfidentialTransferBuilder extends TransactionBuilder {
 
   /**
    * Add a VerifyBatchedRangeProofU128 proof instruction (used with Transfer).
+   *
+   * Withdraw's U64 range proof is selected automatically when it verifies a
+   * {@link confidentialWithdraw} inline proof; use {@link verifyRangeProofU64}
+   * directly only for a pre-verified (context state) withdraw proof, which is
+   * built in its own transaction.
+   *
+   * The consuming CT instruction wins: an inline proof added here is re-typed to the
+   * width its consumer's `rangeProofInstructionOffset` requires, and a proof whose
+   * byte length disagrees with that width throws instead of reaching the wire.
    */
   verifyRangeProof(params: VerifyRangeProof['params']): this {
     this._ctInstructions.push({
@@ -300,6 +362,93 @@ export class ConfidentialTransferBuilder extends TransactionBuilder {
       params,
     });
     return this;
+  }
+
+  /**
+   * Add a VerifyBatchedRangeProofU64 proof instruction (used with Withdraw).
+   *
+   * The KMS returns a 936-byte proof for a withdraw, and the on-chain program
+   * rejects it under Transfer's U128 discriminator.
+   *
+   * The consuming CT instruction wins: an inline proof added here is re-typed to the
+   * width its consumer's `rangeProofInstructionOffset` requires, and a proof whose
+   * byte length disagrees with that width throws instead of reaching the wire.
+   */
+  verifyRangeProofU64(params: VerifyRangeProofU64['params']): this {
+    this._ctInstructions.push({
+      type: InstructionBuilderTypes.VerifyRangeProofU64,
+      params,
+    });
+    return this;
+  }
+
+  /**
+   * Assign each inline range proof verification the width of the CT instruction
+   * that consumes it: Withdraw verifies a BatchedRangeProofU64 (disc 6, 936-byte
+   * proof), Transfer verifies a BatchedRangeProofU128 (disc 7, 1000-byte proof).
+   *
+   * SPL locates the proof at `currentIndex + rangeProofInstructionOffset`, so the
+   * width is applied to exactly the instruction the consumer points at. A
+   * pre-verified proof (offset 0, context state) lives in another transaction, and
+   * a transaction that carries no inline proof at all (a single-instruction layout
+   * build) has nothing to resolve — both are left as the caller built them.
+   *
+   * Fails closed otherwise: a consumer whose offset does not land on a range proof,
+   * a proof whose byte length does not match its width, and one proof consumed at
+   * two different widths are build errors rather than a silently invalid wire.
+   */
+  private resolveRangeProofWidths(instructions: InstructionParams[]): InstructionParams[] {
+    const resolved = [...instructions];
+    const widths = new Map<number, RangeProofWidth>();
+
+    resolved.forEach((instruction, index) => {
+      if (!isRangeProofConsumer(instruction)) {
+        return;
+      }
+      const width = RANGE_PROOF_WIDTH_BY_CONSUMER[instruction.type];
+      const offset = rangeProofOffset(instruction);
+      // Offset 0 consumes a context-state proof verified in its own transaction.
+      if (!offset) {
+        return;
+      }
+
+      const proofIndex = index + offset;
+      const proof = resolved[proofIndex];
+      if (!proof || !isRangeProofInstruction(proof)) {
+        if (!resolved.some(isRangeProofInstruction)) {
+          return;
+        }
+        throw new BuildTransactionError(
+          `${instruction.type} at instruction ${index} resolves its range proof to instruction ${proofIndex}, ` +
+            'which is not a range proof verification instruction'
+        );
+      }
+
+      const resolvedWidth = widths.get(proofIndex);
+      if (resolvedWidth && resolvedWidth !== width) {
+        throw new BuildTransactionError(
+          `Range proof at instruction ${proofIndex} is consumed at both ${resolvedWidth} and ${width} width`
+        );
+      }
+      widths.set(proofIndex, width);
+
+      if (proof.params.proofData) {
+        const proofLength = Buffer.from(proof.params.proofData, 'hex').length;
+        const expectedLength = RANGE_PROOF_LENGTH_BY_WIDTH[width];
+        if (proofLength !== expectedLength) {
+          throw new BuildTransactionError(
+            `Range proof at instruction ${proofIndex} is ${proofLength} bytes but ${instruction.type} requires ` +
+              `a ${expectedLength}-byte proof`
+          );
+        }
+      }
+
+      resolved[proofIndex] = {
+        type: width === 'u64' ? InstructionBuilderTypes.VerifyRangeProofU64 : InstructionBuilderTypes.VerifyRangeProof,
+        params: proof.params,
+      };
+    });
+    return resolved;
   }
 
   /** @inheritdoc */
@@ -310,6 +459,7 @@ export class ConfidentialTransferBuilder extends TransactionBuilder {
       return this.buildV1();
     }
 
+    this._ctInstructions = this.resolveRangeProofWidths(this._ctInstructions);
     this._instructionsData = [...this._ctInstructions];
 
     return await super.buildImplementation();
@@ -337,6 +487,7 @@ export class ConfidentialTransferBuilder extends TransactionBuilder {
       ...this._ctInstructions.filter((i) => i.type === InstructionBuilderTypes.ApplyPendingBalance),
       ...this._ctInstructions.filter((i) => i.type !== InstructionBuilderTypes.ApplyPendingBalance),
     ];
+    this._ctInstructions = this.resolveRangeProofWidths(this._ctInstructions);
 
     const instructions: TransactionInstruction[] = [];
 

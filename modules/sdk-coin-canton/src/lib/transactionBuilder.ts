@@ -78,7 +78,10 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
     if (!rawTransaction || !this._transaction.prepareCommand) {
       throw new BuildTransactionError('invalid raw transaction');
     }
-    const localHash = await utils.computeHashFromPrepareSubmissionResponse(rawTransaction);
+    const localHash = await utils.computeHashFromPrepareSubmissionResponse(
+      rawTransaction,
+      this._transaction.prepareCommand.hashingSchemeVersion
+    );
     if (localHash !== this._transaction.prepareCommand.preparedTransactionHash) {
       throw new BuildTransactionError('invalid raw transaction, hash not matching');
     }
@@ -90,7 +93,8 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
       return;
     }
     const localHash = await utils.computeHashFromPrepareSubmissionResponse(
-      transaction.prepareCommand.preparedTransaction
+      transaction.prepareCommand.preparedTransaction,
+      transaction.prepareCommand.hashingSchemeVersion
     );
     if (localHash !== transaction.prepareCommand.preparedTransactionHash) {
       throw new BuildTransactionError('invalid transaction');

@@ -46,6 +46,8 @@ COPY --from=builder /tmp/bitgo/modules/express /var/bitgo-express/
 
 #COPY_START
 COPY --from=builder /tmp/bitgo/modules/abstract-lightning /var/modules/abstract-lightning/
+COPY --from=builder /tmp/bitgo/modules/sdk-api /var/modules/sdk-api/
+COPY --from=builder /tmp/bitgo/modules/argon2 /var/modules/argon2/
 COPY --from=builder /tmp/bitgo/modules/sdk-core /var/modules/sdk-core/
 COPY --from=builder /tmp/bitgo/modules/sdk-lib-mpc /var/modules/sdk-lib-mpc/
 COPY --from=builder /tmp/bitgo/modules/sdk-opensslbytes /var/modules/sdk-opensslbytes/
@@ -56,14 +58,12 @@ COPY --from=builder /tmp/bitgo/modules/statics /var/modules/statics/
 COPY --from=builder /tmp/bitgo/modules/utxo-lib /var/modules/utxo-lib/
 COPY --from=builder /tmp/bitgo/modules/blake2b /var/modules/blake2b/
 COPY --from=builder /tmp/bitgo/modules/blake2b-wasm /var/modules/blake2b-wasm/
+COPY --from=builder /tmp/bitgo/modules/sdk-hmac /var/modules/sdk-hmac/
+COPY --from=builder /tmp/bitgo/modules/unspents /var/modules/unspents/
 COPY --from=builder /tmp/bitgo/modules/logger /var/modules/logger/
 COPY --from=builder /tmp/bitgo/modules/bitgo /var/modules/bitgo/
 COPY --from=builder /tmp/bitgo/modules/abstract-utxo /var/modules/abstract-utxo/
 COPY --from=builder /tmp/bitgo/modules/blockapis /var/modules/blockapis/
-COPY --from=builder /tmp/bitgo/modules/sdk-api /var/modules/sdk-api/
-COPY --from=builder /tmp/bitgo/modules/argon2 /var/modules/argon2/
-COPY --from=builder /tmp/bitgo/modules/sdk-hmac /var/modules/sdk-hmac/
-COPY --from=builder /tmp/bitgo/modules/unspents /var/modules/unspents/
 COPY --from=builder /tmp/bitgo/modules/utxo-core /var/modules/utxo-core/
 COPY --from=builder /tmp/bitgo/modules/utxo-descriptors /var/modules/utxo-descriptors/
 COPY --from=builder /tmp/bitgo/modules/utxo-ord /var/modules/utxo-ord/
@@ -152,6 +152,8 @@ COPY --from=builder /tmp/bitgo/modules/sdk-coin-xlm /var/modules/sdk-coin-xlm/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-zec /var/modules/sdk-coin-zec/
 
 RUN cd /var/modules/abstract-lightning && yarn link && \
+cd /var/modules/sdk-api && yarn link && \
+cd /var/modules/argon2 && yarn link && \
 cd /var/modules/sdk-core && yarn link && \
 cd /var/modules/sdk-lib-mpc && yarn link && \
 cd /var/modules/sdk-opensslbytes && yarn link && \
@@ -162,14 +164,12 @@ cd /var/modules/statics && yarn link && \
 cd /var/modules/utxo-lib && yarn link && \
 cd /var/modules/blake2b && yarn link && \
 cd /var/modules/blake2b-wasm && yarn link && \
+cd /var/modules/sdk-hmac && yarn link && \
+cd /var/modules/unspents && yarn link && \
 cd /var/modules/logger && yarn link && \
 cd /var/modules/bitgo && yarn link && \
 cd /var/modules/abstract-utxo && yarn link && \
 cd /var/modules/blockapis && yarn link && \
-cd /var/modules/sdk-api && yarn link && \
-cd /var/modules/argon2 && yarn link && \
-cd /var/modules/sdk-hmac && yarn link && \
-cd /var/modules/unspents && yarn link && \
 cd /var/modules/utxo-core && yarn link && \
 cd /var/modules/utxo-descriptors && yarn link && \
 cd /var/modules/utxo-ord && yarn link && \
@@ -261,6 +261,8 @@ cd /var/modules/sdk-coin-zec && yarn link
 #LINK_START
 RUN cd /var/bitgo-express && \
     yarn link @bitgo/abstract-lightning && \
+    yarn link @bitgo/sdk-api && \
+    yarn link @bitgo/argon2 && \
     yarn link @bitgo/sdk-core && \
     yarn link @bitgo/sdk-lib-mpc && \
     yarn link @bitgo/sdk-opensslbytes && \
@@ -271,14 +273,12 @@ RUN cd /var/bitgo-express && \
     yarn link @bitgo/utxo-lib && \
     yarn link @bitgo/blake2b && \
     yarn link @bitgo/blake2b-wasm && \
+    yarn link @bitgo/sdk-hmac && \
+    yarn link @bitgo/unspents && \
     yarn link @bitgo/logger && \
     yarn link bitgo && \
     yarn link @bitgo/abstract-utxo && \
     yarn link @bitgo/blockapis && \
-    yarn link @bitgo/sdk-api && \
-    yarn link @bitgo/argon2 && \
-    yarn link @bitgo/sdk-hmac && \
-    yarn link @bitgo/unspents && \
     yarn link @bitgo/utxo-core && \
     yarn link @bitgo/utxo-descriptors && \
     yarn link @bitgo/utxo-ord && \
