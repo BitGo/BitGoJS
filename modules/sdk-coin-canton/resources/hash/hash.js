@@ -2,7 +2,6 @@
 // TODO: https://bitgoinc.atlassian.net/browse/COIN-6016
 const PREPARED_TRANSACTION_HASH_PURPOSE = Uint8Array.from([0x00, 0x00, 0x00, 0x30]);
 const NODE_ENCODING_VERSION = Uint8Array.from([0x01]);
-const HASHING_SCHEME_VERSION = Uint8Array.from([2]);
 async function sha256(message) {
   const msg = typeof message === 'string' ? new TextEncoder().encode(message) : message;
   return crypto.subtle.digest('SHA-256', new Uint8Array(msg)).then((hash) => new Uint8Array(hash));
@@ -286,13 +285,36 @@ async function hashMetadata(metadata) {
   const hash = await sha256(await mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, await encodeMetadata(metadata)));
   return hash;
 }
-async function encodePreparedTransaction(preparedTransaction) {
+/**
+ * Maps a Canton prepare-response `hashingSchemeVersion` string to its wire-format byte.
+ * Defaults to scheme V2 for backwards compatibility with responses that omit the field.
+ * @param {String} hashingSchemeVersion value like 'HASHING_SCHEME_VERSION_V3'
+ * @returns {Uint8Array} single-byte scheme version
+ */
+function schemeVersionByte(hashingSchemeVersion) {
+  switch (hashingSchemeVersion) {
+    case 'HASHING_SCHEME_VERSION_V3':
+      return Uint8Array.from([3]);
+    case 'HASHING_SCHEME_VERSION_V2':
+    case undefined:
+    case '':
+      return Uint8Array.from([2]);
+    default:
+      throw new Error(`unsupported hashing scheme version: ${hashingSchemeVersion}`);
+  }
+}
+async function encodePreparedTransaction(preparedTransaction, hashingSchemeVersion) {
   const nodesDict = createNodesDict(preparedTransaction);
   const transactionHash = await hashTransaction(preparedTransaction.transaction, nodesDict);
   const metadataHash = await hashMetadata(preparedTransaction.metadata);
-  return mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, HASHING_SCHEME_VERSION, transactionHash, metadataHash);
+  return mkByteArray(
+    PREPARED_TRANSACTION_HASH_PURPOSE,
+    schemeVersionByte(hashingSchemeVersion),
+    transactionHash,
+    metadataHash
+  );
 }
-async function computePreparedTransaction(preparedTransaction) {
-  return sha256(await encodePreparedTransaction(preparedTransaction));
+async function computePreparedTransaction(preparedTransaction, hashingSchemeVersion) {
+  return sha256(await encodePreparedTransaction(preparedTransaction, hashingSchemeVersion));
 }
 module.exports.computePreparedTransaction = computePreparedTransaction;

@@ -281,6 +281,36 @@ describe('Canton Util', function () {
       should.exist(computedHash);
       assert.strictEqual(computedHash, PrepareSubmissionResponse.preparedTransactionHash);
     });
+
+    it('should produce the same hash as the V2 fixture when the scheme version is omitted', async function () {
+      const computedHash = await utils.computeHashFromPrepareSubmissionResponse(
+        PrepareSubmissionResponse.preparedTransaction,
+        undefined
+      );
+      assert.strictEqual(computedHash, PrepareSubmissionResponse.preparedTransactionHash);
+    });
+
+    it('should compute a different hash when the prepare response declares scheme V3', async function () {
+      const v2Hash = await utils.computeHashFromPrepareSubmissionResponse(
+        PrepareSubmissionResponse.preparedTransaction
+      );
+      const v3Hash = await utils.computeHashFromPrepareSubmissionResponse(
+        PrepareSubmissionResponse.preparedTransaction,
+        'HASHING_SCHEME_VERSION_V3'
+      );
+      should.exist(v3Hash);
+      assert.notStrictEqual(v3Hash, v2Hash);
+    });
+
+    it('should reject an unsupported hashing scheme version', async function () {
+      await assert.rejects(
+        utils.computeHashFromPrepareSubmissionResponse(
+          PrepareSubmissionResponse.preparedTransaction,
+          'HASHING_SCHEME_VERSION_V4'
+        ),
+        /unsupported hashing scheme version/
+      );
+    });
   });
 
   describe('Check if the address is valid', function () {
