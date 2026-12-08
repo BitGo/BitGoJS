@@ -15,6 +15,10 @@ export interface TransactionExplanation extends BaseTransactionExplanation {
   broadridge?: BroadridgeProtocolDescriptor;
   broadridgeAllocationRequestData?: BroadridgeAllocationRequestData;
   broadridgeSettlementAuthorizationData?: BroadridgeSettlementAuthorizationData;
+  /** Contract id of the allocation request the transaction acts on (e.g. a rejected parked request). */
+  allocationRequestCid?: string;
+  /** Parked (standing, no-leg) allocation request classification, when the transaction acts on one. */
+  parkedAllocationRequestData?: ParkedAllocationRequestData;
 }
 export interface CantonCommandExplain {
   kind: CantonCommandKind;
@@ -44,6 +48,13 @@ export interface TxData {
   token?: string;
   cantonCommand?: CantonCommandExplain;
   broadridge?: BroadridgeProtocolDescriptor;
+  /**
+   * Contract id of the allocation request the transaction acts on (e.g. the ParkedAllocationRequestV2
+   * rejected by an AllocationReject). Absent for transactions that do not act on a request contract.
+   */
+  allocationRequestCid?: string;
+  /** Parked (standing, no-leg) allocation request classification, when the transaction acts on one. */
+  parkedAllocationRequestData?: ParkedAllocationRequestData;
 }
 export interface PreparedTxnParsedInfo {
   sender: string;
@@ -53,6 +64,23 @@ export interface PreparedTxnParsedInfo {
   token?: string;
   broadridgeAllocationRequestData?: BroadridgeAllocationRequestData;
   broadridgeSettlementAuthorizationData?: BroadridgeSettlementAuthorizationData;
+  allocationRequestCid?: string;
+  parkedAllocationRequestData?: ParkedAllocationRequestData;
+}
+
+/**
+ * Classification of a Temple ParkedAllocationRequest(V2) that a transaction acts on.
+ * A parked request is a standing (no-leg, funding-map) allocation: the user parks funds and the
+ * transaction is a rejection of that request. The ledger `AllocationRequest_Accept` choice is a
+ * different (non-parked) flow and is intentionally not modelled here.
+ */
+export interface ParkedAllocationRequestData {
+  /** Contract id of the ParkedAllocationRequest(V2) that was acted on. */
+  requestCid: string;
+  /** Parties that acted on the request (ledger acting parties). */
+  actors: string[];
+  /** Lifecycle status of the parked request after this transaction. */
+  status: 'rejected';
 }
 
 export interface PreparedTransferInfo {
@@ -349,14 +377,36 @@ export interface CantonAllocationAllocateRequest {
   operatorId: string;
   contractId?: string;
   tradeId: string;
-  transferLegId: string;
-  allocateBefore: string;
-  settleBefore: string;
-  receiverPartyId: string;
+  /** Transfer leg id. Required unless `allocationShape` is 'standing'. */
+  transferLegId?: string;
+  /** Allocation deadline (ISO 8601). Required unless `allocationShape` is 'standing'. */
+  allocateBefore?: string;
+  /** Settlement deadline (ISO 8601). Required unless `allocationShape` is 'standing'. */
+  settleBefore?: string;
+  /** Settlement counterparty. Required unless `allocationShape` is 'standing'. */
+  receiverPartyId?: string;
   senderPartyId: string;
   comment?: string;
   /** 'receive' marks an unfunded, receive-only V2 allocation (amount 0, nothing locked). Absent means send. */
   allocationRole?: 'send' | 'receive';
+  /**
+   * 'standing' marks a Temple ParkedAllocationRequestV2 acceptance: a no-leg (transferLegSides = [])
+   * allocation that locks the funding map and has no counterparty. Mutually exclusive with the
+   * leg-based fields above (transferLegId, allocateBefore, settleBefore, receiverPartyId).
+   */
+  allocationShape?: 'standing';
+  /** Standing shape: instrument id (admin-prefixed key) -> funding amount, as written in nextIterationFunding. */
+  nextIterationFunding?: Record<string, string>;
+  /** Standing shape: instrument admin party for the funding map. */
+  admin?: string;
+  /** Standing shape: whether the allocation is committed on creation (Temple parks uncommitted). */
+  committed?: boolean;
+  /** Standing shape: settlement deadline (ISO 8601). */
+  settleAt?: string;
+  /** Standing shape: request creation timestamp (ISO 8601). */
+  requestedAt?: string;
+  /** Standing shape: holdings the user explicitly selects to fund the allocation. */
+  inputHoldingCids?: string[];
 }
 
 /**

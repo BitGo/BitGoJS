@@ -25,6 +25,13 @@ export class AllocationAllocateBuilder extends TransactionBuilder {
   private _senderPartyId: string;
   private _comment?: string;
   private _allocationRole: 'send' | 'receive' = 'send';
+  private _allocationShape: 'legs' | 'standing' = 'legs';
+  private _nextIterationFunding?: Record<string, string>;
+  private _admin?: string;
+  private _committed?: boolean;
+  private _settleAt?: string;
+  private _requestedAt?: string;
+  private _inputHoldingCids?: string[];
 
   constructor(_coinConfig: Readonly<CoinConfig>) {
     super(_coinConfig);
@@ -86,6 +93,117 @@ export class AllocationAllocateBuilder extends TransactionBuilder {
       throw new Error("allocationRole must be 'send' or 'receive'");
     }
     this._allocationRole = role;
+    return this;
+  }
+
+  /**
+   * Marks this as a standing (Temple ParkedAllocationRequestV2) allocation.
+   *
+   * A standing allocation has no transfer legs and no counterparty: the user parks funds by locking
+   * them per the `nextIterationFunding` map. Call before `amount()` so a zero amount is rejected the
+   * same way it is for a send allocation.
+   *
+   * @param shape - only 'standing' is currently supported
+   * @returns The current builder instance for chaining.
+   */
+  allocationShape(shape: 'standing'): this {
+    if (shape !== 'standing') {
+      throw new Error("allocationShape must be 'standing'");
+    }
+    this._allocationShape = shape;
+    return this;
+  }
+
+  /**
+   * Sets the standing allocation's funding map (instrument id -> amount).
+   * @param funding - non-empty map of instrument ids to positive amounts
+   * @returns The current builder instance for chaining.
+   * @throws Error if the map is empty, an instrument id is blank, or an amount is not positive.
+   */
+  nextIterationFunding(funding: Record<string, string>): this {
+    const entries = Object.entries(funding ?? {});
+    if (entries.length === 0) {
+      throw new Error('nextIterationFunding must be a non-empty map');
+    }
+    for (const [instrumentId, value] of entries) {
+      if (!instrumentId.trim()) {
+        throw new Error('nextIterationFunding instrument ids must be non-empty');
+      }
+      if (!(Number(value) > 0)) {
+        throw new Error('nextIterationFunding amounts must be positive');
+      }
+    }
+    this._nextIterationFunding = { ...funding };
+    return this;
+  }
+
+  /**
+   * Sets the instrument admin party for a standing allocation's funding map.
+   * @param admin - admin party id
+   * @returns The current builder instance for chaining.
+   * @throws Error if admin is empty.
+   */
+  admin(admin: string): this {
+    if (!admin || !admin.trim()) {
+      throw new Error('admin must be a non-empty string');
+    }
+    this._admin = admin.trim();
+    return this;
+  }
+
+  /**
+   * Sets whether the standing allocation is committed on creation. Temple parks uncommitted requests.
+   * @param committed - committed flag
+   * @returns The current builder instance for chaining.
+   */
+  committed(committed: boolean): this {
+    this._committed = committed;
+    return this;
+  }
+
+  /**
+   * Sets the standing allocation's settlement deadline (ISO 8601).
+   * @param deadline - settlement deadline
+   * @returns The current builder instance for chaining.
+   * @throws Error if deadline is empty.
+   */
+  settleAt(deadline: string): this {
+    if (!deadline || !deadline.trim()) {
+      throw new Error('settleAt must be a non-empty string');
+    }
+    this._settleAt = deadline.trim();
+    return this;
+  }
+
+  /**
+   * Sets the standing allocation's request timestamp (ISO 8601).
+   * @param requestedAt - request timestamp
+   * @returns The current builder instance for chaining.
+   * @throws Error if requestedAt is empty.
+   */
+  requestedAt(requestedAt: string): this {
+    if (!requestedAt || !requestedAt.trim()) {
+      throw new Error('requestedAt must be a non-empty string');
+    }
+    this._requestedAt = requestedAt.trim();
+    return this;
+  }
+
+  /**
+   * Sets the holdings the user explicitly selects to fund a standing allocation.
+   * @param cids - holding contract ids, or null to let the operator select
+   * @returns The current builder instance for chaining.
+   * @throws Error if any contract id is empty.
+   */
+  inputHoldingCids(cids: string[] | null): this {
+    if (cids === null) {
+      this._inputHoldingCids = undefined;
+      return this;
+    }
+    if (!Array.isArray(cids) || cids.some((cid) => !cid || !cid.trim())) {
+      throw new Error('inputHoldingCids must be a list of non-empty contract ids');
+    }
+    this._inputHoldingCids = [...cids];
     return this;
   }
 
@@ -249,6 +367,26 @@ export class AllocationAllocateBuilder extends TransactionBuilder {
    */
   toRequestObject(): CantonAllocationAllocateRequest {
     this.validate();
+    if (this._allocationShape === 'standing') {
+      const standing: CantonAllocationAllocateRequest = {
+        commandId: this._commandId,
+        amount: this._amount,
+        token: this._token,
+        operatorId: this._operatorId,
+        ...(this._contractId !== null && this._contractId !== undefined && { contractId: this._contractId }),
+        tradeId: this._tradeId,
+        senderPartyId: this._senderPartyId,
+        allocationShape: 'standing',
+        nextIterationFunding: this._nextIterationFunding as Record<string, string>,
+      };
+      if (this._admin !== undefined) standing.admin = this._admin;
+      if (this._committed !== undefined) standing.committed = this._committed;
+      if (this._settleAt !== undefined) standing.settleAt = this._settleAt;
+      if (this._requestedAt !== undefined) standing.requestedAt = this._requestedAt;
+      if (this._inputHoldingCids !== undefined) standing.inputHoldingCids = this._inputHoldingCids;
+      if (this._comment !== undefined) standing.comment = this._comment;
+      return standing;
+    }
     const result: CantonAllocationAllocateRequest = {
       commandId: this._commandId,
       amount: this._amount,
@@ -285,10 +423,15 @@ export class AllocationAllocateBuilder extends TransactionBuilder {
     if (!this._operatorId) throw new Error('operatorId is missing');
     if (this._contractId === undefined) throw new Error('contractId is missing');
     if (!this._tradeId) throw new Error('tradeId is missing');
+    if (!this._senderPartyId) throw new Error('senderPartyId is missing');
+    if (this._allocationShape === 'standing') {
+      // A standing allocation has no transfer legs and no counterparty: the funding map replaces them.
+      if (!this._nextIterationFunding) throw new Error('nextIterationFunding is missing');
+      return;
+    }
     if (!this._transferLegId) throw new Error('transferLegId is missing');
     if (!this._allocateBefore) throw new Error('allocateBefore is missing');
     if (!this._settleBefore) throw new Error('settleBefore is missing');
     if (!this._receiverPartyId) throw new Error('receiverPartyId is missing');
-    if (!this._senderPartyId) throw new Error('senderPartyId is missing');
   }
 }
