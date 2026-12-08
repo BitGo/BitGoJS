@@ -7,7 +7,7 @@
  * the keycard (creation) password and reducing MPC signing shares to their keycard subset.
  */
 import * as t from 'io-ts';
-import type { RootKeyType } from '@bitgo/public-types';
+import type { MultisigRootKeyType, RootKeyType } from '@bitgo/public-types';
 import { DklsTypes, MPSTypes } from '@bitgo/sdk-lib-mpc';
 import { BitGoBase } from '../bitgoBase';
 import { IncorrectPasswordError } from '../errors';
@@ -88,8 +88,16 @@ export type RequestKeycardAccessResult =
 /** The safe's root triplets, keyed by rootKeyType. Any non-empty subset of the four slots. */
 export type SafeKeychainRoots = Partial<Record<RootKeyType, KeychainsTriplet>>;
 
-/** Material claimed from POST /safes/:safeId/keycard (WCN-3921 route contract). */
-export type SafeKeycardMaterial = { roots: SafeKeychainRoots; passcodeEncryptionCode?: string };
+/**
+ * Material claimed from POST /safes/:safeId/keycard (WCN-3921 route contract), plus the safe's
+ * declared external backup slots (`SafeData.externalBackupSlots`). Pass `externalBackupSlots` on to
+ * `generateSafeQrData` so Box B prints those slots' backup public keys.
+ */
+export type SafeKeycardMaterial = {
+  roots: SafeKeychainRoots;
+  passcodeEncryptionCode?: string;
+  externalBackupSlots?: MultisigRootKeyType[];
+};
 
 /**
  * Thrown by {@link buildSafeKeycardRoots} when a backup root opens with the current password but
@@ -149,16 +157,29 @@ class SafeKeycardRootBuilder {
   }
 
   /** Multisig: re-encrypt the user envelope; copy the backup envelope byte-identical. */
-  async buildMultisigSlot(slot: RootKeyType, triplet: KeychainsTriplet): Promise<KeychainsTriplet> {
+  async buildMultisigSlot(
+    slot: RootKeyType,
+    triplet: KeychainsTriplet,
+    externalBackup: boolean
+  ): Promise<KeychainsTriplet> {
     const { userKeychain, backupKeychain, bitgoKeychain } = triplet;
     if (!userKeychain.encryptedPrv) {
       throw new Error(`safe ${slot} user root is missing encryptedPrv`);
     }
-    // A pub-only backup keychain is a caller-supplied (BYOK) root or one held by a KRS provider
-    // (provider/keyId present): there is no backup envelope to verify the keycard passphrase
-    // against, and nothing to re-encrypt — it passes through untouched, provider fields included.
-    // A local backup always carries its envelope.
-    if (backupKeychain.encryptedPrv) {
+    // The safe's declaration, not a missing envelope, decides external vs local (as WP does): a local
+    // backup that lost its envelope must fail, or the keycard has no recoverable backup. A declared
+    // external root (BYOK, or held by a KRS provider, provider fields included) passes through untouched.
+    if (externalBackup) {
+      if (!backupKeychain.pub) {
+        throw new Error(`safe ${slot} backup root is declared external but has no pub`);
+      }
+      if (backupKeychain.encryptedPrv) {
+        throw new Error(`safe ${slot} backup root is declared external but carries encryptedPrv`);
+      }
+    } else {
+      if (!backupKeychain.encryptedPrv) {
+        throw new Error(`safe ${slot} backup root is missing encryptedPrv (not declared in externalBackupSlots)`);
+      }
       await this.verifyKeycardPassphrase(backupKeychain.encryptedPrv, slot);
     }
     const userPrv = await this.decryptUser(userKeychain.encryptedPrv, slot);
@@ -293,8 +314,13 @@ const isTriplet = (value: KeychainsTriplet | null | undefined): value is Keychai
 /**
  * Assembles the per-slot keychain triplets a regenerated safe keycard carries, from claimed
  * material (or the triplets returned by `generateSafe`). Multisig user envelopes are re-encrypted
- * under the keycard password; multisig backup envelopes are copied byte-identical. MPC roots are
- * decrypted, reduced to the keycard subset (`reduceDklsKeyShare` / `reduceMpsKeyShare`), re-wrapped
+ * under the keycard password; multisig backup envelopes are copied byte-identical. Multisig backups
+ * are classified by `material.externalBackupSlots`: a declared slot must carry a `pub` and no
+ * `encryptedPrv` and passes through untouched; every other multisig backup must carry
+ * `encryptedPrv`. Building from `generateSafe` triplets for a BYOK safe, pass
+ * `externalBackupSlots: result.safe.externalBackupSlots`. Pass the same slots to
+ * `generateSafeQrData`. MPC roots are decrypted, reduced to the keycard subset
+ * (`reduceDklsKeyShare` / `reduceMpsKeyShare`), re-wrapped
  * into the versioned signing+VRF reduced envelope and encrypted as `reducedEncryptedPrv` — the
  * same form the creation ceremony stores. An MPC backup that already carries `reducedEncryptedPrv`
  * (the `generateSafe` shape) is copied as-is instead. Every copied backup is checked against
@@ -330,6 +356,7 @@ export async function buildSafeKeycardRoots(params: {
     throw new Error('safe keycard material carries no root slots');
   }
 
+  const externalSlots = new Set<RootKeyType>(material.externalBackupSlots ?? []);
   const builder = new SafeKeycardRootBuilder(bitgo, currentPassphrase, keycardPassphrase);
   try {
     const roots: SafeKeychainRoots = {};
@@ -338,7 +365,7 @@ export async function buildSafeKeycardRoots(params: {
       roots[slot] =
         slot === 'ecdsaMpc' || slot === 'eddsaMpc'
           ? await builder.buildMpcSlot(slot, triplet)
-          : await builder.buildMultisigSlot(slot, triplet);
+          : await builder.buildMultisigSlot(slot, triplet, externalSlots.has(slot));
     }
     return roots;
   } finally {

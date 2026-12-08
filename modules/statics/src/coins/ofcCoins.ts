@@ -832,6 +832,14 @@ export const ofcCoins = [
   tofc('b84e3f27-e521-4093-9616-fc92ba352cd9', 'ofctnear', 'Test Near', 24, UnderlyingAsset.NEAR, CoinKind.CRYPTO),
   tofc('457d1c4e-5bf7-442a-90c9-dfd590f30925', 'ofctbtc', 'Test Bitcoin', 8, UnderlyingAsset.BTC, CoinKind.CRYPTO),
   tofc('b4a75a39-3fd2-4866-aaed-75b969df1d98', 'ofctbtc4', 'Testnet4 Bitcoin', 8, UnderlyingAsset.BTC, CoinKind.CRYPTO),
+  tofc(
+    '93a718ba-a73b-4af9-ab6a-d6ace34d822c',
+    'ofctbtcsig',
+    'Test Public Signet Bitcoin',
+    8,
+    UnderlyingAsset.BTC,
+    CoinKind.CRYPTO
+  ),
   tofc('4bf9d3a3-04f7-4c48-9a26-12b36bbecfb7', 'ofctdot', 'Test Polkadot', 12, UnderlyingAsset.DOT, CoinKind.CRYPTO),
   tofc('e916ff23-7521-4046-9bea-b92788acc23b', 'ofcteth', 'Test Ether', 18, UnderlyingAsset.ETH, CoinKind.CRYPTO),
   tofc(
@@ -6852,6 +6860,7 @@ export const ofcCoins = [
   ofcSuiToken('e3682f3a-8ca6-4aad-b39b-908b2ad715f2', 'ofcsui:xmn', 'xMoney', 6, UnderlyingAsset['sui:xmn']),
   ofcSuiToken('20ccfd7a-00e6-4652-9f2c-2e2a1012db0b', 'ofcsui:xaum', 'Matrixdock Gold', 9, UnderlyingAsset['sui:xaum']),
   ofcSuiToken('046f2d3e-2863-4d7b-8d57-ef26c1dedd32', 'ofcsui:alkimi', 'Alkimi', 9, UnderlyingAsset['sui:alkimi']),
+  ofcSuiToken('0b803715-e160-4cf0-922c-aa1f20d0b664', 'ofcsui:hbtc', 'Hashi BTC', 8, UnderlyingAsset['sui:hbtc']),
   ofc('e54716f3-3df2-4e34-8094-9989a2843979', 'ofctempo', 'Tempo', 6, UnderlyingAsset.TEMPO, CoinKind.CRYPTO),
   tofc('1e3bf3f1-0ab3-4cb8-b002-1557d871a7c0', 'ofcttempo', 'Testnet Tempo', 6, UnderlyingAsset.TEMPO, CoinKind.CRYPTO),
   // Tempo mainnet OFC tokens

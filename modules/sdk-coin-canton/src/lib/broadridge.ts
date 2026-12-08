@@ -7,6 +7,7 @@ import {
   BroadridgeSettlementAuthorizationData,
   BroadridgeSettlementIdentity,
   CantonCommandInfo,
+  ParkedAllocationRequestData,
 } from './iface';
 
 const V1_ALLOCATION_MODULE = 'Broadridge.Token.Implementations.AllocationRequestImpl_v1';
@@ -23,6 +24,14 @@ export const BROADRIDGE_TEMPLATE_NAMES = {
   standingDelegation: 'StandingDelegationImpl_v1',
   settlementProposal: 'SettlementProposalImpl_v1',
   settlementAgreement: 'SettlementAgreementImpl_v1',
+} as const;
+
+/** Temple settlement module that hosts parked (standing) allocation requests. */
+export const TEMPLE_ALLOCATION_REQUEST_MODULE = 'Temple.Settlement.AllocationRequest';
+
+export const TEMPLE_TEMPLATE_NAMES = {
+  parkedAllocationRequestV1: 'ParkedAllocationRequest',
+  parkedAllocationRequestV2: 'ParkedAllocationRequestV2',
 } as const;
 
 export const BROADRIDGE_CHOICES = {
@@ -276,6 +285,42 @@ export function parseBroadridgeAllocationOutcome(
     actors: info.actingParties ?? [],
     ...(meta !== undefined ? { meta } : {}),
     status,
+  };
+}
+
+/** A Temple parked request is a standing (no-leg, funding-map) allocation request. */
+export function isTempleParkedAllocationTemplate(moduleName: string, entityName: string): boolean {
+  if (moduleName !== TEMPLE_ALLOCATION_REQUEST_MODULE) return false;
+  return (
+    entityName === TEMPLE_TEMPLATE_NAMES.parkedAllocationRequestV1 ||
+    entityName === TEMPLE_TEMPLATE_NAMES.parkedAllocationRequestV2
+  );
+}
+
+/**
+ * Classifies a Temple `ParkedAllocationRequest(V2)` action (sitting next to the Broadridge descriptor).
+ *
+ * The ledger exercises the Splice `AllocationRequestV2` interface (`AllocationRequest_Reject`) on the
+ * parked contract, so the template identity has to be supplied separately (`parkedTemplatePresent`)
+ * from the transaction's nodes: matching on the exercised node's template alone would also match
+ * Broadridge requests, which implement the same interface. The `AllocationRequest_Accept` choice
+ * belongs to a different, non-parked flow and is intentionally not modelled.
+ */
+export function parseParkedAllocationRequestData(input: {
+  /** Choice exercised on the request contract. */
+  choice?: string;
+  /** Contract id of the request that was acted on. */
+  contractId?: string;
+  /** Parties that acted on the request. */
+  actors?: string[];
+  /** True when the transaction contains a Temple `ParkedAllocationRequest(V2)` node. */
+  parkedTemplatePresent: boolean;
+}): ParkedAllocationRequestData | undefined {
+  if (!input.parkedTemplatePresent || input.choice !== BROADRIDGE_CHOICES.requestReject) return undefined;
+  return {
+    requestCid: input.contractId ?? '',
+    actors: input.actors ?? [],
+    status: 'rejected',
   };
 }
 

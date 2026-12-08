@@ -12,15 +12,20 @@ import {
   BroadridgeAllocationRequestData,
   BroadridgeSettlementAuthorizationData,
   CantonCommandInfo,
+  ParkedAllocationRequestData,
   PreparedTransaction as IPreparedTransaction,
   PreparedTransferInfo,
   PreparedTxnParsedInfo,
 } from './iface';
 import {
+  BROADRIDGE_CHOICES,
   broadridgeDescriptorFromCommand,
   parseBroadridgeAllocationOutcome,
   parseBroadridgeAllocationRequest,
   parseBroadridgeSettlementAuthorization,
+  parseParkedAllocationRequestData,
+  TEMPLE_ALLOCATION_REQUEST_MODULE,
+  TEMPLE_TEMPLATE_NAMES,
 } from './broadridge';
 import { RecordField, Value } from './resourcesInterface';
 
@@ -114,6 +119,10 @@ export class Utils implements BaseUtils {
     let instrumentAdmin: string | undefined;
     let broadridgeAllocationRequestData: BroadridgeAllocationRequestData | undefined;
     let broadridgeSettlementAuthorizationData: BroadridgeSettlementAuthorizationData | undefined;
+    let allocationRequestCid: string | undefined;
+    let parkedAllocationRequestData: ParkedAllocationRequestData | undefined;
+    let standingAllocation = false;
+    let parkedRejection = false;
 
     try {
       const commandInfo = this.extractCantonCommandInfo(rawData);
@@ -184,6 +193,42 @@ export class Utils implements BaseUtils {
         if (nt.oneofKind !== 'exercise') continue;
         if (nt.exercise.choiceId !== choiceId) continue;
         return nt.exercise.actingParties[0];
+      }
+      return undefined;
+    };
+
+    /** True when the transaction contains a create or exercise node for the given template. */
+    const hasTemplateNode = (moduleName: string, entityName: string): boolean => {
+      for (const node of nodes) {
+        const vn = node.versionedNode;
+        if (!vn || vn.oneofKind !== 'v1') continue;
+        const nt = vn.v1.nodeType;
+        const templateId =
+          nt.oneofKind === 'create'
+            ? nt.create.templateId
+            : nt.oneofKind === 'exercise'
+            ? nt.exercise.templateId
+            : undefined;
+        if (templateId?.moduleName === moduleName && templateId.entityName === entityName) return true;
+      }
+      return false;
+    };
+
+    /** Returns the first exercise node matching the given choiceId (contract id, acting parties, args). */
+    const findExerciseNode = (
+      choiceId: string
+    ): { contractId?: string; actingParties: string[]; fields?: RecordField[] } | undefined => {
+      for (const node of nodes) {
+        const vn = node.versionedNode;
+        if (!vn || vn.oneofKind !== 'v1') continue;
+        const nt = vn.v1.nodeType;
+        if (nt.oneofKind !== 'exercise' || nt.exercise.choiceId !== choiceId) continue;
+        const argSum = nt.exercise.chosenValue?.sum;
+        return {
+          contractId: nt.exercise.contractId,
+          actingParties: [...(nt.exercise.actingParties ?? [])],
+          fields: argSum?.oneofKind === 'record' ? argSum.record?.fields : undefined,
+        };
       }
       return undefined;
     };
@@ -409,10 +454,12 @@ export class Utils implements BaseUtils {
             const adminData = getField(allocationRecord, 'admin');
             if (adminData?.oneofKind === 'party') instrumentAdmin = adminData.party ?? '';
             const legsData = getField(allocationRecord, 'transferLegSides');
+            let hasLegs = false;
             if (legsData?.oneofKind === 'list') {
               const legRecords = (legsData.list?.elements ?? [])
                 .map((leg) => (leg.sum.oneofKind === 'record' ? leg.sum.record.fields : undefined))
                 .filter((fields): fields is RecordField[] => fields !== undefined);
+              hasLegs = legRecords.length > 0;
               const senderLeg = legRecords.find((leg) => getEnumConstructor(leg, 'side') === 'SenderSide');
               const leg = senderLeg ?? legRecords.find((leg) => getEnumConstructor(leg, 'side') === 'ReceiverSide');
               if (leg) {
@@ -432,6 +479,30 @@ export class Utils implements BaseUtils {
                 }
                 if (legAmount?.oneofKind === 'numeric') amount = legAmount.numeric ?? '';
                 if (legInstrumentId?.oneofKind === 'text') instrumentId = legInstrumentId.text ?? '';
+              }
+            }
+            if (!hasLegs) {
+              // Standing (Temple ParkedAllocationRequestV2): transferLegSides is empty, so there is no
+              // counterparty. The funding is the nextIterationFunding map (instrument id -> Decimal amount).
+              const fundingField = getField(allocationRecord, 'nextIterationFunding');
+              // The Daml field is an optional TextMap, so unwrap the optional before reading the map.
+              const fundingSum =
+                fundingField?.oneofKind === 'optional' ? fundingField.optional?.value?.sum : fundingField;
+              if (fundingSum?.oneofKind === 'textMap') {
+                const funding = (fundingSum.textMap?.entries ?? []).map((entry) => ({
+                  instrumentId: entry.key,
+                  amount: String(this.damlValueToJson(entry.value) ?? ''),
+                }));
+                if (funding.length > 1) {
+                  throw new Error('invalid transaction data: standing allocation funds multiple instruments');
+                }
+                if (funding.length === 1) {
+                  standingAllocation = true;
+                  sender = authorizerOwner ?? '';
+                  receiver = '';
+                  instrumentId = funding[0].instrumentId;
+                  amount = funding[0].amount;
+                }
               }
             }
           }
@@ -466,7 +537,8 @@ export class Utils implements BaseUtils {
           }
         }
         // Fallback: if DvpLegAllocation is absent, use the operator as receiver
-        if (!receiver) {
+        // (a standing allocation has no counterparty, so its receiver stays empty)
+        if (!receiver && !standingAllocation) {
           const allocateFields = findExerciseNodeFields('AllocationFactory_Allocate');
           if (allocateFields) {
             const adminData = getField(allocateFields, 'expectedAdmin');
@@ -511,6 +583,31 @@ export class Utils implements BaseUtils {
                   }
                 }
               }
+            }
+          }
+        } else {
+          // Parked (standing) request rejection: the user exercises the Splice AllocationRequestV2
+          // interface choice `AllocationRequest_Reject` on the Temple ParkedAllocationRequestV2
+          // contract. Nothing is transferred — the rejected request's holdings stay with the user —
+          // so the rejection carries no receiver and no amount.
+          const rejectExercise = findExerciseNode(BROADRIDGE_CHOICES.requestReject);
+          if (rejectExercise) {
+            const parkedTemplatePresent = [
+              TEMPLE_TEMPLATE_NAMES.parkedAllocationRequestV1,
+              TEMPLE_TEMPLATE_NAMES.parkedAllocationRequestV2,
+            ].some((entityName) => hasTemplateNode(TEMPLE_ALLOCATION_REQUEST_MODULE, entityName));
+            parkedAllocationRequestData = parseParkedAllocationRequestData({
+              choice: BROADRIDGE_CHOICES.requestReject,
+              contractId: rejectExercise.contractId,
+              actors: rejectExercise.actingParties,
+              parkedTemplatePresent,
+            });
+            if (parkedAllocationRequestData) {
+              parkedRejection = true;
+              allocationRequestCid = rejectExercise.contractId;
+              sender = rejectExercise.actingParties[0] ?? '';
+              receiver = '';
+              amount = '0';
             }
           }
         }
@@ -657,12 +754,17 @@ export class Utils implements BaseUtils {
         amount: amount ? this.convertAmountToLowestUnit(new BigNumber(amount)) : '0',
         broadridgeAllocationRequestData,
         broadridgeSettlementAuthorizationData,
+        ...(allocationRequestCid ? { allocationRequestCid } : {}),
+        ...(parkedAllocationRequestData ? { parkedAllocationRequestData } : {}),
       };
     }
-    if (!sender || !receiver || !amount) {
+    // A standing allocation and a parked rejection legitimately have no receiver: nothing is
+    // transferred to a counterparty, so only sender and amount are required for those shapes.
+    const receiverOptional = standingAllocation || parkedRejection;
+    if (!sender || (!receiver && !receiverOptional) || !amount) {
       const missingFields: string[] = [];
       if (!sender) missingFields.push('sender');
-      if (!receiver) missingFields.push('receiver');
+      if (!receiver && !receiverOptional) missingFields.push('receiver');
       if (!amount) missingFields.push('amount');
       throw new Error(`invalid transaction data: missing ${missingFields.join(', ')}`);
     }
@@ -678,6 +780,12 @@ export class Utils implements BaseUtils {
     // Native Canton Coin carries no token: the transaction falls back to the base coin.
     if (instrumentId && instrumentAdmin && !this.isNativeInstrument(instrumentAdmin, instrumentId)) {
       parsedData.token = this.findTokenNameByContractAddress(`${instrumentAdmin}:${instrumentId}`);
+    }
+    if (allocationRequestCid) {
+      parsedData.allocationRequestCid = allocationRequestCid;
+    }
+    if (parkedAllocationRequestData) {
+      parsedData.parkedAllocationRequestData = parkedAllocationRequestData;
     }
     return parsedData;
   }

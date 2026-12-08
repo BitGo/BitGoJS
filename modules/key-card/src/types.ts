@@ -83,7 +83,8 @@ export interface GenerateSafeQrDataParams extends GenerateQrDataCoinParams {
   roots: Partial<Record<SafeRootKeyType, KeychainsTriplet>>;
   // The safe's declared external backup slots (`SafeData.externalBackupSlots`). For these slots Box B
   // carries the backup root public key instead of an encrypted private key. Omit for a safe whose
-  // backup roots are all local.
+  // backup roots are all local. When regenerating from claimed material, pass
+  // `material.externalBackupSlots`.
   externalBackupSlots?: SafeRootKeyType[];
   // The KRS provider holding this safe's backup roots (`SafeData.backupKeyProvider`), for example
   // 'coincover'. When set, each external slot's Box B entry names it and carries the provider key id

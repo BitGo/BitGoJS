@@ -248,6 +248,12 @@ export class Transaction extends BaseTransaction {
           result.broadridgeSettlementAuthorizationData = parsedInfo.broadridgeSettlementAuthorizationData;
           result.broadridge = parsedInfo.broadridgeSettlementAuthorizationData.descriptor;
         }
+        if (parsedInfo.allocationRequestCid) {
+          result.allocationRequestCid = parsedInfo.allocationRequestCid;
+        }
+        if (parsedInfo.parkedAllocationRequestData) {
+          result.parkedAllocationRequestData = parsedInfo.parkedAllocationRequestData;
+        }
       } catch {
         // Generic CantonCommand callers retain the existing summary when the command is not Broadridge.
       }
@@ -278,6 +284,12 @@ export class Transaction extends BaseTransaction {
     if (parsedInfo.broadridgeSettlementAuthorizationData) {
       result.broadridgeSettlementAuthorizationData = parsedInfo.broadridgeSettlementAuthorizationData;
       result.broadridge = parsedInfo.broadridgeSettlementAuthorizationData.descriptor;
+    }
+    if (parsedInfo.allocationRequestCid) {
+      result.allocationRequestCid = parsedInfo.allocationRequestCid;
+    }
+    if (parsedInfo.parkedAllocationRequestData) {
+      result.parkedAllocationRequestData = parsedInfo.parkedAllocationRequestData;
     }
     return result;
   }
@@ -409,6 +421,20 @@ export class Transaction extends BaseTransaction {
       case TransactionType.AllocationAllocate:
       case TransactionType.Send: {
         const txData = this.toJson();
+        // A standing (Temple ParkedAllocationRequestV2) allocation locks the user's funds with no
+        // counterparty: report the locked funding as an input and send nothing.
+        if (this.type === TransactionType.AllocationAllocate && !txData.receiver) {
+          const lockedFunding: ITransactionRecipient = {
+            address: txData.sender,
+            amount: txData.amount,
+          };
+          if (txData.token) {
+            lockedFunding.tokenName = txData.token;
+          }
+          inputs.push(lockedFunding);
+          inputAmount = txData.amount;
+          break;
+        }
         const output: ITransactionRecipient = {
           address: txData.receiver,
           amount: txData.amount,
@@ -457,6 +483,10 @@ export class Transaction extends BaseTransaction {
             : {}),
           ...(txData.broadridgeSettlementAuthorizationData
             ? { broadridgeSettlementAuthorizationData: txData.broadridgeSettlementAuthorizationData }
+            : {}),
+          ...(txData.allocationRequestCid ? { allocationRequestCid: txData.allocationRequestCid } : {}),
+          ...(txData.parkedAllocationRequestData
+            ? { parkedAllocationRequestData: txData.parkedAllocationRequestData }
             : {}),
         };
       }

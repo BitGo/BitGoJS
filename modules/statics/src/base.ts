@@ -544,6 +544,12 @@ export enum CoinFeature {
   EVM_KEYRING_UNSUPPORTED = 'evm-keyring-unsupported',
 
   /**
+   * Identifies an ERC-3643 (T-REX) security token for wallet-platform controller selection.
+   * This marker does not enable ERC-3643 operations (CECHO-2834).
+   */
+  ERC3643 = 'erc3643',
+
+  /**
    * This token is internal and shouldn't be exposed to users
    */
   RESTRICTED = 'restricted',
@@ -4418,6 +4424,7 @@ export enum UnderlyingAsset {
   'sui:wal' = 'sui:wal',
   'sui:xmn' = 'sui:xmn',
   'sui:xaum' = 'sui:xaum',
+  'sui:hbtc' = 'sui:hbtc',
   'sui:alkimi' = 'sui:alkimi',
   'sui:dmc' = 'sui:dmc',
   'sui:mmt' = 'sui:mmt',

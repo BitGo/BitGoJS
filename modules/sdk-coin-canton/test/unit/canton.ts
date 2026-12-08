@@ -10,6 +10,8 @@ import { CantonPrepareCommandResponse } from '../../src/lib/iface';
 import {
   AllocationRejection,
   CantonAllocationRejectPrepareResponse,
+  CantonParkedRejectPrepareResponse,
+  CantonParkedStandingAllocatePrepareResponse,
   CantonExerciseCommandPrepareResponse,
   CantonCreateCommandPrepareResponse,
   CantonStandingDelegationPrepareResponse,
@@ -516,6 +518,61 @@ describe('Canton explainTransaction - AllocationReject:', function () {
     explanation.inputAmount!.should.equal('0');
     explanation.outputs!.length.should.equal(0);
     explanation.outputAmount!.should.equal('0');
+  });
+});
+
+describe('Canton parked allocation (StandingAllocationV2) transactions:', function () {
+  const parkedRequestCid =
+    '0017872159d461550aa3bbe2f2d1e44d5549c6e5d5f8bb44d87aee15b4e1e6d0e1ca121220f3065b83dbdf7bf109d2e7817920da7d8d58eb526de0bd2f4af2b3e0e4b508b0';
+  const userParty = '12206::1220647c88a200186bf33cd76ceec96bd1f6db2b624955a0e802a97cbde399afcd7d';
+
+  it('reports a standing allocate as a locked-funding input with no outputs', function () {
+    const tx = new Transaction(coins.get('tcanton'));
+    tx.id = 'parked-standing-allocate';
+    tx.transactionType = TransactionType.AllocationAllocate;
+    tx.prepareCommand = CantonParkedStandingAllocatePrepareResponse;
+
+    const txData = tx.toJson();
+    assert.equal(txData.sender, userParty);
+    assert.equal(txData.receiver, '');
+    assert.equal(txData.amount, '1000000000');
+    assert.equal(txData.token, 'tcanton:tt');
+
+    const explanation = tx.explainTransaction();
+    // The allocation locks the funding but sends nothing: no outputs, the funding shows as an input.
+    explanation.outputs!.length.should.equal(0);
+    explanation.outputAmount!.should.equal('0');
+    explanation.inputs!.length.should.equal(1);
+    explanation.inputs![0].address.should.equal(userParty);
+    explanation.inputs![0].amount.should.equal('1000000000');
+    explanation.inputAmount!.should.equal('1000000000');
+  });
+
+  it('classifies a parked request rejection in toJson and explainTransaction', function () {
+    const tx = new Transaction(coins.get('tcanton'));
+    tx.id = 'parked-reject';
+    tx.transactionType = TransactionType.AllocationReject;
+    tx.prepareCommand = CantonParkedRejectPrepareResponse;
+
+    const txData = tx.toJson();
+    assert.equal(txData.sender, userParty);
+    assert.equal(txData.receiver, '');
+    assert.equal(txData.amount, '0');
+    assert.equal(txData.allocationRequestCid, parkedRequestCid);
+    assert.deepStrictEqual(txData.parkedAllocationRequestData, {
+      requestCid: parkedRequestCid,
+      actors: [userParty],
+      status: 'rejected',
+    });
+
+    // A rejection moves no funds, so the explanation stays empty but carries the request identity.
+    const explanation = tx.explainTransaction();
+    explanation.inputs!.length.should.equal(0);
+    explanation.inputAmount!.should.equal('0');
+    explanation.outputs!.length.should.equal(0);
+    explanation.outputAmount!.should.equal('0');
+    assert.equal(explanation.allocationRequestCid, parkedRequestCid);
+    assert.equal(explanation.parkedAllocationRequestData?.status, 'rejected');
   });
 });
 

@@ -157,7 +157,9 @@ export interface ISafe {
   /**
    * Claim the safe's keycard material (root triplets + optional passcode encryption code)
    * once keycard access has been granted. Wire shapes are decoded minimally; the exact PA
-   * serialization is owned by the WP routes.
+   * serialization is owned by the WP routes. The material also carries the safe's
+   * `externalBackupSlots`; `buildSafeKeycardRoots` reads it from the material, and callers pass
+   * it to `generateSafeQrData`.
    * @experimental
    */
   claimKeycardMaterial(): Promise<SafeKeycardMaterial>;

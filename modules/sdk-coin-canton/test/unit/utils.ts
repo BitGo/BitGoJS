@@ -19,6 +19,8 @@ import {
   CoinTransferPreapprovalCancelPrepareResponse,
   CosignDelegationAcceptTemplePrepareResponse,
   GenerateTopologyResponse,
+  CantonParkedRejectPrepareResponse,
+  CantonParkedStandingAllocatePrepareResponse,
   OneStepPreApprovalPrepareResponse,
   PreparedTransactionRawData,
   PreparedTransactionWithMemo,
@@ -236,6 +238,47 @@ describe('Canton Util', function () {
       assert.ok(parsedData.receiver.startsWith('ravi-2-step-party::'));
       assert.equal(parsedData.amount, '5000000000');
       assert.equal(parsedData.token, 'tcanton:tt');
+    });
+
+    it('should parse a standing (ParkedAllocationRequestV2) allocation allocate prepared transaction', () => {
+      const parsedData = utils.parseRawCantonTransactionData(
+        CantonParkedStandingAllocatePrepareResponse.preparedTransaction,
+        TransactionType.AllocationAllocate
+      );
+      should.exist(parsedData);
+      // A standing allocation has no transfer legs and no counterparty: the sender is the allocation
+      // authorizer (the parking user), the receiver is empty, and the amount is the single entry of
+      // nextIterationFunding (0.1 TestToken in base units).
+      assert.equal(parsedData.sender, '12206::1220647c88a200186bf33cd76ceec96bd1f6db2b624955a0e802a97cbde399afcd7d');
+      assert.equal(parsedData.receiver, '');
+      assert.equal(parsedData.amount, '1000000000');
+      // instrumentAdmin = allocation.admin, instrumentName = nextIterationFunding key → statics token name
+      assert.equal(parsedData.token, 'tcanton:tt');
+      assert.equal(parsedData.allocationRequestCid, undefined);
+      assert.equal(parsedData.parkedAllocationRequestData, undefined);
+    });
+
+    it('should classify a rejected Temple ParkedAllocationRequestV2 prepared transaction', () => {
+      const parsedData = utils.parseRawCantonTransactionData(
+        CantonParkedRejectPrepareResponse.preparedTransaction,
+        TransactionType.AllocationReject
+      );
+      should.exist(parsedData);
+      // A parked rejection moves no funds: the user acts on the parked request and nothing is
+      // transferred, so there is no receiver and the amount is zero.
+      assert.equal(parsedData.sender, '12206::1220647c88a200186bf33cd76ceec96bd1f6db2b624955a0e802a97cbde399afcd7d');
+      assert.equal(parsedData.receiver, '');
+      assert.equal(parsedData.amount, '0');
+      assert.equal(
+        parsedData.allocationRequestCid,
+        '0017872159d461550aa3bbe2f2d1e44d5549c6e5d5f8bb44d87aee15b4e1e6d0e1ca121220f3065b83dbdf7bf109d2e7817920da7d8d58eb526de0bd2f4af2b3e0e4b508b0'
+      );
+      assert.deepStrictEqual(parsedData.parkedAllocationRequestData, {
+        requestCid:
+          '0017872159d461550aa3bbe2f2d1e44d5549c6e5d5f8bb44d87aee15b4e1e6d0e1ca121220f3065b83dbdf7bf109d2e7817920da7d8d58eb526de0bd2f4af2b3e0e4b508b0',
+        actors: ['12206::1220647c88a200186bf33cd76ceec96bd1f6db2b624955a0e802a97cbde399afcd7d'],
+        status: 'rejected',
+      });
     });
 
     it('should parse the Broadridge standing delegation prepared transaction', () => {

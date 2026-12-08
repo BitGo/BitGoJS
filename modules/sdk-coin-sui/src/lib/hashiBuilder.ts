@@ -133,7 +133,7 @@ export class HashiBuilder extends TransactionBuilder<HashiProgrammableTransactio
    */
   hashiObject(fields: HashiIdentityFields): this {
     assertHashiObjectIdentity(fields, this._coinConfig);
-    this._callPackageId = normalizeSuiAddress(getHashiConfig(this._coinConfig).originalPackageId);
+    this._callPackageId = normalizeSuiAddress(getHashiConfig(this._coinConfig.network.type).originalPackageId);
     return this;
   }
 
@@ -284,7 +284,7 @@ export class HashiBuilder extends TransactionBuilder<HashiProgrammableTransactio
   protected buildSuiTransaction(): SuiTransaction<HashiProgrammableTransaction> {
     this.validateTransactionFields();
 
-    const config = getHashiConfig(this._coinConfig);
+    const config = getHashiConfig(this._coinConfig.network.type);
     const packageId = this._callPackageId as string;
 
     let tx: HashiProgrammableTransaction;

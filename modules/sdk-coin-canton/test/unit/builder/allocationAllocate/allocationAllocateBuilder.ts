@@ -478,3 +478,83 @@ describe('AllocationAllocate Builder', () => {
     });
   });
 });
+
+describe('AllocationAllocate Builder - standing allocation', () => {
+  const settlementId = 'sdk-parked-d1dbd39d';
+  const admin = 'DigitalAsset-UtilityOperator::12202679f2bbe57d8cba9ef3cee847ac8239df0877105ab1f01a77d47477fdce1204';
+  const funding = { TestToken: '0.1' };
+
+  function newBuilder(): AllocationAllocateBuilder {
+    const txBuilder = new AllocationAllocateBuilder(coins.get('tcanton'));
+    txBuilder.initBuilder(new Transaction(coins.get('tcanton')));
+    return txBuilder;
+  }
+
+  // A standing allocation has no transfer legs and no receiver: those leg-only fields must not be required.
+  function buildStanding(txBuilder: AllocationAllocateBuilder): AllocationAllocateBuilder {
+    return txBuilder
+      .allocationShape('standing')
+      .commandId(commandId)
+      .amount(amount)
+      .token(token)
+      .operatorId(operatorId)
+      .contractId(contractId)
+      .tradeId(settlementId)
+      .senderPartyId(senderPartyId)
+      .nextIterationFunding(funding)
+      .admin(admin)
+      .committed(false)
+      .settleAt(settleBefore)
+      .requestedAt(allocateBefore);
+  }
+
+  it('should build a standing request object without any leg fields', function () {
+    const requestObj: CantonAllocationAllocateRequest = buildStanding(newBuilder())
+      .inputHoldingCids(['00abc', '00def'])
+      .toRequestObject();
+
+    assert.equal(requestObj.allocationShape, 'standing');
+    assert.deepStrictEqual(requestObj.nextIterationFunding, funding);
+    assert.equal(requestObj.admin, admin);
+    assert.equal(requestObj.committed, false);
+    assert.equal(requestObj.settleAt, settleBefore);
+    assert.equal(requestObj.requestedAt, allocateBefore);
+    assert.deepStrictEqual(requestObj.inputHoldingCids, ['00abc', '00def']);
+    assert.equal(requestObj.tradeId, settlementId);
+    assert.equal(requestObj.senderPartyId, senderPartyId);
+    assert.equal(requestObj.contractId, contractId);
+
+    assert.equal(requestObj.transferLegId, undefined);
+    assert.equal(requestObj.allocateBefore, undefined);
+    assert.equal(requestObj.settleBefore, undefined);
+    assert.equal(requestObj.receiverPartyId, undefined);
+    assert.equal(requestObj.allocationRole, undefined);
+  });
+
+  it('should keep the leg-based request object unchanged when no shape is selected', function () {
+    const requestObj = buildWithAllRequired(newBuilder()).toRequestObject();
+
+    assert.equal(requestObj.allocationShape, undefined);
+    assert.equal(requestObj.nextIterationFunding, undefined);
+    assert.equal(requestObj.transferLegId, transferLegId);
+    assert.equal(requestObj.receiverPartyId, receiverPartyId);
+  });
+
+  it('should require the funding map for a standing allocation', function () {
+    const txBuilder = buildStanding(newBuilder());
+    (txBuilder as any)._nextIterationFunding = undefined;
+    assert.throws(() => txBuilder.toRequestObject(), /nextIterationFunding is missing/);
+  });
+
+  it('should reject an empty funding map', function () {
+    assert.throws(() => newBuilder().nextIterationFunding({}), /nextIterationFunding must be a non-empty map/);
+  });
+
+  it('should reject a non-positive funding amount', function () {
+    assert.throws(() => newBuilder().nextIterationFunding({ TestToken: '0' }), /amounts must be positive/);
+  });
+
+  it("should reject an allocation shape other than 'standing'", function () {
+    assert.throws(() => (newBuilder() as any).allocationShape('trade'), /allocationShape must be 'standing'/);
+  });
+});
