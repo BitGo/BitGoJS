@@ -1213,22 +1213,14 @@ describe('CSHLD-2340 BitGo Singapore gating', () => {
     'arbeth:mext',
     'arbeth:opsbtc',
     'arbeth:pert',
-    'arbeth:spxux',
-    'arbeth:susdai',
-    'arbeth:wtsix',
     'arcusdc:usyc',
-    'avaxc:mim',
     'avaxc:mxnd',
-    'avaxc:spxux',
-    'baseeth:argt',
     'baseeth:gldy',
     'baseeth:glx',
     'baseeth:gps',
     'baseeth:gro',
     'baseeth:jvhhusdc',
-    'baseeth:mext',
     'baseeth:sbp',
-    'baseeth:susdai',
     'baseeth:svvv',
     'baseeth:synd',
     'baseeth:tel',
@@ -1248,26 +1240,15 @@ describe('CSHLD-2340 BitGo Singapore gating', () => {
     'canton:exau',
     'canton:usdm1',
     'canton:usty',
-    'chiliz:avl',
-    'eth:bio',
     'eth:ehybond1',
     'eth:lf',
     'eth:mxnd',
-    'eth:prime',
     'eth:scx',
-    'eth:spxux',
     'eth:strusd',
-    'eth:usdm1',
-    'eth:vbill',
     'eth:wbt',
     'eth:zsmb',
     'mim',
-    'ogv',
     'opeth:mre7',
-    'opeth:spxux',
-    'opeth:wtsix',
-    'polygon:argt',
-    'polygon:chlt',
     'polygon:gmc',
     'polygon:infra',
     'polygon:mxnd',
@@ -1275,24 +1256,56 @@ describe('CSHLD-2340 BitGo Singapore gating', () => {
     'sol:bio',
     'sol:blsh',
     'sol:cash',
-    'sol:crdt',
-    'sol:flttx',
-    'sol:gospcx',
     'sol:jsol',
     'sol:pybobo',
-    'sol:spxux',
-    'sol:usdm1',
-    'sol:wtsix',
     'sol:wylds',
     'sweat',
-    'tel',
-    'xlm:USDM1-GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC',
+    'xlm:CRDT-GBWMQUGPPLSC62YPGD5CEHATOQRQMNLNAV2TMEXJ4ZYOTY4TJD6J2P45', // ticket row CRDT (XLM), CSHLD-2301; statics-defined, not bot-managed
     'xrp:fiuaxrp',
   ].forEach((name) => {
     it(`${name} is not offered by BitGo Singapore but remains offered by BitGo Trust`, function () {
       const coin = coins.get(name);
       coin.features.includes(CoinFeature.CUSTODY_BITGO_SINGAPORE).should.eql(false);
       coin.features.includes(CoinFeature.CUSTODY_BITGO_TRUST).should.eql(true);
+    });
+  });
+});
+
+describe('Tokens outside the CSHLD-2340 ticket keep BitGo Singapore', () => {
+  // The CSHLD-2340 gating batch also swapped these statics tokens even though
+  // the ticket does not list them; this pins the ticket's scope boundary.
+  [
+    'arbeth:spxux',
+    'arbeth:susdai',
+    'arbeth:wtsix',
+    'avaxc:mim',
+    'avaxc:spxux',
+    'baseeth:argt',
+    'baseeth:mext',
+    'baseeth:susdai',
+    'chiliz:avl',
+    'eth:bio',
+    'eth:prime',
+    'eth:spxux',
+    'eth:usdm1',
+    'eth:vbill',
+    'ogv',
+    'opeth:spxux',
+    'opeth:wtsix',
+    'polygon:argt',
+    'polygon:chlt',
+    'sol:crdt',
+    'sol:flttx',
+    'sol:gospcx',
+    'sol:spxux',
+    'sol:usdm1',
+    'sol:wtsix',
+    'tel',
+    'xlm:USDM1-GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC',
+  ].forEach((name) => {
+    it(`${name} remains offered by BitGo Singapore`, function () {
+      const coin = coins.get(name);
+      coin.features.includes(CoinFeature.CUSTODY_BITGO_SINGAPORE).should.eql(true);
     });
   });
 });
