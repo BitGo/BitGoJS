@@ -58,7 +58,7 @@ export const WalletTxSignTSSBody = {
   walletPassphrase: optional(t.string),
   /** Public keys for multi-signature transactions */
   pubs: optional(t.array(t.string)),
-  /** Private key for signing (for non-TSS wallets, rarely used with TSS) */
+  /** Unencrypted user private key share (base64). */
   prv: optional(t.string),
   /** Cosigner public key */
   cosignerPub: optional(t.string),
