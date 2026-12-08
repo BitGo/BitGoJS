@@ -225,7 +225,7 @@ Keychains.prototype.updatePassword = function (params, callback) {
       }
       processedRecords++;
       if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await common.yieldToEventLoop();
       }
     }
     return { keychains: newKeychains, version: (encrypted as any).version };

@@ -712,11 +712,18 @@ export class BitGoAPI implements BitGoBase {
       // prevent IE from caching requests
       req.set('If-Modified-Since', 'Mon, 26 Jul 1997 05:00:00 GMT');
 
-      if (typeof XMLHttpRequest === 'undefined' && this._userAgent) {
-        // Set the User-Agent only in XHR-less runtimes (Node). Browsers don't allow setting of
-        // User-Agent, so we must disable this when XMLHttpRequest is available. Detection must
-        // be based on XHR rather than `window`: dedicated workers have no `window` but still
-        // run in a browser/XHR context where setting User-Agent fails.
+      if (
+        typeof process !== 'undefined' &&
+        process.versions?.node &&
+        typeof window === 'undefined' &&
+        this._userAgent
+      ) {
+        // Set the User-Agent only in Node-like runtimes: process.versions.node is present
+        // there regardless of any XHR polyfill a host or test harness installs (xhr2, SSR,
+        // jsdom-style shims), while browsers and bundler process shims leave it undefined.
+        // Browsers and dedicated workers must never set it — XHR rejects the header there —
+        // and they are excluded by the missing process.versions.node (workers) or the
+        // window check (browser main thread).
         req.set('User-Agent', this._userAgent);
       }
 

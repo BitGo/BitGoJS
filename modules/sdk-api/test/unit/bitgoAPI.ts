@@ -474,11 +474,16 @@ describe('Constructor', function () {
       }
     });
 
-    it('should not set User-Agent header in a dedicated worker runtime (no window, XMLHttpRequest available)', async function () {
-      // Dedicated workers expose XMLHttpRequest but not `window`; user-agent detection must be
-      // XHR-based rather than window-based so worker requests never attempt to set User-Agent.
+    it('should not set User-Agent header in a dedicated worker runtime (no window, no process.versions.node, XMLHttpRequest available)', async function () {
+      // Dedicated workers expose XMLHttpRequest but neither `window` nor a Node runtime.
+      // Detection must key on process.versions.node: workers bundle a process shim without
+      // `versions`, so they must never attempt to set User-Agent even with XHR available.
       (typeof window).should.equal('undefined');
       (global as any).XMLHttpRequest = class MockXMLHttpRequest {};
+      // process.versions is non-writable on the real process object, so simulate the
+      // worker runtime by swapping in a process shim without `versions`.
+      const realProcess = (globalThis as any).process;
+      (globalThis as any).process = { ...realProcess, versions: undefined };
 
       try {
         const bitgo = new BitGoAPI({
@@ -497,6 +502,40 @@ describe('Constructor', function () {
             }
             return [200, { status: 'ok' }];
           });
+
+        await bitgo.ping({
+          reqId: {
+            toString: () => 'test-123',
+            inc: () => {
+              /* mock */
+            },
+          } as any,
+        });
+
+        scope.isDone().should.be.true();
+      } finally {
+        delete (global as any).XMLHttpRequest;
+        (globalThis as any).process = realProcess;
+      }
+    });
+
+    it('should still set User-Agent in Node when an XHR polyfill is installed globally', async function () {
+      // Regression: xhr2/jsdom-style shims define global XMLHttpRequest in Node, but the
+      // request still goes out over the Node http stack, so the SDK User-Agent must be sent.
+      (typeof window).should.equal('undefined');
+      (global as any).XMLHttpRequest = class MockXMLHttpRequest {};
+
+      try {
+        const bitgo = new BitGoAPI({
+          env: 'custom',
+          customRootURI: 'https://app.example.local',
+          userAgent: 'TestAgent/1.0',
+        });
+
+        const scope = nock('https://app.example.local')
+          .get('/api/v1/ping')
+          .matchHeader('User-Agent', 'TestAgent/1.0')
+          .reply(200, { status: 'ok' });
 
         await bitgo.ping({
           reqId: {

@@ -263,7 +263,7 @@ export class Keychains implements IKeychains {
         }
         processedRecords++;
         if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          await common.yieldToEventLoop();
         }
       }
     }
@@ -333,7 +333,7 @@ export class Keychains implements IKeychains {
           // boundary so the loop's spacing is a function of listed records, not outcomes.
           processedRecords++;
           if (params.yieldEvery !== undefined && processedRecords % params.yieldEvery === 0) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            await common.yieldToEventLoop();
           }
         }
         if (result.nextBatchPrevId) {

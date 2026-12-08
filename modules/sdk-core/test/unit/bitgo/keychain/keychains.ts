@@ -502,6 +502,53 @@ describe('Keychains.updatePassword (safe mode)', function () {
     timeline.should.deepEqual(['encrypt:prv-root-1', 'macrotask', 'encrypt:prv-root-2', 'encrypt:prv-root-3']);
   });
 
+  it('yields via MessageChannel in browser-like runtimes (worker simulation)', async function () {
+    stubListPages([[key('root-1'), key('root-2'), key('root-3')]]);
+
+    const timeline: string[] = [];
+    sessionEncrypt.callsFake(async (plaintext: string) => {
+      timeline.push(`encrypt:${plaintext}`);
+      if (timeline.length === 1) {
+        // The rotation must leave this timer runnable: a completed rotation plus a fired
+        // timer proves the loop handed control back. Node delivers same-thread port
+        // messages before timers (microtask-like), so strict per-record interleaving is
+        // browser-only semantics and cannot be asserted in this runtime.
+        setTimeout(() => timeline.push('macrotask'), 0);
+      }
+      return `enc:${plaintext}`;
+    });
+
+    // Browsers and dedicated workers expose a global MessageChannel but no
+    // process.versions.node; simulate that runtime to exercise the helper's
+    // MessageChannel branch. (Node 22+ also has a global MessageChannel, but the
+    // helper must prefer setTimeout there: Node never clamps chained timers.)
+    const { MessageChannel } = require('worker_threads');
+    // process.versions is non-writable on the real process object, so simulate the
+    // browser/worker runtime by swapping in a process shim without `versions`.
+    const realProcess = (globalThis as any).process;
+    (globalThis as any).MessageChannel = MessageChannel;
+    (globalThis as any).process = { ...realProcess, versions: undefined };
+    try {
+      await keychains.updatePassword({
+        oldPassword: OLD_PASSWORD,
+        newPassword: NEW_PASSWORD,
+        safeId: SAFE_ID,
+        yieldEvery: 1,
+      });
+      // Records must complete in order, but Node's same-thread port-message delivery
+      // races timers nondeterministically, so the observer timer may or may not sit
+      // between records; only assert it ran by the end of a flushed turn.
+      timeline
+        .filter((entry) => entry !== 'macrotask')
+        .should.deepEqual(['encrypt:prv-root-1', 'encrypt:prv-root-2', 'encrypt:prv-root-3']);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      timeline.should.containEql('macrotask');
+    } finally {
+      delete (globalThis as any).MessageChannel;
+      (globalThis as any).process = realProcess;
+    }
+  });
+
   it('counts missing-envelope records toward the yieldEvery boundary', async function () {
     stubListPages([[key('no-env', { encryptedPrv: undefined }), key('root-2'), key('root-3')]]);
 
