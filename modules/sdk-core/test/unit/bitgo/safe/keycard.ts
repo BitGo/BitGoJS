@@ -369,11 +369,12 @@ describe('safe keycard regeneration (keycard.ts)', function (this: Mocha.Suite) 
       decryptStub.callCount.should.equal(3);
     });
 
-    it('passes a pub-only BYOK backup keychain through and verifies the passphrase on the user envelope', async function () {
+    it('passes a declared external (BYOK) backup keychain through while a local slot keeps its envelope', async function () {
       const { material, entries } = makeMaterial(KEYCARD_PW, KEYCARD_PW);
       // BYOK shape: the backup keychain was registered via keychains.add — pub only, no envelope.
       const byokBackup = makeKeychain({ id: 'backup-byok', pub: 'xpub-byok' });
       material.roots.secp256k1Multisig!.backupKeychain = byokBackup;
+      material.externalBackupSlots = ['secp256k1Multisig'];
       const { bitgo, createSession } = makeMockBitGo(entries);
 
       const roots = await buildSafeKeycardRoots({
@@ -384,10 +385,40 @@ describe('safe keycard regeneration (keycard.ts)', function (this: Mocha.Suite) 
       });
 
       roots.secp256k1Multisig!.backupKeychain.should.equal(byokBackup);
+      // The undeclared slot is still classified local: its backup envelope is copied byte-identical.
+      roots.ed25519Multisig!.backupKeychain.should.equal(material.roots.ed25519Multisig!.backupKeychain);
+      roots.ed25519Multisig!.backupKeychain.encryptedPrv!.should.equal('enc-backup-ed25519');
       // With no backup envelope, the keycard passphrase is verified on the user envelope instead.
       roots.secp256k1Multisig!.userKeychain.encryptedPrv!.should.equal('SESSION[xprv-user]');
       sinon.assert.calledOnce(createSession);
       sinon.assert.calledWithMatch(createSession, KEYCARD_PW);
+    });
+
+    it('rejects a pub-only backup on a slot that is not declared external', async function () {
+      const { material, entries } = makeMaterial(KEYCARD_PW, KEYCARD_PW);
+      material.roots.secp256k1Multisig!.backupKeychain = makeKeychain({ id: 'backup-byok', pub: 'xpub-byok' });
+      const { bitgo } = makeMockBitGo(entries);
+
+      await buildSafeKeycardRoots({
+        bitgo,
+        material,
+        currentPassphrase: KEYCARD_PW,
+        keycardPassphrase: KEYCARD_PW,
+      }).should.be.rejectedWith(
+        /secp256k1Multisig backup root is missing encryptedPrv \(not declared in externalBackupSlots\)/
+      );
+    });
+
+    it('rejects a declared external backup that carries encryptedPrv or has no pub', async function () {
+      const { material, entries } = makeMaterial(KEYCARD_PW, KEYCARD_PW);
+      material.externalBackupSlots = ['secp256k1Multisig'];
+      const { bitgo } = makeMockBitGo(entries);
+      const build = () =>
+        buildSafeKeycardRoots({ bitgo, material, currentPassphrase: KEYCARD_PW, keycardPassphrase: KEYCARD_PW });
+
+      await build().should.be.rejectedWith(/declared external but carries encryptedPrv/);
+      material.roots.secp256k1Multisig!.backupKeychain = makeKeychain({ id: 'b', pub: undefined });
+      await build().should.be.rejectedWith(/declared external but has no pub/);
     });
 
     it('throws a named error when a root is missing its envelope, and when roots is empty', async function () {
@@ -481,12 +512,12 @@ describe('safe keycard regeneration (keycard.ts)', function (this: Mocha.Suite) 
       bitgo: wireKey('g1', 'bitgo'),
     });
 
-    function makeSafe() {
+    function makeSafe(safeData: SafeData = safeDataWire) {
       const mockBitGo = {
         url: sinon.stub().callsFake((path: string) => path),
         post: sinon.stub(),
       };
-      return { safe: new Safe(mockBitGo as unknown as BitGoBase, safeDataWire), mockBitGo };
+      return { safe: new Safe(mockBitGo as unknown as BitGoBase, safeData), mockBitGo };
     }
 
     it('decodes a granted keycardAccess window', async function () {
@@ -552,6 +583,28 @@ describe('safe keycard regeneration (keycard.ts)', function (this: Mocha.Suite) 
       });
       triplet.backupKeychain.id.should.equal('b1');
       triplet.bitgoKeychain.id.should.equal('g1');
+    });
+
+    it("carries the safe's externalBackupSlots on the claimed material, and omits it when none are declared", async function () {
+      const claimResponse = {
+        roots: {
+          ecdsaMpc: {
+            user: wireKey('u1', 'user', { encryptedPrv: 'enc', commonKeychain: 'ck' }),
+            backup: wireKey('b1', 'backup'),
+            bitgo: wireKey('g1', 'bitgo'),
+          },
+        },
+        passcodeEncryptionCode: '123456',
+      };
+      const claim = async (safeData?: SafeData) => {
+        const { safe, mockBitGo } = makeSafe(safeData);
+        mockBitGo.post.returns({ send: sinon.stub().returns({ result: sinon.stub().resolves(claimResponse) }) });
+        return safe.claimKeycardMaterial();
+      };
+
+      const declared = await claim({ ...safeDataWire, externalBackupSlots: ['ed25519Multisig'] } as SafeData);
+      declared.externalBackupSlots!.should.deepEqual(['ed25519Multisig']);
+      (await claim()).should.not.have.property('externalBackupSlots');
     });
 
     it('keeps the provider and key id of a KRS-held backup root, and still strips other unknown fields', async function () {

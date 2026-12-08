@@ -503,6 +503,8 @@ export class Safe implements ISafe {
    * consume. Each key is decoded against WP's root-key projection (id, type, source, and optional
    * pub / commonKeychain / encryptedPrv, plus `provider` and `keyId` for a backup root a KRS
    * provider holds), so a changed response shape fails here, not deep in keycard building.
+   * The material also carries the safe's `externalBackupSlots`; `buildSafeKeycardRoots` reads it
+   * from the material, and callers pass it to `generateSafeQrData`.
    *
    * Same session requirements as {@link requestKeycardAccess}. The first claim starts a 15-minute
    * re-claim window; outside it (or with no grant) WP answers 409 `SafeKeycardAccessNotGranted`.
@@ -533,6 +535,12 @@ export class Safe implements ISafe {
     if (Object.keys(roots).length === 0) {
       throw new Error('claim returned no root material');
     }
-    return { roots, passcodeEncryptionCode: decoded.passcodeEncryptionCode ?? undefined };
+    // The declaration is immutable from initialize, so the SafeData this Safe was built from is current.
+    const { externalBackupSlots } = this._safe;
+    return {
+      roots,
+      passcodeEncryptionCode: decoded.passcodeEncryptionCode ?? undefined,
+      ...(externalBackupSlots?.length ? { externalBackupSlots } : {}),
+    };
   }
 }
