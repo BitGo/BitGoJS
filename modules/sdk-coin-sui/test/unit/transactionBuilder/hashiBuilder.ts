@@ -4,7 +4,7 @@ import { coins } from '@bitgo/statics';
 import { TransactionType } from '@bitgo/sdk-core';
 import { getBuilderFactory } from '../getBuilderFactory';
 import * as testData from '../../resources/sui';
-import { testnetHashiObjectFields } from '../../resources/hashiObject';
+import { mainnetHashiObjectFields, testnetHashiObjectFields } from '../../resources/hashiObject';
 import { hashiDepositAddressVectors } from '../../resources/hashiDepositAddressVectors';
 import { HashiBuilder, HashiTransaction, Hashi } from '../../../src/lib';
 import { HashiProgrammableTransaction, SuiTransactionType } from '../../../src/lib/iface';
@@ -14,11 +14,14 @@ import utils from '../../../src/lib/utils';
 import { Transaction } from '../../../src/lib/transaction';
 
 const HASHI_TESTNET_CONFIG = Hashi.getHashiTestnetConfig();
+const HASHI_MAINNET_CONFIG = Hashi.getHashiMainnetConfig();
 
 const GENESIS_CHAIN_ID = '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S';
 const P2WPKH = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 const P2WPKH_PROGRAM = '751e76e8199196d454941c45d1b3a323f1433bd6';
 const P2TR = hashiDepositAddressVectors[0].address.signet;
+const MAINNET_P2WPKH = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+const MAINNET_P2TR = hashiDepositAddressVectors[0].address.mainnet;
 const BTC_TXID = Array.from({ length: 32 }, (_, i) => (i + 1).toString(16).padStart(2, '0')).join('');
 const ORIGINAL_PACKAGE = HASHI_TESTNET_CONFIG.originalPackageId;
 
@@ -453,9 +456,12 @@ describe('Sui Hashi Builder', () => {
         .should.be.rejectedWith(/hashiObject is required before building/);
     });
 
-    it('should throw for Sui mainnet', function () {
+    it('should reject the testnet Hashi object on mainnet and the mainnet object on testnet', function () {
       should(() => getBuilderFactory('sui').getHashiBuilder().hashiObject(testnetHashiObjectFields)).throw(
-        'Hashi on Sui is only supported on testnet by the SDK'
+        /Invalid Hashi object: id is/
+      );
+      should(() => factory.getHashiBuilder().hashiObject(mainnetHashiObjectFields)).throw(
+        /Invalid Hashi object: id is/
       );
     });
   });
@@ -671,6 +677,14 @@ describe('Sui Hashi Builder', () => {
       const other = '0x' + '11'.repeat(32);
       should.equal(classify([call(ORIGINAL_PACKAGE, 'deposit::deposit')]), SuiTransactionType.HashiMint);
       should.equal(classify([call(ORIGINAL_PACKAGE, 'withdraw::request_withdrawal')]), SuiTransactionType.HashiRedeem);
+      should.equal(
+        classify([call(HASHI_MAINNET_CONFIG.originalPackageId, 'deposit::deposit')]),
+        SuiTransactionType.HashiMint
+      );
+      should.equal(
+        classify([call(HASHI_MAINNET_CONFIG.originalPackageId, 'withdraw::request_withdrawal')]),
+        SuiTransactionType.HashiRedeem
+      );
       should.equal(classify([call(other, 'deposit::deposit')]), undefined);
       should.equal(classify([call(other, 'withdraw::request_withdrawal')]), undefined);
     });
@@ -738,6 +752,101 @@ describe('Sui Hashi Builder', () => {
       const typed = commandsOf(tx).filter((command) => command.typeArguments && command.typeArguments.length > 0);
       typed.length.should.be.above(0);
       typed.forEach((command) => command.typeArguments?.should.deepEqual([expected]));
+    });
+  });
+
+  describe('Mainnet', () => {
+    const mainnetFactory = getBuilderFactory('sui');
+
+    const mainnetBaseBuilder = (): HashiBuilder =>
+      mainnetFactory
+        .getHashiBuilder()
+        .sender(testData.sender.address)
+        .gasData(testData.gasData)
+        .hashiObject(mainnetHashiObjectFields);
+
+    const mainnetMintBuilder = (): HashiBuilder =>
+      mainnetBaseBuilder().mint({
+        btcTxid: BTC_TXID,
+        vout: 3,
+        amountSats: '100000',
+        recipient: testData.recipients[0].address,
+      });
+
+    const mainnetRedeemBuilder = (btcAddress = MAINNET_P2WPKH): HashiBuilder =>
+      mainnetBaseBuilder().redeem({ amountSats: '5000', btcAddress }).inputObjects(coinCoin);
+
+    const roundTrip = async (builder: HashiBuilder): Promise<{ raw: string; tx: HashiTransaction }> => {
+      const tx = (await builder.build()) as HashiTransaction;
+      const raw = tx.toBroadcastFormat();
+      const rebuilder = mainnetFactory.from(raw);
+      rebuilder.addSignature({ pub: testData.sender.publicKey }, Buffer.from(testData.sender.signatureHex));
+      (await rebuilder.build()).toBroadcastFormat().should.equal(raw);
+      return { raw, tx };
+    };
+
+    it('should build a mint against the mainnet package and Hashi object and rebuild it to identical bytes', async function () {
+      const { tx } = await roundTrip(mainnetMintBuilder());
+
+      tx.suiTransaction.type.should.equal(SuiTransactionType.HashiMint);
+      const commands = commandsOf(tx);
+      targetsOf(commands).should.deepEqual(['utxo::utxo_id', 'utxo::utxo', 'deposit::deposit']);
+      commands.forEach((command) => {
+        (command.target as string).startsWith(`${HASHI_MAINNET_CONFIG.originalPackageId}::`).should.be.true();
+      });
+
+      const inputs = inputsOf(tx);
+      sharedOf(inputs, commands[2].arguments?.[0] as Arg).should.deepEqual({
+        objectId: HASHI_MAINNET_CONFIG.hashiObject.objectId,
+        initialSharedVersion: HASHI_MAINNET_CONFIG.hashiObject.initialSharedVersion,
+        mutable: true,
+      });
+    });
+
+    it('should explain a mint with the mainnet hBTC token name', async function () {
+      const { raw } = await roundTrip(mainnetMintBuilder());
+      const rebuilt = (await mainnetFactory.from(raw).build()) as HashiTransaction;
+
+      rebuilt
+        .explainTransaction()
+        .outputs.should.deepEqual([{ address: testData.recipients[0].address, amount: '100000' }]);
+      should(rebuilt.outputs[0].coin).equal('sui:hbtc');
+    });
+
+    it('should build a redeem to P2WPKH and P2TR mainnet addresses with the mainnet coin type', async function () {
+      const expected = `${HASHI_MAINNET_CONFIG.originalPackageId}${coinTypeSuffix}`;
+      for (const btcAddress of [MAINNET_P2WPKH, MAINNET_P2TR]) {
+        const { tx } = await roundTrip(mainnetRedeemBuilder(btcAddress));
+        tx.suiTransaction.type.should.equal(SuiTransactionType.HashiRedeem);
+        const typed = commandsOf(tx).filter((command) => command.typeArguments && command.typeArguments.length > 0);
+        typed.length.should.be.above(0);
+        typed.forEach((command) => command.typeArguments?.should.deepEqual([expected]));
+      }
+    });
+
+    it('should report the mainnet Bitcoin address and hBTC coin of a redeem', async function () {
+      const { raw } = await roundTrip(mainnetRedeemBuilder());
+      const rebuilt = (await mainnetFactory.from(raw).build()) as HashiTransaction;
+
+      rebuilt.explainTransaction().outputs.should.deepEqual([{ address: MAINNET_P2WPKH, amount: '5000' }]);
+      rebuilt.inputs.should.deepEqual([{ address: testData.sender.address, value: '5000', coin: 'sui:hbtc' }]);
+    });
+
+    it('should reject a redeem to a testnet Bitcoin address', function () {
+      should(() => mainnetBaseBuilder().redeem({ amountSats: '5000', btcAddress: P2WPKH })).throw();
+      should(() => mainnetBaseBuilder().redeem({ amountSats: '5000', btcAddress: P2TR })).throw();
+    });
+
+    it('should not accept a mainnet transaction on testnet or a testnet transaction on mainnet', async function () {
+      const mainnetRaw = (await mainnetMintBuilder().build()).toBroadcastFormat();
+      const testnetRaw = (await mintBuilder().build()).toBroadcastFormat();
+
+      should(() => factory.from(mainnetRaw)).throw(
+        `Invalid Hashi transaction: calls package ${HASHI_MAINNET_CONFIG.originalPackageId}, expected ${HASHI_TESTNET_CONFIG.originalPackageId}`
+      );
+      should(() => mainnetFactory.from(testnetRaw)).throw(
+        `Invalid Hashi transaction: calls package ${HASHI_TESTNET_CONFIG.originalPackageId}, expected ${HASHI_MAINNET_CONFIG.originalPackageId}`
+      );
     });
   });
 });

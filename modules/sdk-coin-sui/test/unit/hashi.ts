@@ -1,12 +1,14 @@
 import should from 'should';
-import { coins, SuiCoin } from '@bitgo/statics';
+import { coins, NetworkType, SuiCoin } from '@bitgo/statics';
 import { Hashi } from '../../src/lib';
 import { deriveHbtcDepositAddress, extractHbtcDepositKeys } from '../../src/lib/hashi/bitcoin';
 import { hashiDepositAddressVectors as vectors } from '../resources/hashiDepositAddressVectors';
-import { testnetHashiObjectFields } from '../resources/hashiObject';
+import { mainnetHashiObjectFields, testnetHashiObjectFields } from '../resources/hashiObject';
 
 const {
   getHashiConfig,
+  getHashiMainnetConfig,
+  getHashiMainnetOriginalPackageId,
   getHashiTestnetOriginalPackageId,
   getHashiTestnetConfig,
   getHbtcDepositAddress,
@@ -26,9 +28,6 @@ const errorCode = (fn: () => unknown): string | undefined => {
 };
 
 describe('Hashi config', function () {
-  const tsui = coins.get('tsui');
-  const sui = coins.get('sui');
-
   it('should expose the expected testnet constants', function () {
     getHashiTestnetOriginalPackageId().should.equal(
       '0x5e0b99c31f691742acea5de4ca1bf53c398d5639fed6503a51ffe8035dc68485'
@@ -48,6 +47,10 @@ describe('Hashi config', function () {
         mutable: false,
       },
       bitcoinNetwork: 'signet',
+      depositKeys: {
+        mpcMasterCompressed: '02f8d7d783e41fa1d3008f1fa33499fb07171732b8f413ce4431154318efac7bcb',
+        guardianBtcXOnly: '7a708f475562163946faaa1626e65c8907ee1007a1916e7415940fdc33fe7cd3',
+      },
     });
   });
 
@@ -61,18 +64,55 @@ describe('Hashi config', function () {
     getHashiTestnetConfig().hbtcTokenName.should.equal(hbtc.name);
   });
 
-  it('should return the testnet config for non-mainnet coins', function () {
-    getHashiConfig(tsui).should.equal(getHashiTestnetConfig());
-  });
-
-  it('should throw for Sui mainnet', function () {
-    should(() => getHashiConfig(sui)).throw('Hashi on Sui is only supported on testnet by the SDK');
-  });
-
-  it('should throw for any network that is not testnet', function () {
-    should(() => getHashiConfig({ network: { type: 'devnet' } } as never)).throw(
-      'Hashi on Sui is only supported on testnet by the SDK'
+  it('should expose the expected mainnet constants', function () {
+    getHashiMainnetOriginalPackageId().should.equal(
+      '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06'
     );
+    getHashiMainnetConfig().should.deepEqual({
+      hashiObject: {
+        objectId: '0x8d110642d9b5133bd661cda4873edf135ab6b91ff6918601015880874b950e5d',
+        initialSharedVersion: 920727622,
+        mutable: true,
+      },
+      originalPackageId: '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06',
+      hbtcCoinType: '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06::btc::BTC',
+      hbtcTokenName: 'sui:hbtc',
+      clockObject: {
+        objectId: '0x0000000000000000000000000000000000000000000000000000000000000006',
+        initialSharedVersion: 1,
+        mutable: false,
+      },
+      bitcoinNetwork: 'mainnet',
+      depositKeys: {
+        mpcMasterCompressed: '0296f87c7ed4ee4b0ada70e6c66df253fffdbb62e17bc5466306d0e34e6cb71f83',
+        guardianBtcXOnly: '5c478afca04c09b5c7cfd12afee3ca43d6dba0d5767576779ceedef6e34d4d4a',
+      },
+    });
+  });
+
+  it('should derive the mainnet hBTC identifiers from the statics sui:hbtc token entry', function () {
+    const literalPackageId = '0xd30fb3f8914efdbeb7b8e85fae1d65dc584b44a1281f66737b92bb9f03a59d06';
+    const hbtc = coins.get('sui:hbtc') as SuiCoin;
+    hbtc.packageId.should.equal(literalPackageId);
+    hbtc.contractAddress.should.equal(`${literalPackageId}::btc::BTC`);
+    getHashiMainnetOriginalPackageId().should.equal(hbtc.packageId);
+    getHashiMainnetConfig().hbtcCoinType.should.equal(hbtc.contractAddress);
+    getHashiMainnetConfig().hbtcTokenName.should.equal(hbtc.name);
+  });
+
+  it('should return the testnet config for testnet coins', function () {
+    getHashiConfig(NetworkType.TESTNET).should.equal(getHashiTestnetConfig());
+  });
+
+  it('should return the mainnet config for mainnet coins', function () {
+    getHashiConfig(NetworkType.MAINNET).should.equal(getHashiMainnetConfig());
+  });
+
+  it('should throw for anything that is not a network type, including a coin config', function () {
+    should(() => getHashiConfig(coins.get('sui') as never)).throw(/The SDK does not support Hashi on network type/);
+    should(() => getHashiConfig(coins.get('tsui') as never)).throw(/The SDK does not support Hashi on network type/);
+    should(() => getHashiConfig('devnet' as never)).throw('The SDK does not support Hashi on network type devnet');
+    should(() => getHashiConfig(undefined as never)).throw(/The SDK does not support Hashi on network type/);
   });
 });
 
@@ -121,10 +161,44 @@ describe('getHbtcDepositAddress', function () {
     address.should.equal('tb1p3657tkq550jsxxs853s90cjrtdrkwp5xk8q0qt3ns8efmp4w3alsfewzqm');
   });
 
-  it('should derive a different address when the Hashi object keys change', function () {
+  it('should derive a different address when the deposit keys change', function () {
     const rotated = { ...fields, committee_set: { mpc_public_key: toBase64(vectors[0].mpc_public_key) } };
-    getHbtcDepositAddress(zeroAddress, rotated, tsui).should.not.equal(
-      getHbtcDepositAddress(zeroAddress, fields, tsui)
+    deriveHbtcDepositAddress(zeroAddress, extractHbtcDepositKeys(rotated), 'signet').should.not.equal(
+      deriveHbtcDepositAddress(zeroAddress, extractHbtcDepositKeys(fields), 'signet')
+    );
+  });
+
+  it('should reject a committee key that does not match the pinned value on testnet and mainnet', function () {
+    const withOtherCommittee = (f: typeof fields): typeof fields => ({
+      ...f,
+      committee_set: { mpc_public_key: toBase64(vectors[0].mpc_public_key) },
+    });
+    should(() => getHbtcDepositAddress(zeroAddress, withOtherCommittee(fields), tsui)).throw(
+      /committee key does not match the pinned value/
+    );
+    should(() => getHbtcDepositAddress(zeroAddress, withOtherCommittee(mainnetHashiObjectFields), sui)).throw(
+      /committee key does not match the pinned value/
+    );
+  });
+
+  it('should reject a guardian key that does not match the pinned value on testnet and mainnet', function () {
+    const withOtherGuardian = (f: typeof fields): typeof fields => ({
+      ...f,
+      config: {
+        config: {
+          contents: f.config.config.contents.map((entry) =>
+            entry.key === 'guardian_btc_public_key'
+              ? { ...entry, value: { '@variant': 'Bytes', pos0: toBase64(vectors[0].guardian_btc_public_key) } }
+              : entry
+          ),
+        },
+      },
+    });
+    should(() => getHbtcDepositAddress(zeroAddress, withOtherGuardian(fields), tsui)).throw(
+      /guardian key does not match the pinned value/
+    );
+    should(() => getHbtcDepositAddress(zeroAddress, withOtherGuardian(mainnetHashiObjectFields), sui)).throw(
+      /guardian key does not match the pinned value/
     );
   });
 
@@ -232,9 +306,22 @@ describe('getHbtcDepositAddress', function () {
     should(() => getHbtcDepositAddress(zeroAddress, {} as never, tsui)).throw(/Invalid Hashi object: id is undefined/);
   });
 
-  it('should throw for Sui mainnet', function () {
+  it('should return a mainnet Taproot address from the mainnet Hashi object keys', function () {
+    const address = getHbtcDepositAddress(zeroAddress, mainnetHashiObjectFields, sui);
+    address.should.equal('bc1ppjgtr9vnszzl9qcusukye4lehqu32vg7rxulccxgwrzjvlllzyws7wgs97');
+    address.should.equal(
+      deriveHbtcDepositAddress(zeroAddress, extractHbtcDepositKeys(mainnetHashiObjectFields), 'mainnet')
+    );
+  });
+
+  it('should reject the testnet Hashi object on mainnet and the mainnet object on testnet', function () {
     should(() => getHbtcDepositAddress(zeroAddress, fields, sui)).throw(
-      'Hashi on Sui is only supported on testnet by the SDK'
+      `Invalid Hashi object: id is ${fields.id}, expected ${getHashiMainnetConfig().hashiObject.objectId}`
+    );
+    should(() => getHbtcDepositAddress(zeroAddress, mainnetHashiObjectFields, tsui)).throw(
+      `Invalid Hashi object: id is ${mainnetHashiObjectFields.id}, expected ${
+        getHashiTestnetConfig().hashiObject.objectId
+      }`
     );
   });
 });
@@ -244,6 +331,7 @@ describe('hbtcRedeemAddressToWitnessProgram', function () {
   const sui = coins.get('sui');
   const signetTaproot = vectors[0].address.signet;
   const p2wpkh = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
+  const mainnetP2wpkh = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 
   it('should accept a P2WPKH address', function () {
     const { version, program } = hbtcRedeemAddressToWitnessProgram(p2wpkh, tsui);
@@ -284,10 +372,17 @@ describe('hbtcRedeemAddressToWitnessProgram', function () {
     should(() => hbtcRedeemAddressToWitnessProgram(bech32mV0, tsui)).throw();
   });
 
-  it('should throw for Sui mainnet', function () {
-    should(() => hbtcRedeemAddressToWitnessProgram(p2wpkh, sui)).throw(
-      'Hashi on Sui is only supported on testnet by the SDK'
-    );
+  it('should accept mainnet P2WPKH and P2TR addresses on mainnet', function () {
+    const { version, program } = hbtcRedeemAddressToWitnessProgram(mainnetP2wpkh, sui);
+    version.should.equal(0);
+    toHex(program).should.equal('751e76e8199196d454941c45d1b3a323f1433bd6');
+    hbtcRedeemAddressToWitnessProgram(vectors[0].address.mainnet, sui).version.should.equal(1);
+  });
+
+  it('should reject testnet and regtest addresses on mainnet', function () {
+    should(errorCode(() => hbtcRedeemAddressToWitnessProgram(p2wpkh, sui))).equal('wrong-network');
+    should(errorCode(() => hbtcRedeemAddressToWitnessProgram(signetTaproot, sui))).equal('wrong-network');
+    should(errorCode(() => hbtcRedeemAddressToWitnessProgram(vectors[0].address.regtest, sui))).equal('wrong-network');
   });
 });
 
@@ -313,9 +408,14 @@ describe('witnessProgramToHbtcRedeemAddress', function () {
     );
   });
 
-  it('should throw for Sui mainnet', function () {
-    should(() => witnessProgramToHbtcRedeemAddress(new Uint8Array(20), sui)).throw(
-      'Hashi on Sui is only supported on testnet by the SDK'
+  it('should round trip mainnet P2WPKH and P2TR addresses on mainnet', function () {
+    const mainnetP2wpkh = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    const mainnetP2tr = vectors[0].address.mainnet;
+    witnessProgramToHbtcRedeemAddress(hbtcRedeemAddressToWitnessProgram(mainnetP2wpkh, sui).program, sui).should.equal(
+      mainnetP2wpkh
+    );
+    witnessProgramToHbtcRedeemAddress(hbtcRedeemAddressToWitnessProgram(mainnetP2tr, sui).program, sui).should.equal(
+      mainnetP2tr
     );
   });
 });
