@@ -51,7 +51,7 @@
     "macaroon": "^3.0.4"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.0.0"
+    "@bitgo/sdk-api": "^4.0.1"
   },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c",
   "files": [
