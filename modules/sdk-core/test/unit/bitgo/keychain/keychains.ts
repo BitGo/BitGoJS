@@ -525,7 +525,11 @@ describe('Keychains.updatePassword (safe mode)', function () {
     const { MessageChannel } = require('worker_threads');
     // process.versions is non-writable on the real process object, so simulate the
     // browser/worker runtime by swapping in a process shim without `versions`.
+    // MessageChannel is an own configurable global on Node 22+, so save it and
+    // restore by assignment in the finally — a delete would strip the built-in
+    // from every later test in this mocha process.
     const realProcess = (globalThis as any).process;
+    const realMessageChannel = (globalThis as any).MessageChannel;
     (globalThis as any).MessageChannel = MessageChannel;
     (globalThis as any).process = { ...realProcess, versions: undefined };
     try {
@@ -544,7 +548,7 @@ describe('Keychains.updatePassword (safe mode)', function () {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       timeline.should.containEql('macrotask');
     } finally {
-      delete (globalThis as any).MessageChannel;
+      (globalThis as any).MessageChannel = realMessageChannel;
       (globalThis as any).process = realProcess;
     }
   });
