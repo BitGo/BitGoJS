@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.4.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ton%404.4.17...%40bitgo%2Fsdk-coin-ton%404.4.18) (2026-12-08)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-ton
+
+
+
+
+
 ## [4.4.17](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ton%404.4.16...%40bitgo%2Fsdk-coin-ton%404.4.17) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-ton

@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.37.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.36.0...%40bitgo%2Fstatics%4059.37.0) (2026-12-08)
+
+### Features
+
+* add sui:hbtc mainnet token to statics ([9ff2427](https://github.com/BitGo/BitGoJS/commit/9ff24274efb12f4d42ba2fecf4b9fd25c29ce257))
+* **statics:** add ERC-3643 token capability marker ([5079e3b](https://github.com/BitGo/BitGoJS/commit/5079e3bed57741cd3ceee9e33e5fd77227554b86))
+* **statics:** add ofctbtcsig OFC coin ([f12b0b7](https://github.com/BitGo/BitGoJS/commit/f12b0b70f8c64a1ff7a5a228536146055ad09dd1))
+
+
 # [59.36.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.35.0...%40bitgo%2Fstatics%4059.36.0) (2026-12-04)
 
 ### Bug Fixes

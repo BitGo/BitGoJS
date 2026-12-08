@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hbar%403.4.3...%40bitgo%2Fsdk-coin-hbar%403.4.4) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-hbar:** use stellar-base for key conversion ([f097c77](https://github.com/BitGo/BitGoJS/commit/f097c77ab2535d6dafd2a27d41d6e6e34dc5f661))
+
+
 ## [3.4.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hbar%403.4.2...%40bitgo%2Fsdk-coin-hbar%403.4.3) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-hbar

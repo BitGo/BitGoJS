@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.8.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-lightning%408.7.8...%40bitgo%2Fabstract-lightning%408.8.0) (2026-12-08)
+
+### Bug Fixes
+
+* **abstract-lightning:** bump @bitgo/sdk-api to ^4.0.1 ([650eac0](https://github.com/BitGo/BitGoJS/commit/650eac02e97e4c28df6ba639b0fa55d4d8790579))
+
+### Features
+
+* add custodial lightning userAuth key reset helpers and methods ([a2edc6a](https://github.com/BitGo/BitGoJS/commit/a2edc6a168a9ad1c704c41302cde31a346c868bf))
+
+
 ## [8.7.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-lightning%408.7.7...%40bitgo%2Fabstract-lightning%408.7.8) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/abstract-lightning
