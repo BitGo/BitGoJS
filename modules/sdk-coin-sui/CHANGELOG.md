@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.2.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.1.0...%40bitgo%2Fsdk-coin-sui%407.2.0) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-sui:** dispatch verifyTransaction through explainTransaction ([7bf4463](https://github.com/BitGo/BitGoJS/commit/7bf44630bb90b25fb2860d5b6b696960e2b6138e))
+
+### Features
+
+* support Hashi on Sui mainnet in sdk-coin-sui ([587a75a](https://github.com/BitGo/BitGoJS/commit/587a75abb7b15d2147e247daa74d90e7e0b3a9ed))
+
+
 # [7.1.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.0.14...%40bitgo%2Fsdk-coin-sui%407.1.0) (2026-12-04)
 
 ### Features

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [54.7.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.6.0...bitgo%4054.7.0) (2026-12-08)
+
+### Features
+
+* reshare wallets to recovering spenders with per-recipient results ([0c239b2](https://github.com/BitGo/BitGoJS/commit/0c239b2ddc14a3dc39a6d45c339cf688595c7af3))
+
+
 # [54.6.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.5.2...bitgo%4054.6.0) (2026-12-04)
 
 ### Features

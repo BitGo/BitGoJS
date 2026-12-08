@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.11.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.2...%40bitgo%2Fexpress%4017.11.3) (2026-12-08)
+
+### Bug Fixes
+
+* **express:** resolve io-ts refinement in OpenAPI generation ([b949a4e](https://github.com/BitGo/BitGoJS/commit/b949a4e842adae4c30ae6e4459c596d664a46d65))
+
+
 ## [17.11.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.1...%40bitgo%2Fexpress%4017.11.2) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/express

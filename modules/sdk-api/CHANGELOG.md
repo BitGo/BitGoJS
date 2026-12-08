@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%404.0.1...%40bitgo%2Fsdk-api%404.0.2) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-api:** move test-only proxy agent to dev dependencies (WCN-5237) ([ee7bf32](https://github.com/BitGo/BitGoJS/commit/ee7bf32758187c7facb0387495aff0ddaff1e20a))
+
+
 ## [4.0.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%404.0.0...%40bitgo%2Fsdk-api%404.0.1) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-api

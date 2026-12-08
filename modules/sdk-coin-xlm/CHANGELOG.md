@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.7.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xlm%404.6.3...%40bitgo%2Fsdk-coin-xlm%404.7.0) (2026-12-08)
+
+### Features
+
+* **sdk-core:** add krs mode to safe recovery key params ([d7c5f2c](https://github.com/BitGo/BitGoJS/commit/d7c5f2c29cac1871b668f73dcad65ef6aef53883))
+
+
 ## [4.6.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xlm%404.6.2...%40bitgo%2Fsdk-coin-xlm%404.6.3) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-xlm

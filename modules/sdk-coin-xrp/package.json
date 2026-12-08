@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/sdk-coin-xrp",
-  "version": "4.2.15",
+  "version": "4.2.16",
   "description": "BitGo SDK coin library for Ripple",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -40,17 +40,17 @@
     ]
   },
   "dependencies": {
-    "@bitgo/sdk-core": "^40.12.0",
+    "@bitgo/sdk-core": "^40.13.0",
     "@bitgo/secp256k1": "^1.11.1",
-    "@bitgo/statics": "^59.36.0",
+    "@bitgo/statics": "^59.37.0",
     "bignumber.js": "^9.0.0",
     "lodash": "^4.18.0",
     "ripple-keypairs": "2.0.0",
     "xrpl": "4.6.0"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.0.1",
-    "@bitgo/sdk-test": "^9.1.102",
+    "@bitgo/sdk-api": "^4.0.2",
+    "@bitgo/sdk-test": "^9.1.103",
     "ripple-binary-codec": "2.1.0"
   },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c",

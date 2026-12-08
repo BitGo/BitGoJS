@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.16](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xrp%404.2.15...%40bitgo%2Fsdk-coin-xrp%404.2.16) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-xrp:** move test codec to dev dependencies (WCN-5243) ([b132611](https://github.com/BitGo/BitGoJS/commit/b1326110edc2828d9badcac1711550179717c426))
+
+
 ## [4.2.15](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-xrp%404.2.14...%40bitgo%2Fsdk-coin-xrp%404.2.15) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-xrp

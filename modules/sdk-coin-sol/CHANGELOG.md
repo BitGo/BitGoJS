@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.21.11](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.21.10...%40bitgo%2Fsdk-coin-sol%408.21.11) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-sol:** forward configureAccount on enableToken intents ([fae9677](https://github.com/BitGo/BitGoJS/commit/fae9677dd92f11169ca488369fd8731b6622e360)), closes [#10027](https://github.com/BitGo/BitGoJS/issues/10027)
+* **sdk-coin-sol:** verify deserialized versioned tx message ([92bd78a](https://github.com/BitGo/BitGoJS/commit/92bd78ad05b5b5aae5b24b9ad95d19147cc17944))
+* **sdk-coin-sol:** verify withdraw range proof as BatchedRangeProofU64 ([4dbc870](https://github.com/BitGo/BitGoJS/commit/4dbc8709c5ab091cdf1cb5b0943ad690c178506f))
+
+
 ## [8.21.10](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.21.9...%40bitgo%2Fsdk-coin-sol%408.21.10) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sol
