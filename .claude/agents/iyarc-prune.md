@@ -86,7 +86,7 @@ Before changing anything, read:
 1. `osv-scanner.toml` — the full ignore list and every justification comment.
 2. The root `package.json` `resolutions` block.
 3. `scripts/upgrade-workspace-dependency.ts` (the `yarn upgrade-dep` tool).
-4. `CLAUDE.md` and `commitlint.config.js` (commit conventions).
+4. `AGENTS.md` and `commitlint.config.js` (commit conventions).
 
 ## Per-exclusion evaluation
 
