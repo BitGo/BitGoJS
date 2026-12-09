@@ -1065,6 +1065,10 @@ function normalizeKeycardBox(box: string): string {
  * Retrofit a wallet's MPCv1 keys to MPCv2. Runs the MPCv2 key ceremony locally, uploads the new
  * keychains, then finalizes the wallet key swap through Wallet Platform before returning.
  *
+ * The MPCv1 seed material arrives in one of two forms: the wallet's keycard material
+ * (encryptedMaterial) or the current wallet password (walletPassword), with which the wallet's
+ * stored user and backup keys are fetched from the server and decrypted. Exactly one must be sent.
+ *
  * The wallet's passcodeEncryptionCode is fetched server-side via passcoderecovery, which requires
  * an unlocked login session: the request must carry a short-lived access token and a valid otp
  * (long-lived API tokens lack the required user_manage scope).
@@ -1073,9 +1077,30 @@ function normalizeKeycardBox(box: string): string {
 export async function handleV2WalletRetrofit(req: ExpressApiRouteRequest<'express.wallet.retrofit', 'post'>) {
   const bitgo = req.bitgo;
   const coin = bitgo.coin(req.decoded.coin);
-  const { id: walletId, ...params } = req.decoded;
-  const encryptedMaterial = _.mapValues(req.decoded.encryptedMaterial, normalizeKeycardBox);
-  const keychains = await coin.keychains().recreateMpc({ ...params, encryptedMaterial, walletId });
+  const { id: walletId, walletPassword, encryptedMaterial, ...params } = req.decoded;
+  if (walletPassword && encryptedMaterial) {
+    throw new ApiResponseError('Send either walletPassword or encryptedMaterial, not both', 400);
+  }
+  let keychains;
+  if (walletPassword) {
+    const wallet = await coin.wallets().get({ id: walletId });
+    const keyIds = wallet.keyIds();
+    keychains = await coin.keychains().retrofitMpcWithPassword({
+      walletId,
+      userKeychainId: keyIds[0],
+      backupKeychainId: keyIds[1],
+      passphrase: walletPassword,
+      newPassphrase: params.passphrase,
+      otp: params.otp,
+      enterprise: params.enterprise,
+      originalPasscodeEncryptionCode: params.originalPasscodeEncryptionCode,
+    });
+  } else if (encryptedMaterial) {
+    const normalizedMaterial = _.mapValues(encryptedMaterial, normalizeKeycardBox);
+    keychains = await coin.keychains().recreateMpc({ ...params, encryptedMaterial: normalizedMaterial, walletId });
+  } else {
+    throw new ApiResponseError('Missing required field: walletPassword or encryptedMaterial', 400);
+  }
   const keyIds = {
     userKeyId: keychains.userKeychain.id,
     backupKeyId: keychains.backupKeychain.id,
