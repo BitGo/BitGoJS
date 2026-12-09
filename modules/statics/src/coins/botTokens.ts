@@ -7805,6 +7805,26 @@ export const botTokens = [
     undefined,
     Networks.test.sol
   ),
+  AccountCtors.tsolToken(
+    'cf32fc36-190a-4764-8e62-217a077c715e',
+    'tsol:qzkzt',
+    'QZKZT stablecoin issued by KASE',
+    2,
+    '9omecdPTqtFziE1RFvoC1fFgBCUVjvEE14PJ8YSbgFR',
+    '9omecdPTqtFziE1RFvoC1fFgBCUVjvEE14PJ8YSbgFR',
+    'tsol:qzkzt' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    Networks.test.sol
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
@@ -17695,13 +17715,17 @@ export const botTokens = [
     'u3o8p9djKMckF9YiUc2rem3YNFRZxwzdVvUrzMcdNEW',
     'u3o8p9djKMckF9YiUc2rem3YNFRZxwzdVvUrzMcdNEW',
     'sol:u3o8' as unknown as UnderlyingAsset,
-    getTokenFeatures('sol', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
+    getTokenFeatures(
+      'sol',
+      [
+        'custody-bitgo-new-york' as CoinFeature,
+        'custody-bitgo-germany' as CoinFeature,
+        'custody-bitgo-switzerland' as CoinFeature,
+        'custody-bitgo-sister-trust-one' as CoinFeature,
+        'custody-bitgo-korea' as CoinFeature,
+      ],
+      ['custody-bitgo-singapore' as CoinFeature]
+    ),
     AccountCtors.ProgramID.TokenProgramId,
     undefined,
     undefined,
@@ -17715,13 +17739,17 @@ export const botTokens = [
     'GyWgeqpy5GueU2YbkE8xqUeVEokCMMCEeUrfbtMw6phr',
     'GyWgeqpy5GueU2YbkE8xqUeVEokCMMCEeUrfbtMw6phr',
     'sol:buidl' as unknown as UnderlyingAsset,
-    getTokenFeatures('sol', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
+    getTokenFeatures(
+      'sol',
+      [
+        'custody-bitgo-new-york' as CoinFeature,
+        'custody-bitgo-germany' as CoinFeature,
+        'custody-bitgo-switzerland' as CoinFeature,
+        'custody-bitgo-sister-trust-one' as CoinFeature,
+        'custody-bitgo-korea' as CoinFeature,
+      ],
+      ['custody-bitgo-singapore' as CoinFeature]
+    ),
     AccountCtors.ProgramID.Token2022ProgramId,
     undefined,
     undefined,
@@ -17735,13 +17763,17 @@ export const botTokens = [
     '34mJztT9am2jybSukvjNqRjgJBZqHJsHnivArx1P4xy1',
     '34mJztT9am2jybSukvjNqRjgJBZqHJsHnivArx1P4xy1',
     'sol:vbill' as unknown as UnderlyingAsset,
-    getTokenFeatures('sol', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
+    getTokenFeatures(
+      'sol',
+      [
+        'custody-bitgo-new-york' as CoinFeature,
+        'custody-bitgo-germany' as CoinFeature,
+        'custody-bitgo-switzerland' as CoinFeature,
+        'custody-bitgo-sister-trust-one' as CoinFeature,
+        'custody-bitgo-korea' as CoinFeature,
+      ],
+      ['custody-bitgo-singapore' as CoinFeature]
+    ),
     AccountCtors.ProgramID.Token2022ProgramId,
     undefined,
     undefined,
@@ -20454,5 +20486,301 @@ export const botTokens = [
     undefined,
     undefined,
     undefined
+  ),
+  AccountCtors.erc20Token(
+    'ac1b3363-b14b-4bb8-920c-018ecae09936',
+    'hoodeth:wmt',
+    'Walmart Inc. • Robinhood',
+    18,
+    '0xca709dbe8cd0c4e04e0a7bafb2bc3fe470eea488',
+    'hoodeth:wmt' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '80fbe4fe-c4c4-4f69-a6c6-c919691cb4ff',
+    'hoodeth:abbv',
+    'AbbVie Inc. • Robinhood',
+    18,
+    '0x9dfe45b1e8f61ac38a22634116f282ef0e2319ca',
+    'hoodeth:abbv' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'cd01a802-6ac9-4d70-ac06-2ddbccd062ba',
+    'hoodeth:mrk',
+    'Merck & Co., Inc. • Robinhood',
+    18,
+    '0xe83e9d119e456019fca488ee19d689a7271f5b33',
+    'hoodeth:mrk' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '4bc87209-5b8a-4f9a-b71c-80d235bea3ab',
+    'hoodeth:bac',
+    'Bank of America Corporation • Robinhood',
+    18,
+    '0xc19f19e68fc432038be90f92982cc4062429c3e8',
+    'hoodeth:bac' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '05c2fa08-b3da-42d8-b65a-4b8cf8550bcb',
+    'hoodeth:hd',
+    'The Home Depot, Inc. • Robinhood',
+    18,
+    '0x4631641d46fea9a22ae3b6ee14f417b100405334',
+    'hoodeth:hd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '163989e9-902a-4427-9aea-9a106ba78c87',
+    'hoodeth:cat',
+    'Caterpillar Inc. • Robinhood',
+    18,
+    '0xc0265064a218a1274a0b1f789438dcd253f7d3e5',
+    'hoodeth:cat' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'c7dcddd6-beb8-4547-a1a9-7e007c12ee04',
+    'hoodeth:axp',
+    'American Express Company • Robinhood',
+    18,
+    '0x43793f46cf7c2816542eb6f6ec47a6b4581e89f6',
+    'hoodeth:axp' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '7e471ffa-bd19-4a02-9ac6-2f8993d2128b',
+    'hoodeth:vz',
+    'Verizon Communications Inc. • Robinhood',
+    18,
+    '0x0ce905ae85fdb90337720371933cf8c23f96d072',
+    'hoodeth:vz' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '1edad720-f0de-44d9-865f-0e36f030bd0e',
+    'hoodeth:nvo',
+    'Novo Nordisk A/S • Robinhood',
+    18,
+    '0xff872e3102552e1bcdab659c6682c5bba6d3cf8e',
+    'hoodeth:nvo' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '2e2d49e4-5113-48dd-8906-c9bdbed78796',
+    'hoodeth:tjx',
+    'The TJX Companies, Inc. • Robinhood',
+    18,
+    '0xa730c43ca6923c79263179dc984f9dcdb60f3c13',
+    'hoodeth:tjx' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '95a6e72d-16f7-4d24-964b-16b4883aa652',
+    'hoodeth:sony',
+    'Sony Group Corporation • Robinhood',
+    18,
+    '0x8b8daa9d27741528f567221ed724abb963d9ab26',
+    'hoodeth:sony' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'd0a3c5bf-2d29-4a5e-978c-268aa72b109e',
+    'hoodeth:t',
+    'AT&T Inc. • Robinhood',
+    18,
+    '0x7249f0c60a4820bd8d1d3247b81de8d5234ee96a',
+    'hoodeth:t' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '27f547a1-d83c-4cac-b591-843dc948488c',
+    'hoodeth:cvs',
+    'CVS Health Corporation • Robinhood',
+    18,
+    '0xb8e4fbb9cd7739d317415b31eac090d287b5633d',
+    'hoodeth:cvs' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '6e6a67a3-affc-4d60-964f-d3411c114c7a',
+    'hoodeth:low',
+    "Lowe's Companies, Inc. • Robinhood",
+    18,
+    '0x698a1e78f35efe596b31e9fc3011f00abb499021',
+    'hoodeth:low' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'db816116-5924-498b-ae8a-44126279855a',
+    'hoodeth:bkng',
+    'Booking Holdings Inc. • Robinhood',
+    18,
+    '0x69a84655156cd1da75efd9990be8c88cf25b8e4c',
+    'hoodeth:bkng' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '6c6bf10e-f13c-4abd-b607-41a3f1074c31',
+    'hoodeth:pdd',
+    'PDD Holdings Inc. • Robinhood',
+    18,
+    '0xcb04ea5828b1ac0846e20eb291867b06363c23da',
+    'hoodeth:pdd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '147c058a-56ec-4cab-9b4c-aff44faa7972',
+    'hoodeth:hdb',
+    'HDFC Bank Limited • Robinhood',
+    18,
+    '0x006e09c3e79016a7ae3a9fca043e531403cf0e25',
+    'hoodeth:hdb' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '44463e53-c27c-4d36-a688-b33b3bfa801b',
+    'hoodeth:rcl',
+    'Royal Caribbean Cruises Ltd. • Robinhood',
+    18,
+    '0x2bc3698f594e72d33119996f89f89f4d6f5d7861',
+    'hoodeth:rcl' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '58bfad7d-2884-4491-aca1-13a376c3dec3',
+    'hoodeth:nke',
+    'NIKE, Inc. • Robinhood',
+    18,
+    '0x5cd5218dd84b94bb9de20511eb3887c3c4bc97fb',
+    'hoodeth:nke' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '14e573d0-3bf0-4138-8342-5f3f430ee550',
+    'hoodeth:dal',
+    'Delta Air Lines, Inc. • Robinhood',
+    18,
+    '0xd322e1aaa5598faa30cb793ff3a311ad75bcf4fe',
+    'hoodeth:dal' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'ac9bcd24-2e9a-4f34-bd15-3f1f7925ae5f',
+    'hoodeth:se',
+    'Sea Limited • Robinhood',
+    18,
+    '0xc8c5184a024d3288ff6e1e3818706d4ca0bf4fa3',
+    'hoodeth:se' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '2fae2e13-0110-4a57-861b-f17c479f5d9a',
+    'hoodeth:jd',
+    'JD.com, Inc. • Robinhood',
+    18,
+    '0x08285a19a37c573769655bdf8fa8ef4ae0813265',
+    'hoodeth:jd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '59749f1f-c5a0-4904-ab2e-c5d1fd40f1e7',
+    'hoodeth:rkt',
+    'Rocket Companies, Inc. • Robinhood',
+    18,
+    '0xfc16e3a0641a95e02c736371204886af944c02c3',
+    'hoodeth:rkt' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '9790a0e2-c3b9-4511-9d6c-f82c066dcd2e',
+    'hoodeth:bidu',
+    'Baidu, Inc. • Robinhood',
+    18,
+    '0x1b71fd7808d0ee8189059e0c6f4bf5a9f3eeb4ea',
+    'hoodeth:bidu' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'cacd1d86-4036-4a4f-8811-1d9e9e059e4f',
+    'hoodeth:w',
+    'Wayfair Inc. • Robinhood',
+    18,
+    '0x21703a015743705d9303f68f2c4af61d46e70d75',
+    'hoodeth:w' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '95cf12a5-96f8-4ebb-9828-dcf31d843492',
+    'hoodeth:grab',
+    'Grab Holdings Limited • Robinhood',
+    18,
+    '0x0aed90e02264f56aab9191545ffb83ace2e5d7e4',
+    'hoodeth:grab' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'f2c11b0b-e132-47d5-8215-65feb6a16f55',
+    'hoodeth:vsxy',
+    'VSXY • Robinhood',
+    18,
+    '0xad893ba0e72e7fef71658160a05c0ddc81d1e450',
+    'hoodeth:vsxy' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'd70c4805-5534-454d-ac71-795447998cdc',
+    'hoodeth:hoow',
+    'HOOW • Robinhood',
+    18,
+    '0x2129457ec6bb57f9b372e2077141a5a902b36e9d',
+    'hoodeth:hoow' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'beaa903a-cf51-4acc-bdaf-af24df867af6',
+    'hoodeth:pnut',
+    'Peanut the Squirrel',
+    18,
+    '0xa25b2ab5e74227445177479216626ccffc42019a',
+    'hoodeth:pnut' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
   ),
 ];
