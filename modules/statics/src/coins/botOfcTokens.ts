@@ -7027,7 +7027,7 @@ export const botOfcTokens = [
     'e7f6c446-d42f-438c-abc6-69b409e4b1e4',
     'ofcbsc:vbusd',
     'Venus BUSD',
-    18,
+    8,
     'bsc:vbusd' as unknown as UnderlyingAsset,
     undefined,
     undefined,

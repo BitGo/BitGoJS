@@ -17923,7 +17923,7 @@ export const botTokens = [
     'c568a5c3-4472-4602-8f48-e9f504d48a1b',
     'bsc:vbusd',
     'Venus BUSD',
-    18,
+    8,
     '0x95c78222b3d6e262426483d42cfa53685a67ab9d',
     'bsc:vbusd' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
