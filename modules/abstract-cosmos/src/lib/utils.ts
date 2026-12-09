@@ -6,7 +6,7 @@ import {
   ParseTransactionError,
   TransactionType,
 } from '@bitgo/sdk-core';
-import { encodeSecp256k1Pubkey, encodeSecp256k1Signature } from '@cosmjs/amino';
+import { Coin, encodeSecp256k1Pubkey, encodeSecp256k1Signature } from '@cosmjs/amino';
 import { fromBase64, fromBech32, fromHex, toBech32, toHex } from '@cosmjs/encoding';
 import {
   DecodedTxRaw,
@@ -18,7 +18,6 @@ import {
   makeSignDoc,
   Registry,
 } from '@cosmjs/proto-signing';
-import { Coin, defaultRegistryTypes } from '@cosmjs/stargate';
 import { coins } from '@bitgo/statics';
 import BigNumber from 'bignumber.js';
 import { SignDoc, TxRaw } from 'cosmjs-types/cosmos/tx/v1beta1/tx';
@@ -38,6 +37,7 @@ import {
 } from './iface';
 import { CosmosKeyPair as KeyPair } from './keyPair';
 import { initializeProtobufModules } from './protobuf-init';
+import { defaultRegistryTypes } from './registryTypes';
 
 const { MsgCompiled, ProposalCompiled } = initializeProtobufModules();
 const { MsgSend } = MsgCompiled.types;

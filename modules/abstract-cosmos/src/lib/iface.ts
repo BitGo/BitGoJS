@@ -1,5 +1,5 @@
 import { TransactionExplanation as BaseTransactionExplanation, TransactionType } from '@bitgo/sdk-core';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import { BigNumber } from 'bignumber.js';
 
 /**

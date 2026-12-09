@@ -1,6 +1,6 @@
 import { epochingtx, btcstakingtx, incentivetx } from '@babylonlabs-io/babylon-proto-ts';
 import { DecodedTxRaw } from '@cosmjs/proto-signing';
-import { Coin } from '@cosmjs/stargate';
+import { Coin } from '@cosmjs/amino';
 import BigNumber from 'bignumber.js';
 import { Any } from 'cosmjs-types/google/protobuf/any';
 import {

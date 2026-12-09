@@ -2,7 +2,7 @@ import { KeyPairOptions } from '@bitgo/sdk-core';
 import { CosmosKeyPair } from '@bitgo/abstract-cosmos';
 import { Networks } from '@bitgo/statics';
 import { toBech32, fromHex } from '@cosmjs/encoding';
-import { computeAddress } from 'ethers/lib/utils';
+import { computeAddress } from '@ethersproject/transactions';
 
 /**
  * Islm keys and address management.
