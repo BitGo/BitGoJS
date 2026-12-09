@@ -204,7 +204,12 @@ export interface RecoveryOptions {
    * Defaults to true.
    */
   broadcast?: boolean;
+  /** Derivation index to recover from (`m/<index>`). Defaults to 0 (the root). */
+  index?: number;
 }
+
+/** Number of derivation indices scanned by default when recovering derived-address funds. */
+export const DEFAULT_SCAN_FACTOR = 20;
 
 export interface RecoveryTransaction {
   id: string;
