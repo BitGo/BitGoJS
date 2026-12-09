@@ -727,16 +727,6 @@ export const STARKNET_FEATURES = [
   CoinFeature.REBUILD_ON_CUSTODY_SIGNING,
 ];
 
-export const VFX_FEATURES = [
-  ...ACCOUNT_COIN_DEFAULT_FEATURES,
-  CoinFeature.TSS,
-  CoinFeature.TSS_COLD,
-  CoinFeature.MPCV2,
-  CoinFeature.SHA256_WITH_ECDSA_TSS,
-  CoinFeature.REBUILD_ON_CUSTODY_SIGNING,
-  CoinFeature.TSS_VERIFY_USE_SERIALIZED_TX_HEX,
-];
-
 export const TAO_FEATURES = [
   ...ACCOUNT_COIN_DEFAULT_FEATURES,
   CoinFeature.TSS,

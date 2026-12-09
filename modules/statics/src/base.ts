@@ -134,7 +134,6 @@ export enum CoinFamily {
   TRX = 'trx',
   USDT0 = 'usdt0', // Stable EVM L1
   VET = 'vet',
-  VFX = 'vfx', // VerifiedX
   WORLD = 'world',
   WEMIX = 'wemix',
   XDC = 'xdc',
@@ -766,7 +765,6 @@ export enum UnderlyingAsset {
   TRX = 'trx',
   USDT0 = 'usdt0', // Stable EVM L1
   VET = 'vet',
-  VFX = 'vfx', // VerifiedX
   WEMIX = 'wemix',
   WORLD = 'world',
   XDC = 'xdc',
@@ -5001,7 +4999,6 @@ export enum BaseUnit {
   CANTON = 'canton',
   KASPA = 'sompi',
   STARKNET = 'fri',
-  VFX = 'vfx', // VerifiedX has no named sub-unit; 1 VFX = 10^8 base units
   USDC = 'usdc',
 }
 
