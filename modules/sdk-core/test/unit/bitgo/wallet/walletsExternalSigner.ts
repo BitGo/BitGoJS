@@ -808,10 +808,18 @@ describe('Wallets - external signer onchain wallet generation', function () {
         .stub(EDDSAUtils.EddsaMPCv2Utils.prototype, 'createKeychainsWithExternalSigner')
         .resolves(keychainsTriplet);
 
+      const settingsQueryStub = sinon.stub().returnsThis();
       const mockBitGoForIntegration = {
         post: sinon.stub().returns({
           send: sinon.stub().returns({ result: sinon.stub().resolves({ id: 'eddsampcv2-wallet-id' }) }),
         }),
+        get: sinon.stub().returns({
+          query: settingsQueryStub,
+          result: sinon.stub().resolves({
+            coinSettings: { sol: { walletCreationSettings: { multiSigTypeVersion: 'MPCv2' } } },
+          }),
+        }),
+        microservicesUrl: sinon.stub().returns('/api/v2/tss/settings'),
         setRequestTracer: sinon.stub(),
       };
 
@@ -829,6 +837,166 @@ describe('Wallets - external signer onchain wallet generation', function () {
         enterprise: 'enterprise-id',
         callbacks: eddsaMPCv2Callbacks,
       });
+      assert.strictEqual(settingsQueryStub.calledWith({ enterprise: 'enterprise-id' }), true);
+    });
+
+    it('should reject EdDSA MPCv2 external signer keygen when TSS settings do not select MPCv2', async function () {
+      sinon.restore();
+      eddsaMPCv2MockBaseCoin.getMPCAlgorithm = sinon.stub().returns('eddsa');
+
+      const createKeychainsStub = sinon
+        .stub(EDDSAUtils.EddsaMPCv2Utils.prototype, 'createKeychainsWithExternalSigner')
+        .resolves({
+          userKeychain: { id: 'user-key-id', commonKeychain, type: 'tss' as const },
+          backupKeychain: { id: 'backup-key-id', commonKeychain, type: 'tss' as const },
+          bitgoKeychain: { id: 'bitgo-key-id', commonKeychain, type: 'tss' as const },
+        });
+
+      const mockBitGoFlagOff = {
+        post: sinon.stub().returns({
+          send: sinon.stub().returns({ result: sinon.stub().resolves({ id: 'eddsampcv2-wallet-id' }) }),
+        }),
+        get: sinon.stub().returns({
+          query: sinon.stub().returnsThis(),
+          result: sinon.stub().resolves({ coinSettings: { sol: { walletCreationSettings: {} } } }),
+        }),
+        microservicesUrl: sinon.stub().returns('/api/v2/tss/settings'),
+        setRequestTracer: sinon.stub(),
+      };
+
+      const flagOffWallets = new Wallets(mockBitGoFlagOff as any, eddsaMPCv2MockBaseCoin);
+
+      await flagOffWallets
+        .generateWalletWithExternalSigner({
+          label: 'EdDSA MPCv2 Flag-Off Wallet',
+          multisigType: 'tss',
+          enterprise: 'enterprise-id',
+          eddsaMPCv2Callbacks,
+        })
+        .should.be.rejectedWith(
+          'EdDSA MPCv2 external signer wallet generation requires enterprise TSS settings to select MPCv2 for sol hot wallets'
+        );
+
+      assert.strictEqual(createKeychainsStub.callCount, 0);
+    });
+
+    it('should gate cold wallets on coldMultiSigTypeVersion', async function () {
+      sinon.restore();
+      eddsaMPCv2MockBaseCoin.getMPCAlgorithm = sinon.stub().returns('eddsa');
+
+      const createKeychainsStub = sinon
+        .stub(EDDSAUtils.EddsaMPCv2Utils.prototype, 'createKeychainsWithExternalSigner')
+        .resolves({
+          userKeychain: { id: 'user-key-id', commonKeychain, type: 'tss' as const },
+          backupKeychain: { id: 'backup-key-id', commonKeychain, type: 'tss' as const },
+          bitgoKeychain: { id: 'bitgo-key-id', commonKeychain, type: 'tss' as const },
+        });
+
+      const mockBitGoColdOnly = {
+        post: sinon.stub().returns({
+          send: sinon.stub().returns({ result: sinon.stub().resolves({ id: 'eddsampcv2-wallet-id' }) }),
+        }),
+        get: sinon.stub().returns({
+          query: sinon.stub().returnsThis(),
+          result: sinon.stub().resolves({
+            coinSettings: { sol: { walletCreationSettings: { coldMultiSigTypeVersion: 'MPCv2' } } },
+          }),
+        }),
+        microservicesUrl: sinon.stub().returns('/api/v2/tss/settings'),
+        setRequestTracer: sinon.stub(),
+      };
+
+      const coldWallets = new Wallets(mockBitGoColdOnly as any, eddsaMPCv2MockBaseCoin);
+
+      await coldWallets.generateWalletWithExternalSigner({
+        label: 'EdDSA MPCv2 Cold Wallet',
+        type: 'cold',
+        multisigType: 'tss',
+        enterprise: 'enterprise-id',
+        eddsaMPCv2Callbacks,
+      });
+
+      assert.strictEqual(createKeychainsStub.calledOnce, true);
+    });
+
+    it('should reject cold wallets when only the hot field advertises MPCv2', async function () {
+      sinon.restore();
+      eddsaMPCv2MockBaseCoin.getMPCAlgorithm = sinon.stub().returns('eddsa');
+
+      const createKeychainsStub = sinon
+        .stub(EDDSAUtils.EddsaMPCv2Utils.prototype, 'createKeychainsWithExternalSigner')
+        .resolves({
+          userKeychain: { id: 'user-key-id', commonKeychain, type: 'tss' as const },
+          backupKeychain: { id: 'backup-key-id', commonKeychain, type: 'tss' as const },
+          bitgoKeychain: { id: 'bitgo-key-id', commonKeychain, type: 'tss' as const },
+        });
+
+      const mockBitGoHotOnly = {
+        post: sinon.stub().returns({
+          send: sinon.stub().returns({ result: sinon.stub().resolves({ id: 'eddsampcv2-wallet-id' }) }),
+        }),
+        get: sinon.stub().returns({
+          query: sinon.stub().returnsThis(),
+          result: sinon.stub().resolves({
+            coinSettings: { sol: { walletCreationSettings: { multiSigTypeVersion: 'MPCv2' } } },
+          }),
+        }),
+        microservicesUrl: sinon.stub().returns('/api/v2/tss/settings'),
+        setRequestTracer: sinon.stub(),
+      };
+
+      const coldWallets = new Wallets(mockBitGoHotOnly as any, eddsaMPCv2MockBaseCoin);
+
+      await coldWallets
+        .generateWalletWithExternalSigner({
+          label: 'EdDSA MPCv2 Cold Wallet Flag-Off',
+          type: 'cold',
+          multisigType: 'tss',
+          enterprise: 'enterprise-id',
+          eddsaMPCv2Callbacks,
+        })
+        .should.be.rejectedWith(
+          'EdDSA MPCv2 external signer wallet generation requires enterprise TSS settings to select MPCv2 for sol cold wallets'
+        );
+
+      assert.strictEqual(createKeychainsStub.callCount, 0);
+    });
+
+    it('should reject trading (warm) wallets before fetching settings or minting keys', async function () {
+      sinon.restore();
+      eddsaMPCv2MockBaseCoin.getMPCAlgorithm = sinon.stub().returns('eddsa');
+
+      const createKeychainsStub = sinon
+        .stub(EDDSAUtils.EddsaMPCv2Utils.prototype, 'createKeychainsWithExternalSigner')
+        .resolves({
+          userKeychain: { id: 'user-key-id', commonKeychain, type: 'tss' as const },
+          backupKeychain: { id: 'backup-key-id', commonKeychain, type: 'tss' as const },
+          bitgoKeychain: { id: 'bitgo-key-id', commonKeychain, type: 'tss' as const },
+        });
+
+      // No bitgo.get on the mock: the rejection must fire before any settings fetch.
+      const mockBitGoNoSettings = {
+        post: sinon.stub().returns({
+          send: sinon.stub().returns({ result: sinon.stub().resolves({ id: 'eddsampcv2-wallet-id' }) }),
+        }),
+        setRequestTracer: sinon.stub(),
+      };
+
+      const tradingWallets = new Wallets(mockBitGoNoSettings as any, eddsaMPCv2MockBaseCoin);
+
+      await tradingWallets
+        .generateWalletWithExternalSigner({
+          label: 'EdDSA MPCv2 Warm Wallet',
+          type: 'trading',
+          multisigType: 'tss',
+          enterprise: 'enterprise-id',
+          eddsaMPCv2Callbacks,
+        })
+        .should.be.rejectedWith(
+          'trading (warm) wallets are not supported for EdDSA MPCv2 external signer wallet generation'
+        );
+
+      assert.strictEqual(createKeychainsStub.callCount, 0);
     });
 
     it('should reject when both eddsaMPCv2Callbacks and eddsaCallbacks are provided', async function () {
