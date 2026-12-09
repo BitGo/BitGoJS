@@ -9171,4 +9171,18 @@ export const botOfcTokens = [
     undefined,
     'hoodeth'
   ),
+  AccountCtors.ofcerc20(
+    '88b0d1f1-7055-4120-9e53-6edb3cc30c07',
+    'ofchoodeth:brkb',
+    'Berkshire Hathaway Inc. • Robinhood',
+    18,
+    'hoodeth:brkb' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'hoodeth'
+  ),
 ];

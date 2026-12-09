@@ -20783,4 +20783,14 @@ export const botTokens = [
       'custody-bitgo-korea' as CoinFeature,
     ])
   ),
+  AccountCtors.erc20Token(
+    '3336cd43-87c0-45d6-ae50-267a21578d67',
+    'hoodeth:brkb',
+    'Berkshire Hathaway Inc. • Robinhood',
+    18,
+    '0x1f9ceb57f2a45aa19fc11ebc4fcff71c200965d5',
+    'hoodeth:brkb' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
 ];
