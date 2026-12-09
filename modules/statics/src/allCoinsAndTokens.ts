@@ -4222,8 +4222,7 @@ export const allCoinsAndTokens = [
     0,
     '0x095726841dc9bf395114ac83f8fd42b176cfad10',
     UnderlyingAsset['chiliz:avl'],
-    Networks.main.chiliz,
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    Networks.main.chiliz
   ),
   erc20Token(
     '9bc007be-6bd0-4d6e-add1-24f565a61efd',
@@ -4897,8 +4896,7 @@ export const allCoinsAndTokens = [
     18,
     '0x0b2b2b2076d95dda7817e785989fe353fe955ef9',
     UnderlyingAsset['baseeth:susdai'],
-    Networks.main.basechain,
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    Networks.main.basechain
   ),
   erc20Token(
     '4e38986f-66d0-4ec6-a2dd-350129b8e844',
@@ -4925,8 +4923,7 @@ export const allCoinsAndTokens = [
     18,
     '0xf016413834e6d1a14f3d628b11d6ef725a6bdbdd',
     UnderlyingAsset['baseeth:argt'],
-    Networks.main.basechain,
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    Networks.main.basechain
   ),
   erc20Token(
     'e7b2c1d6-3a8f-4e4c-b9f0-2d6a7c3e8b5f',
@@ -4944,8 +4941,7 @@ export const allCoinsAndTokens = [
     18,
     '0x59863989d080b22476db95656d0c3cc18be92214',
     UnderlyingAsset['baseeth:mext'],
-    Networks.main.basechain,
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    Networks.main.basechain
   ),
   erc20Token(
     'a9b0c1d2-3e4f-4a5b-86c7-9d9e0f1a2b3c',
@@ -6267,7 +6263,7 @@ export const allCoinsAndTokens = [
     7,
     UnderlyingAsset['xlm:USDM1-GDM5QWWXCMDTQMZAKMYTCI52LA7FWBHAZMU5NJLMIFHDJISJRP2ZWPKC'],
     '',
-    [...AccountCoin.DEFAULT_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN],
+    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN],
     '',
     'XLM:USDM1'
   ),
@@ -6509,7 +6505,7 @@ export const allCoinsAndTokens = [
     7,
     UnderlyingAsset['xlm:CRDT-GBWMQUGPPLSC62YPGD5CEHATOQRQMNLNAV2TMEXJ4ZYOTY4TJD6J2P45'],
     'stellar.wisdomtree.com',
-    AccountCoin.DEFAULT_FEATURES,
+    ACCOUNT_COIN_DEFAULT_FEATURES_TRUST_ONLY,
     '',
     'XLM:CRDT'
   ),
@@ -7315,8 +7311,7 @@ export const allCoinsAndTokens = [
     'WisdomTree 500 Digital Fund (SPXUX)',
     18,
     '0x4122047076a1106618e984a8776a3f7bbcb1d429',
-    UnderlyingAsset['arbeth:spxux'],
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['arbeth:spxux']
   ),
   arbethErc20(
     '42ae1f1a-95df-40b7-a584-fe52b2cf08c6',
@@ -7393,8 +7388,7 @@ export const allCoinsAndTokens = [
     'Staked USDai',
     18,
     '0x0b2b2b2076d95dda7817e785989fe353fe955ef9',
-    UnderlyingAsset['arbeth:susdai'],
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['arbeth:susdai']
   ),
   arbethErc20(
     'e3c7b25e-d9e4-45cd-a3c2-4abec8483489',
@@ -7708,8 +7702,7 @@ export const allCoinsAndTokens = [
     'WisdomTree Short-Duration Income Digital Fund',
     18,
     '0xf414bfbe375941b1ba91b1a5683fe2c59d2c7b9b',
-    UnderlyingAsset['arbeth:wtsix'],
-    EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['arbeth:wtsix']
   ),
   arbethErc20(
     '84d61096-de69-4bc6-857c-a7f9c850c4bd',
@@ -8108,8 +8101,7 @@ export const allCoinsAndTokens = [
     'WisdomTree 500 Digital Fund (SPXUX)',
     18,
     '0x1a149e21bd3e74b7018db79c988b4ba3bbc1873d',
-    UnderlyingAsset['opeth:spxux'],
-    [...AccountCoin.DEFAULT_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.EIP1559, CoinFeature.BULK_TRANSACTION]
+    UnderlyingAsset['opeth:spxux']
   ),
   opethErc20(
     '47a91c17-d481-4dcd-a721-003ac21cfc8b',
@@ -8134,9 +8126,7 @@ export const allCoinsAndTokens = [
     'WisdomTree Short-Duration Income Digital Fund',
     18,
     '0x69690e156ab458901a4b71c3fc5f5b8a598b931d',
-    UnderlyingAsset['opeth:wtsix'],
-    // opethErc20 default is DEFAULT_FEATURES + EIP1559 + BULK_TRANSACTION; keep that minus Singapore custody
-    [...EVM_ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.BULK_TRANSACTION]
+    UnderlyingAsset['opeth:wtsix']
   ),
   opethErc20(
     '616f0a07-84c8-411f-9fa0-301e2ec2fa40',

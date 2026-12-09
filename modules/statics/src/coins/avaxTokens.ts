@@ -410,8 +410,7 @@ export const avaxTokens = [
     'Magic Internet Money',
     18,
     '0x130966628846bfd36ff31a822705796e8cb8c18d',
-    UnderlyingAsset['avaxc:mim'],
-    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['avaxc:mim']
   ),
   avaxErc20(
     '757ffc62-09e7-4c59-9b8f-05b1d5806967',
@@ -717,8 +716,7 @@ export const avaxTokens = [
     'WisdomTree 500 Digital Fund',
     18,
     '0x1a149e21bd3e74b7018db79c988b4ba3bbc1873d',
-    UnderlyingAsset['avaxc:spxux'],
-    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['avaxc:spxux']
   ),
   avaxErc20(
     '5f67467a-c714-4dcb-a3ae-cc3d52dce75c',

@@ -3046,7 +3046,7 @@ export const solTokens = [
     'BNgsQdjfWmjoy3cw8T3VXWswHfgCzEMyQzUno8gmzmRC',
     'BNgsQdjfWmjoy3cw8T3VXWswHfgCzEMyQzUno8gmzmRC',
     UnderlyingAsset['sol:usdm1'],
-    [...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN],
+    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN],
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -3744,12 +3744,7 @@ export const solTokens = [
     '7UJQ8jX4awxTuceDqfqZ2MYWGTu9jU2uh6MbLBXgkLDT',
     '7UJQ8jX4awxTuceDqfqZ2MYWGTu9jU2uh6MbLBXgkLDT',
     UnderlyingAsset['sol:gospcx'],
-    [
-      ...SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
-      CoinFeature.STABLECOIN,
-      CoinFeature.TOKENIZED_EQUITY,
-      CoinFeature.BITGO_TOKENIZED_EQUITY,
-    ],
+    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN, CoinFeature.TOKENIZED_EQUITY, CoinFeature.BITGO_TOKENIZED_EQUITY],
     ProgramID.Token2022ProgramId
   ),
   tsolToken(
@@ -4301,7 +4296,7 @@ export const solTokens = [
     'FAGKNDwmk4AsWm3T64ucHmuucyzsuBJQTBGgRoEbpbE2',
     'FAGKNDwmk4AsWm3T64ucHmuucyzsuBJQTBGgRoEbpbE2',
     UnderlyingAsset['sol:crdt'],
-    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
+    SOL_TOKEN_FEATURES,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4334,7 +4329,7 @@ export const solTokens = [
     '5Qjgvd1mKaishqbrnz2tPsZFnMWpjpLZdqdPoVdTY4Vi',
     '5Qjgvd1mKaishqbrnz2tPsZFnMWpjpLZdqdPoVdTY4Vi',
     UnderlyingAsset['sol:flttx'],
-    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
+    SOL_TOKEN_FEATURES,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4367,7 +4362,7 @@ export const solTokens = [
     '2bwSd81Cmt58aSE5fBgPP69Epe9gnt8kEyGStRErCucw',
     '2bwSd81Cmt58aSE5fBgPP69Epe9gnt8kEyGStRErCucw',
     UnderlyingAsset['sol:spxux'],
-    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
+    SOL_TOKEN_FEATURES,
     ProgramID.Token2022ProgramId
   ),
   solToken(
@@ -4444,7 +4439,7 @@ export const solTokens = [
     'DoFmEERFvarDMHn7ZpBdHTVvDDGX38jcJpJgC6NVdSmB',
     'DoFmEERFvarDMHn7ZpBdHTVvDDGX38jcJpJgC6NVdSmB',
     UnderlyingAsset['sol:wtsix'],
-    SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE,
+    SOL_TOKEN_FEATURES,
     ProgramID.Token2022ProgramId
   ),
   solToken(
