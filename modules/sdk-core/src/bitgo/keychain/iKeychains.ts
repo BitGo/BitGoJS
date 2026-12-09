@@ -171,9 +171,14 @@ export interface UpdatePasswordOptions {
   progressCallback?: KeychainPasswordUpdateProgressCallback;
   /**
    * Opt-in cooperative-yielding boundary: after every N listed keychain records handled by a rotation
-   * loop (updated, skipped, or missing-envelope), yield to a new macrotask (`setTimeout(..., 0)`) so the
-   * host event loop can process I/O, worker messages, or repaints between bounded stretches of keychain
-   * crypto. Must be a positive safe integer. When omitted, no yield timer is ever created and the existing
+   * loop (updated, skipped, or missing-envelope), yield control back to the host event loop so it can
+   * process I/O, worker messages, or repaints between bounded stretches of keychain crypto. The yield
+   * is always a macrotask, chosen per host environment by the SDK's shared `yieldToEventLoop` helper:
+   * - Node-like runtimes (`process.versions.node` present): `setTimeout(0)` — an unclamped macrotask.
+   * - Browser user agents and dedicated web workers (no `process.versions.node`):
+   *   `MessageChannel.postMessage` — a macrotask that, unlike nested `setTimeout(0)` chains, is
+   *   neither clamped to >=4ms after five nesting levels nor throttled in background tabs.
+   * Must be a positive safe integer. When omitted, no yield is ever scheduled and the existing
    * behavior is preserved exactly.
    */
   yieldEvery?: number;
