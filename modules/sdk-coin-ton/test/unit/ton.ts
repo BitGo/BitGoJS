@@ -774,6 +774,52 @@ describe('TON:', function () {
           'UQB0Hyt1bTRfI0WK_ULZyKvrvP0PPtpTQFi_jKXVXX6KFOMi'
         );
       });
+
+      it('should clear the testnet-only flag when testOnly is false', function () {
+        const expected = 'EQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7qoZ';
+        [
+          'EQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7qoZ',
+          'UQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7vfc',
+          'kQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7hGT',
+          '0QBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7kxW',
+          '0:640f9d8b0023711a06a80319b9361b3448dea083c84d69c78d6227debfcf18ee',
+        ].forEach((address) => should.equal(utils.getAddress(address, true, false), expected));
+        // standard (non url-safe) base64 input is re-encoded url-safe
+        should.equal(
+          utils.getAddress('0QB0Hyt1bTRfI0WK/ULZyKvrvP0PPtpTQFi/jKXVXX6KFFio', true, false),
+          'EQB0Hyt1bTRfI0WK_ULZyKvrvP0PPtpTQFi_jKXVXX6KFL7n'
+        );
+        should.equal(
+          utils.getAddress('0QBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7kxW', false, false),
+          'UQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7vfc'
+        );
+      });
+
+      it('should set the testnet-only flag when testOnly is true', function () {
+        should.equal(
+          utils.getAddress('EQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7qoZ', true, true),
+          'kQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7hGT'
+        );
+      });
+
+      it('should preserve the testnet-only flag when testOnly is omitted', function () {
+        should.equal(
+          utils.getAddress('0QBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7kxW', true),
+          'kQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7hGT'
+        );
+      });
+
+      it('should keep workchains distinct when testOnly is false', function () {
+        should.notEqual(
+          utils.getAddress('Uf9kD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7giU', true, false),
+          utils.getAddress('UQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7vfc', true, false)
+        );
+      });
+
+      it('should throw for an address with a bad checksum', function () {
+        should.throws(() => utils.getAddress('EQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7qoA', true, false));
+        should.throws(() => utils.getAddress('EQBkD52LACNxGgaoAxm5Nhs0SN6gg8hNaceNYifev88Y7qoA', true));
+      });
     });
 
     it('should validate block hash', async function () {

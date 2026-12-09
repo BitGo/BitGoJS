@@ -62,7 +62,15 @@ export class Utils implements BaseUtils {
     return legacyAddress;
   }
 
-  getAddress(address: string, bounceable = true): string {
+  /**
+   * Converts an address to its user-friendly url-safe form with the requested bounceable flag.
+   * testOnly: undefined preserves the input's testnet-only flag (and returns the input unchanged
+   * if it already has the requested bounceable flag); false clears it; true sets it.
+   */
+  getAddress(address: string, bounceable = true, testOnly?: boolean): string {
+    if (testOnly !== undefined) {
+      return new TonWeb.Address(address).toString(true, true, bounceable, testOnly);
+    }
     if (bounceable) {
       return new TonWeb.Address(address).isBounceable
         ? address
