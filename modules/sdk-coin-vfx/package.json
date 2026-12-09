@@ -1,0 +1,60 @@
+{
+  "name": "@bitgo/sdk-coin-vfx",
+  "version": "1.0.0",
+  "description": "BitGo SDK coin library for VerifiedX",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "scripts": {
+    "build": "npm run prepare",
+    "build-ts": "yarn tsc --build --incremental --verbose .",
+    "fmt": "prettier --write .",
+    "check-fmt": "prettier --check '**/*.{ts,js,json}'",
+    "clean": "rm -r ./dist",
+    "lint": "eslint --quiet .",
+    "prepare": "npm run build-ts",
+    "test": "npm run coverage",
+    "coverage": "nyc -- npm run unit-test",
+    "unit-test": "mocha"
+  },
+  "author": "BitGo SDK Team <sdkteam@bitgo.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BitGo/BitGoJS.git",
+    "directory": "modules/sdk-coin-vfx"
+  },
+  "lint-staged": {
+    "*.{js,ts}": [
+      "yarn prettier --write",
+      "yarn eslint --fix"
+    ]
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "nyc": {
+    "extension": [
+      ".ts"
+    ]
+  },
+  "dependencies": {
+    "@bitgo/sdk-core": "^40.13.0",
+    "@bitgo/sdk-lib-mpc": "^11.7.1",
+    "@bitgo/secp256k1": "^1.11.1",
+    "@bitgo/statics": "^59.37.0",
+    "@noble/curves": "1.8.1",
+    "bignumber.js": "^9.1.1",
+    "bs58": "^4.0.1",
+    "bs58check": "^2.1.2"
+  },
+  "devDependencies": {
+    "@bitgo/sdk-api": "^4.0.2",
+    "@bitgo/sdk-test": "^9.1.103"
+  },
+  "files": [
+    "dist"
+  ]
+}
