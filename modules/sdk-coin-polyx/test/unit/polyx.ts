@@ -8,7 +8,16 @@ import { coins } from '@bitgo/statics';
 import * as sinon from 'sinon';
 import * as testData from '../resources/wrwUsers';
 import { afterEach } from 'mocha';
-import { genesisHash, specVersion, txVersion, rawTx, accounts, mockTssSignature } from '../resources';
+import {
+  genesisHash,
+  specVersion,
+  txVersion,
+  rawTx,
+  stakingTx,
+  nominateTx,
+  accounts,
+  mockTssSignature,
+} from '../resources';
 import {
   EDDSAMethods,
   ErrorNoInputToRecover,
@@ -18,7 +27,9 @@ import {
   MPCTx,
   RecoveryProviderError,
   signRecoveryEddsaMPCv2,
+  resolveEffectiveTxParams,
   TxIntentMismatchRecipientError,
+  TxRequest,
 } from '@bitgo/sdk-core';
 import { TransferBuilder, V8TransferBuilder } from '../../src/lib';
 import { testnetV8Material } from '../../src/resources';
@@ -489,6 +500,74 @@ describe('Polyx:', function () {
             txParams: { recipients: [] },
           })
           .should.be.rejectedWith('missing recipients in txParams');
+      });
+    });
+
+    describe('staking transactions (no transfer destination)', function () {
+      // WP persists staking intents with recipients (validator address, or the withdrawal address when
+      // several validators are nominated) and a stakingRequestId. EdDSA MPCv2 signing feeds these through
+      // resolveEffectiveTxParams into verifyTransaction, but a staking extrinsic has no transfer destination.
+      const stakingParams = (intentType: string, address: string, amount: string) =>
+        resolveEffectiveTxParams(
+          {
+            intent: {
+              intentType,
+              stakingRequestId: 'c3228b1c-8c7e-4b0e-9c93-5f47044a75e1',
+              recipients: [{ address: { address }, amount: { value: amount, symbol: 'tpolyx' } }],
+            },
+          } as unknown as TxRequest,
+          undefined,
+          baseCoin.getChain()
+        );
+
+      const stakingCases: [string, string, string][] = [
+        ['batchAll(bond, nominate) stake', stakingTx.batch.bondAndNominate.signed, 'stake'],
+        ['batchAll(chill, unbond) unstake', rawTx.unstake.signed, 'unstake'],
+        ['unbond', stakingTx.unbond.signed, 'unstake'],
+        ['withdrawUnbonded', rawTx.withdrawUnbonded.signed, 'withdraw'],
+        ['nominate', nominateTx.signed, 'stake'],
+      ];
+
+      stakingCases.forEach(([name, txHex, intentType]) => {
+        it(`should return true for ${name} with intent recipients`, async function () {
+          const result = await baseCoin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: stakingParams(intentType, wrongAddress, '10000'),
+          });
+          result.should.be.true();
+        });
+      });
+
+      it('should still throw when staking txParams has more than 1 recipient', async function () {
+        await baseCoin
+          .verifyTransaction({
+            txPrebuild: { txHex: stakingTx.batch.bondAndNominate.signed },
+            txParams: {
+              recipients: [
+                { address: transferTo, amount: '10000' },
+                { address: wrongAddress, amount: '10000' },
+              ],
+            },
+          })
+          .should.be.rejectedWith(/support sending to more than 1 destination address/);
+      });
+
+      it('should still throw when staking txParams has an empty recipients array', async function () {
+        await baseCoin
+          .verifyTransaction({
+            txPrebuild: { txHex: stakingTx.batch.bondAndNominate.signed },
+            txParams: { recipients: [] },
+          })
+          .should.be.rejectedWith('missing recipients in txParams');
+      });
+
+      it('should still throw TxIntentMismatchRecipientError for a transfer whose recipient differs from the destination', async function () {
+        await baseCoin
+          .verifyTransaction({
+            txPrebuild: { txHex: rawTx.transfer.signed },
+            txParams: stakingParams('stake', wrongAddress, transferAmount),
+          })
+          .should.be.rejectedWith(TxIntentMismatchRecipientError);
       });
     });
 

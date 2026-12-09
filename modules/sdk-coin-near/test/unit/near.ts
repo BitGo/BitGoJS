@@ -18,8 +18,10 @@ import {
   MPCSweepTxs,
   MPCTx,
   RecoveryProviderError,
+  resolveEffectiveTxParams,
   signRecoveryEddsaMPCv2,
   TransactionPrebuild,
+  TxRequest,
   Wallet,
 } from '@bitgo/sdk-core';
 import { MPSUtil } from '@bitgo/sdk-lib-mpc';
@@ -718,6 +720,79 @@ describe('NEAR:', function () {
       } catch (e) {
         assert.fail('Transaction should pass verification');
       }
+    });
+
+    describe('staking intents with recipients (resolveEffectiveTxParams)', () => {
+      const stakingParams = (intentType: string, address: string, amount: string) =>
+        resolveEffectiveTxParams(
+          {
+            intent: {
+              intentType,
+              stakingRequestId: 'c3228b1c-8c7e-4b0e-9c93-5f47044a75e1',
+              recipients: [{ address: { address }, amount: { value: amount, symbol: 'tnear' } }],
+            },
+          } as unknown as TxRequest,
+          undefined,
+          basecoin.getChain()
+        );
+
+      it('should verify a staking activate transaction', async () => {
+        const result = await basecoin.verifyTransaction({
+          txPrebuild: { txHex: Buffer.from(testData.rawTx.stakingActivate.unsigned, 'base64').toString('hex') },
+          txParams: stakingParams('stake', validatorContractAddress, '1000000'),
+        });
+        result.should.equal(true);
+      });
+
+      it('should verify a staking deactivate transaction', async () => {
+        const result = await basecoin.verifyTransaction({
+          txPrebuild: { txHex: Buffer.from(testData.rawTx.stakingDeactivate.unsigned, 'base64').toString('hex') },
+          txParams: stakingParams('unstake', validatorContractAddress, '1000000'),
+        });
+        result.should.equal(true);
+      });
+
+      it('should verify a staking withdraw transaction', async () => {
+        const result = await basecoin.verifyTransaction({
+          txPrebuild: { txHex: Buffer.from(testData.rawTx.stakingWithdraw.unsigned, 'base64').toString('hex') },
+          txParams: stakingParams('withdraw', validatorContractAddress, '1000000'),
+        });
+        result.should.equal(true);
+      });
+
+      const mismatchError = 'Tx outputs does not match with expected txParams recipients';
+
+      it('should reject a staking activate transaction whose recipient is not the validator', async () => {
+        await basecoin
+          .verifyTransaction({
+            txPrebuild: { txHex: Buffer.from(testData.rawTx.stakingActivate.unsigned, 'base64').toString('hex') },
+            txParams: stakingParams('stake', testData.accounts.account2.address, '1000000'),
+          })
+          .should.be.rejectedWith(mismatchError);
+      });
+
+      it('should reject a transfer whose recipient differs from the transaction receiver', async () => {
+        await basecoin
+          .verifyTransaction({
+            txPrebuild: { txHex: rawTx.transfer.unsigned },
+            txParams: stakingParams('payment', testData.accounts.account1.address, '1000000000000000000000000'),
+          })
+          .should.be.rejectedWith(mismatchError);
+      });
+
+      [
+        ['deactivate', testData.rawTx.stakingDeactivate.unsigned, 'unstake'],
+        ['withdraw', testData.rawTx.stakingWithdraw.unsigned, 'withdraw'],
+      ].forEach(([name, txHex, intentType]) => {
+        it(`should reject a staking ${name} transaction whose recipient is not the pool contract`, async () => {
+          await basecoin
+            .verifyTransaction({
+              txPrebuild: { txHex: Buffer.from(txHex, 'base64').toString('hex') },
+              txParams: stakingParams(intentType, testData.accounts.account2.address, '1000000'),
+            })
+            .should.be.rejectedWith(mismatchError);
+        });
+      });
     });
   });
 

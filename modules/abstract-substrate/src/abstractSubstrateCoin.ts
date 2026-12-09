@@ -27,6 +27,7 @@ import {
   UnexpectedAddressError,
   verifyEddsaTssWalletAddress,
   VerifyTransactionOptions,
+  TransactionType,
   decryptKeychainPrivateKey,
   getEddsaSigningMaterial as sharedGetEddsaSigningMaterial,
   signEddsaMpcV2RecoveryTx,
@@ -43,6 +44,21 @@ import BigNumber from 'bignumber.js';
 import { ApiPromise } from '@polkadot/api';
 
 export const DEFAULT_SCAN_FACTOR = 20;
+
+/**
+ * Decoded transaction types that carry no transfer destination (staking, nomination, bond/unbond,
+ * withdraw and the bond+nominate / chill+unbond batches). Their intent recipient is the validator or
+ * delegation address, which never appears as a transfer `_to`.
+ */
+const NO_DESTINATION_TX_TYPES: ReadonlySet<TransactionType> = new Set([
+  TransactionType.StakingActivate,
+  TransactionType.StakingDeactivate,
+  TransactionType.StakingWithdraw,
+  TransactionType.StakingVote,
+  TransactionType.StakingClaim,
+  TransactionType.StakingRedelegate,
+  TransactionType.Batch,
+]);
 
 export class SubstrateCoin extends BaseCoin {
   protected readonly _staticsCoin: Readonly<StaticsBaseCoin>;
@@ -174,6 +190,9 @@ export class SubstrateCoin extends BaseCoin {
     const txTo: string = txBuilder['_to'];
     const txAmount: string = txBuilder['_amount'];
     const isSweep: boolean = txBuilder['_sweepFreeBalance'] === true;
+    // factory.from() already selects the type-specific builder, which knows its transaction type, so the
+    // type is read from it directly instead of building the transaction.
+    const isNoDestinationTx = txTo === undefined && NO_DESTINATION_TX_TYPES.has(txBuilder['transactionType']);
 
     if (txParams.recipients !== undefined) {
       if (txParams.recipients.length === 0) {
@@ -185,7 +204,7 @@ export class SubstrateCoin extends BaseCoin {
         );
       }
 
-      if (txParams.recipients[0].address !== txTo) {
+      if (!isNoDestinationTx && txParams.recipients[0].address !== txTo) {
         throw new TxIntentMismatchRecipientError(
           `Recipient address ${txParams.recipients[0].address} does not match transaction destination address ${txTo}`,
           params.reqId,
@@ -195,7 +214,7 @@ export class SubstrateCoin extends BaseCoin {
         );
       }
 
-      if (!isSweep && txParams.recipients[0].amount !== txAmount) {
+      if (!isNoDestinationTx && !isSweep && txParams.recipients[0].amount !== txAmount) {
         throw new TxIntentMismatchRecipientError(
           `Recipient amount ${txParams.recipients[0].amount} does not match transaction amount ${txAmount}`,
           params.reqId,

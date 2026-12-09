@@ -1076,7 +1076,15 @@ export class Near extends BaseCoin {
       this.validateTokenEnablementTransaction(transaction, explainedTx, txParams);
     }
 
-    if (txParams.recipients !== undefined) {
+    // Unstake explains with no outputs and withdraw with a signer-addressed output, so neither can match an intent
+    // whose recipient is the staking pool contract. When every recipient is the pool contract the transaction
+    // targets, skip the outputs comparison; any other recipient still goes through the strict comparison below.
+    const targetsPoolContract =
+      (transaction.type === TransactionType.StakingDeactivate ||
+        transaction.type === TransactionType.StakingWithdraw) &&
+      !!txParams.recipients?.length &&
+      txParams.recipients.every((recipient) => recipient.address === transaction.toJson().receiverId);
+    if (txParams.recipients !== undefined && !targetsPoolContract) {
       if (txParams.type === 'enabletoken') {
         const tokenName = explainedTx.outputs[0].tokenName;
         if (tokenName) {
