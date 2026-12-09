@@ -53,6 +53,14 @@ describe('NEAR Transaction Builder', async () => {
     }
   });
 
+  it('should reject bytes that are not a NEAR transaction', async () => {
+    should.throws(() => factory.from('deadbeef'), /unable to build transaction from raw/);
+    should.throws(
+      () => factory.getTransferBuilder().validateRawTransaction(Buffer.from('deadbeef', 'hex')),
+      /invalid raw transaction/
+    );
+  });
+
   it('build a send from rawTx', async () => {
     const txBuilder = factory.from(testData.rawTx.transfer.unsigned);
     const builtTx = await txBuilder.build();

@@ -1,7 +1,7 @@
 import assert from 'assert';
 
 import BigNumber from 'bignumber.js';
-import * as NearAPI from 'near-api-js';
+import { Action, actionCreators } from '@near-js/transactions';
 
 import { BuildTransactionError, TransactionType } from '@bitgo/sdk-core';
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
@@ -25,10 +25,10 @@ export class FungibleTokenTransferBuilder extends TransactionBuilder {
   /**
    * Check if a transaction is a fungible token transfer
    *
-   * @param {NearAPI.transactions.Action[]} actions near transaction actions
+   * @param {Action[]} actions near transaction actions
    * @returns {Boolean} true if more than 1 action present or first action method name is ft transfer
    */
-  public static isFungibleTokenTransferTransaction(actions: NearAPI.transactions.Action[]): boolean {
+  public static isFungibleTokenTransferTransaction(actions: Action[]): boolean {
     return actions.length > 1 || actions[0].functionCall?.methodName === FT_TRANSFER;
   }
 
@@ -114,7 +114,7 @@ export class FungibleTokenTransferBuilder extends TransactionBuilder {
     assert(input.deposit, new BuildTransactionError('deposit is required before building storage deposit transfer'));
     assert(input.gas, new BuildTransactionError('gas is required before building fungible token transfer'));
     const args = input.accountId ? { account_id: input.accountId } : {};
-    const action = NearAPI.transactions.functionCall(methodName, args, input.gas, input.deposit);
+    const action = actionCreators.functionCall(methodName, args, input.gas, input.deposit);
     super.action(action);
   }
 
@@ -129,7 +129,7 @@ export class FungibleTokenTransferBuilder extends TransactionBuilder {
       this._actions.length === 0 ||
       (this._actions.length === 1 && this._actions[0].functionCall?.methodName !== methodName)
     ) {
-      super.action(NearAPI.transactions.functionCall(methodName, args, BigInt(gas), BigInt(deposit)));
+      super.action(actionCreators.functionCall(methodName, args, BigInt(gas), BigInt(deposit)));
     }
     const tx = await super.buildImplementation();
     tx.setTransactionType(TransactionType.Send);
