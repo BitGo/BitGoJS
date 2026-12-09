@@ -840,6 +840,94 @@ describe('recipientUtils', function () {
       assert.strictEqual(result.stakingRequestId, 'from-caller');
     });
 
+    describe('stored FLRP stakingOptions propagation (CECHO-2904)', () => {
+      // Production persisted-intent shape (Coston2 txRequest b5f89e8b): Wallet Platform
+      // stores the staking-service stake intent verbatim, with the delegation parameters
+      // nested under intent.stakingOptions. rewardAddress is optional on the intent.
+      const stakingOptions = {
+        nodeID: 'NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7',
+        amount: '50000000000000',
+        durationSeconds: 14 * 24 * 60 * 60,
+        rewardAddress: 'P-costwo1yslkt77vs3vyjtsf6a5ncwtx5u6vpgc0ga7kx6',
+      };
+      const stakeIntent = {
+        intentType: 'stake',
+        stakingRequestId: 'staking-req-1',
+        recipients: [],
+        stakingOptions,
+      } as unknown as PopulatedIntent;
+
+      it('derives stakingOptions from a stake intent when txParams is undefined (MPC signing path)', () => {
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent: stakeIntent }), undefined, 'tflrp');
+        assert.strictEqual(result.type, 'stake');
+        assert.deepStrictEqual(result.stakingOptions, stakingOptions);
+      });
+
+      it('omits an absent or empty stored rewardAddress from the surfaced stakingOptions', () => {
+        for (const rewardAddress of [undefined, '']) {
+          const intent = {
+            ...stakeIntent,
+            stakingOptions: { ...stakingOptions, rewardAddress },
+          } as unknown as PopulatedIntent;
+          const result = resolveEffectiveTxParams(makeTxRequest({ intent }), undefined, 'tflrp');
+          assert.deepStrictEqual(result.stakingOptions, {
+            nodeID: stakingOptions.nodeID,
+            amount: stakingOptions.amount,
+            durationSeconds: stakingOptions.durationSeconds,
+          });
+        }
+      });
+
+      it('does not overwrite stakingOptions supplied by the caller', () => {
+        const callerStakingOptions = {
+          nodeID: 'NodeID-CallerNode1234567890abcdefghijklmnopq',
+          amount: '1',
+          durationSeconds: '60',
+        };
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent: stakeIntent }), {
+          type: 'stake',
+          stakingOptions: callerStakingOptions,
+        });
+        assert.deepStrictEqual(result.stakingOptions, callerStakingOptions);
+      });
+
+      it('does not attach stored stakingOptions to a caller-declared non-stake type', () => {
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent: stakeIntent }), {
+          type: 'consolidate',
+          recipients: [{ address: '0xabc', amount: '1' }],
+        });
+        assert.strictEqual(result.stakingOptions, undefined);
+      });
+
+      it('does not propagate stakingOptions when the intent is not a stake intent', () => {
+        const intent = {
+          ...stakeIntent,
+          intentType: 'payment',
+          recipients: [{ address: { address: '0xabc' }, amount: { value: '1', symbol: 'flr' } }],
+        } as unknown as PopulatedIntent;
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent }), undefined, 'tflrp');
+        assert.strictEqual(result.stakingOptions, undefined);
+      });
+
+      it('does not propagate malformed or incomplete stored stakingOptions', () => {
+        // A malformed stored intent keeps the no-intent behavior (the coin verifier's
+        // own fail-closed ownership checks) rather than surfacing partial data.
+        const malformed = [
+          { nodeID: '', amount: '1', durationSeconds: '60' },
+          { amount: '1', durationSeconds: '60' },
+          { nodeID: 'NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7', durationSeconds: '60' },
+          { nodeID: 'NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7', amount: '1' },
+          { nodeID: 'NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7', amount: { value: '1' }, durationSeconds: '60' },
+          null,
+        ];
+        for (const bad of malformed) {
+          const intent = { ...stakeIntent, stakingOptions: bad } as unknown as PopulatedIntent;
+          const result = resolveEffectiveTxParams(makeTxRequest({ intent }), undefined, 'tflrp');
+          assert.strictEqual(result.stakingOptions, undefined);
+        }
+      });
+    });
+
     it('prefers txParams.recipients over intent.recipients', function () {
       const txRequest = makeTxRequest({
         intent: {

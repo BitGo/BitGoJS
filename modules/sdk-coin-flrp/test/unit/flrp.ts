@@ -15,7 +15,16 @@ import {
   MULTISIG_DELEGATION_PARAMS,
   MPC_DELEGATION_UNSIGNED_TX_HEX,
 } from '../resources/transactionData/multisigDelegationTx';
-import { HalfSignedAccountTransaction, TransactionType, MPCAlgorithm, common } from '@bitgo/sdk-core';
+import {
+  HalfSignedAccountTransaction,
+  TransactionType,
+  MPCAlgorithm,
+  common,
+  resolveEffectiveTxParams,
+  TxRequest,
+} from '@bitgo/sdk-core';
+import { keccak256 } from 'ethereumjs-util';
+import { ecc } from '@bitgo/secp256k1';
 import { secp256k1, TypeSymbols } from '@flarenetwork/flarejs';
 import { FlrpContext, FlrpFeeState } from '@bitgo/public-types';
 import assert from 'assert';
@@ -1446,15 +1455,30 @@ describe('Flrp test cases', function () {
         fee: { fee: '1000' },
       };
 
+      // Mock parsed delegation tx exposing the on-chain staking window. The default
+      // matches validStakingOptions.durationSeconds so the happy paths bind exactly.
+      const delegationTxWithWindow = (durationSeconds = BigInt(validStakingOptions.durationSeconds)) => ({
+        getFlareTransaction: () => ({
+          getTx: () => ({
+            subnetValidator: {
+              validator: {
+                startTime: { value: () => 1771850992n },
+                endTime: { value: () => 1771850992n + durationSeconds },
+              },
+            },
+          }),
+        }),
+      });
+
       it('should validate a correct delegation transaction', () => {
         const txParams = { stakingOptions: validStakingOptions };
-        assert.doesNotThrow(() => basecoin.validateDelegationTx(txParams, validExplainedTx));
+        assert.doesNotThrow(() => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()));
       });
 
       it('should throw when stakingOptions is missing', () => {
         const txParams = {};
         assert.throws(
-          () => basecoin.validateDelegationTx(txParams, validExplainedTx),
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()),
           /Delegation transaction requires stakingOptions/
         );
       });
@@ -1466,7 +1490,10 @@ describe('Flrp test cases', function () {
             nodeID: 'InvalidPrefix-123',
           },
         };
-        assert.throws(() => basecoin.validateDelegationTx(txParams, validExplainedTx), /Invalid nodeID format/);
+        assert.throws(
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()),
+          /Invalid nodeID format/
+        );
       });
 
       it('should throw when amount is missing', () => {
@@ -1477,7 +1504,7 @@ describe('Flrp test cases', function () {
           },
         };
         assert.throws(
-          () => basecoin.validateDelegationTx(txParams, validExplainedTx),
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()),
           /Delegation transaction requires amount/
         );
       });
@@ -1490,12 +1517,48 @@ describe('Flrp test cases', function () {
           },
         };
         assert.throws(
-          () => basecoin.validateDelegationTx(txParams, validExplainedTx),
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()),
           /Delegation transaction requires durationSeconds/
         );
       });
 
-      it('should fail closed when the delegation transaction exposes no stake outputs', () => {
+      it('should reject a non-integer durationSeconds', () => {
+        const txParams = {
+          stakingOptions: {
+            ...validStakingOptions,
+            durationSeconds: '1209600.5',
+          },
+        };
+        assert.throws(
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()),
+          /Invalid stakingOptions.durationSeconds/
+        );
+      });
+
+      it('should reject a delegation whose lock period differs from durationSeconds (CECHO-2904 review)', () => {
+        // A compromised platform keeping the nodeID and amount while changing the
+        // lock period must fail: the on-chain window (endTime − startTime) is bound
+        // exactly to the declared durationSeconds — Wallet Platform builds
+        // endTime = startTime + durationSeconds, so no tolerance is needed.
+        const txParams = { stakingOptions: validStakingOptions };
+        assert.throws(
+          () => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow(86400n * 15n)),
+          /Delegation duration mismatch: expected 1209600s, transaction locks for 1296000s/
+        );
+      });
+
+      it('should fail closed when the delegation transaction exposes no amount (CECHO-2904 review)', () => {
+        // An absent outputAmount must skip nothing — the amount comparison is not
+        // optional, mirroring the nodeId fail-closed guard.
+        const txParams = { stakingOptions: validStakingOptions };
+        const explainedTx = { ...validExplainedTx, outputAmount: undefined };
+        assert.throws(
+          () => basecoin.validateDelegationTx(txParams, explainedTx, delegationTxWithWindow()),
+          /does not expose an output amount/
+        );
+      });
+
+      it('should fail closed when the delegation transaction exposes no stake outputs', async () => {
         const delegationTx = {
           getFlareTransaction: () => ({
             getTx: () => ({
@@ -1506,10 +1569,10 @@ describe('Flrp test cases', function () {
         };
         const params = { txParams: { stakingOptions: validStakingOptions } };
 
-        assert.throws(() => basecoin.validateDelegationOwners(delegationTx, params), /exposes no stake outputs/);
+        await assert.rejects(() => basecoin.validateDelegationOwners(delegationTx, params), /exposes no stake outputs/);
       });
 
-      it('should reject a delegation whose rewards owner differs from stakingOptions.rewardAddress', () => {
+      it('should reject a delegation whose rewards owner differs from stakingOptions.rewardAddress', async () => {
         const attackerOwnerBytes = Buffer.alloc(20, 2);
         const walletOwnerBytes = utils.parseAddress(ON_CHAIN_TEST_WALLET.user.pChainAddress);
         const delegationTx = {
@@ -1529,13 +1592,205 @@ describe('Flrp test cases', function () {
           },
         };
 
-        assert.throws(
+        await assert.rejects(
           () => basecoin.validateDelegationOwners(delegationTx, params),
           /does not match the requested rewardAddress/
         );
       });
 
-      it('should reject a delegation whose stake owner is outside the wallet anchor', () => {
+      // CECHO-2904 review: the platform decides whether stakingOptions.rewardAddress
+      // reaches the intent, so an undeclared rewards owner must still be provably
+      // wallet-derived — bound to the keychain-derived P-chain address hashes and
+      // keccak-derived EVM reward-address hashes of the wallet's own keys.
+      const rewardUserPubBytes = Buffer.from(
+        new FlrpLib.KeyPair({ prv: ON_CHAIN_TEST_WALLET.user.privateKey }).getKeys().pub,
+        'hex'
+      );
+      const rewardWalletPHash = createHash('ripemd160')
+        .update(createHash('sha256').update(rewardUserPubBytes).digest())
+        .digest();
+      const rewardWalletEvmHash = keccak256(
+        Buffer.from(ecc.pointCompress(rewardUserPubBytes, false)).subarray(1)
+      ).subarray(12);
+      const rewardWallet = () => ({
+        keyIds: () => ['user'],
+        baseCoin: {
+          keychains: () => ({
+            get: async () => ({
+              pub: new FlrpLib.KeyPair({ prv: ON_CHAIN_TEST_WALLET.user.privateKey }).getKeys().pub,
+            }),
+          }),
+        },
+        coinSpecific: () => ({ rootAddress: ON_CHAIN_TEST_WALLET.user.pChainAddress }),
+        receiveAddress: () => undefined,
+      });
+      const undelegatedRewardTx = (rewardBytes: Buffer) => {
+        const walletOwnerBytes = utils.parseAddress(ON_CHAIN_TEST_WALLET.user.pChainAddress);
+        return {
+          getFlareTransaction: () => ({
+            getTx: () => ({
+              stake: [{ output: { getOwners: () => [walletOwnerBytes], getThreshold: () => 1 } }],
+              baseTx: { outputs: [] },
+              getDelegatorRewardsOwner: () => ({ addrs: [{ toBytes: () => rewardBytes }] }),
+            }),
+          }),
+        };
+      };
+
+      it('should reject an undeclared-rewards delegation paying rewards to an attacker address (CECHO-2904 review)', async () => {
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: rewardWallet(),
+        };
+
+        await assert.rejects(
+          () => basecoin.validateDelegationOwners(undelegatedRewardTx(Buffer.alloc(20, 2)), params),
+          /is not derived from the wallet's keys/
+        );
+      });
+
+      it('should accept an undeclared-rewards delegation paying rewards to the wallet keccak-derived reward address', async () => {
+        // Wallet Platform's fallback when the staking intent declares no rewardAddress is
+        // coinSpecific.rewardAddress — keccak256(uncompressed user pub)[12:] (bgms
+        // coins/flrp/flrp.ts:895, deriveEvmRewardAddress at :130) — which must verify
+        // against the keychain-derived set.
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: rewardWallet(),
+        };
+
+        await basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletEvmHash), params);
+      });
+
+      it('should accept an undeclared-rewards delegation paying rewards to the USER key P-chain address (SDK builder default)', async () => {
+        // The SDK builder's own default rewards owner is the user's P-chain address
+        // (_fromAddresses[0], permissionlessDelegatorTxBuilder.ts:364-367) — also a
+        // keychain-derived, wallet-owned address.
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: rewardWallet(),
+        };
+
+        await basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletPHash), params);
+      });
+
+      it('should fail closed for an undeclared-rewards delegation when keychains cannot be derived (CECHO-2904 review)', async () => {
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: { ...rewardWallet(), keyIds: () => [] },
+        };
+
+        await assert.rejects(
+          () => basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletPHash), params),
+          /could not be derived from keychains/
+        );
+      });
+
+      const rewardKeyHashes = (prv: string) => {
+        const pubBytes = Buffer.from(new FlrpLib.KeyPair({ prv }).getKeys().pub, 'hex');
+        return {
+          pHash: createHash('ripemd160').update(createHash('sha256').update(pubBytes).digest()).digest(),
+          evmHash: keccak256(Buffer.from(ecc.pointCompress(pubBytes, false)).subarray(1)).subarray(12),
+        };
+      };
+      const multisigRewardWallet = () => ({
+        keyIds: () => ['user', 'backup', 'bitgo'],
+        baseCoin: {
+          keychains: () => ({
+            get: async ({ id }: { id: string }) => ({
+              source: id === 'user' ? 'user' : id === 'backup' ? 'backup' : 'bitgo',
+              pub: new FlrpLib.KeyPair({
+                prv:
+                  id === 'user'
+                    ? ON_CHAIN_TEST_WALLET.user.privateKey
+                    : id === 'backup'
+                    ? ON_CHAIN_TEST_WALLET.backup.privateKey
+                    : ON_CHAIN_TEST_WALLET.bitgo.privateKey,
+              }).getKeys().pub,
+            }),
+          }),
+        },
+        coinSpecific: () => ({ rootAddress: ON_CHAIN_TEST_WALLET.user.pChainAddress }),
+        receiveAddress: () => undefined,
+      });
+
+      it('should reject undeclared rewards paid to the BitGo or backup key on a multisig wallet (CECHO-2904 review)', async () => {
+        // Only the USER keychain's derivations are honest undeclared rewards recipients:
+        // WP's fallback pays keccak-derived rewards to the user key (coinSpecific.rewardAddress,
+        // bgms coins/flrp/flrp.ts:1142) and the SDK builder's default is the user's P-chain
+        // address (_fromAddresses[0]). On a 2-of-3 wallet the backup and BitGo keys differ
+        // from the user key and the platform controls the BitGo key alone — neither may
+        // verify as an undeclared rewards owner. The user key's own derivations still pass.
+        const bitgoHashes = rewardKeyHashes(ON_CHAIN_TEST_WALLET.bitgo.privateKey);
+        const backupHashes = rewardKeyHashes(ON_CHAIN_TEST_WALLET.backup.privateKey);
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: multisigRewardWallet(),
+        };
+
+        for (const rewardBytes of [bitgoHashes.pHash, bitgoHashes.evmHash, backupHashes.pHash, backupHashes.evmHash]) {
+          await assert.rejects(
+            () => basecoin.validateDelegationOwners(undelegatedRewardTx(rewardBytes), params),
+            /is not derived from the wallet's keys/
+          );
+        }
+
+        await basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletEvmHash), params);
+        await basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletPHash), params);
+      });
+
+      it('should fail closed when the wallet exposes only backup/BitGo keychains (no user key)', async () => {
+        // keyIds()[0] must be the USER keychain. A wallet whose leading keychain is the
+        // backup or BitGo key is misconfigured: nothing is accepted — the honest
+        // undeclared-rewards owner (WP's keccak-user default) is not derivable, and
+        // rewards paid to the backup/BitGo keys must NOT verify (the BitGo key is
+        // platform-controlled alone, the backup key is not an honest recipient).
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: {
+            keyIds: () => ['backup', 'bitgo'],
+            baseCoin: {
+              keychains: () => ({
+                get: async ({ id }: { id: string }) => ({
+                  source: id === 'backup' ? 'backup' : 'bitgo',
+                  pub: new FlrpLib.KeyPair({
+                    prv:
+                      id === 'backup' ? ON_CHAIN_TEST_WALLET.backup.privateKey : ON_CHAIN_TEST_WALLET.bitgo.privateKey,
+                  }).getKeys().pub,
+                }),
+              }),
+            },
+            coinSpecific: () => ({ rootAddress: ON_CHAIN_TEST_WALLET.user.pChainAddress }),
+            receiveAddress: () => undefined,
+          },
+        };
+
+        await assert.rejects(
+          () => basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletEvmHash), params),
+          /could not be derived from keychains/
+        );
+      });
+
+      it('should fail closed when keychains expose neither pub nor commonKeychain', async () => {
+        // A keychain record with no public-key material yields an incomplete owner set —
+        // an undeclared rewards owner that is not provably user-key-derived must not verify.
+        const params = {
+          txParams: { stakingOptions: { ...validStakingOptions, rewardAddress: undefined } },
+          wallet: {
+            keyIds: () => ['user'],
+            baseCoin: { keychains: () => ({ get: async () => ({}) }) },
+            coinSpecific: () => ({ rootAddress: ON_CHAIN_TEST_WALLET.user.pChainAddress }),
+            receiveAddress: () => undefined,
+          },
+        };
+
+        await assert.rejects(
+          () => basecoin.validateDelegationOwners(undelegatedRewardTx(rewardWalletPHash), params),
+          /could not be derived from keychains/
+        );
+      });
+
+      it('should reject a delegation whose stake owner is outside the wallet anchor', async () => {
         const delegationTx = {
           getFlareTransaction: () => ({
             getTx: () => ({
@@ -1554,7 +1809,7 @@ describe('Flrp test cases', function () {
           },
         };
 
-        assert.throws(
+        await assert.rejects(
           () => basecoin.validateDelegationOwners(delegationTx, params),
           /is not one of the wallet's own addresses/
         );
@@ -1794,7 +2049,7 @@ describe('Flrp test cases', function () {
         );
       });
 
-      it('should accept a delegation whose stake owners are a signing-key subset of the wallet owner set', () => {
+      it('should accept a delegation whose stake owners are a signing-key subset of the wallet owner set', async () => {
         // Stake outputs are built from getSigningAddresses() — two of the wallet's three
         // keys (user+bitgo, or backup+bitgo in recovery) — so the stake owners are a
         // subset of the wallet's full owner set, not equal to it.
@@ -1825,10 +2080,10 @@ describe('Flrp test cases', function () {
           },
         };
 
-        assert.doesNotThrow(() => basecoin.validateDelegationOwners(delegationTx, params));
+        await basecoin.validateDelegationOwners(delegationTx, params);
       });
 
-      it('should accept a delegation whose rewardAddress is supplied in hex form', () => {
+      it('should accept a delegation whose rewardAddress is supplied in hex form', async () => {
         // The builder accepts 0x-prefixed reward addresses; the comparison is by decoded
         // bytes so hex, raw-hex, and P-/C- bech32 forms of the same address all match.
         const rewardBytes = utils.parseAddress(validStakingOptions.rewardAddress);
@@ -1852,20 +2107,21 @@ describe('Flrp test cases', function () {
           },
         };
 
-        assert.doesNotThrow(() => basecoin.validateDelegationOwners(delegationTx, params));
+        await basecoin.validateDelegationOwners(delegationTx, params);
       });
 
-      it('should throw when rewardAddress is missing', () => {
+      it('should not require rewardAddress in validateDelegationTx (CECHO-2904)', () => {
+        // rewardAddress is optional on the persisted staking intent — the rewards-owner
+        // binding lives in validateDelegationOwners: exact when declared, wallet-keychain-
+        // derived containment when not. validateDelegationTx binds nodeID/amount/
+        // durationSeconds only.
         const txParams = {
           stakingOptions: {
             ...validStakingOptions,
             rewardAddress: undefined,
           },
         };
-        assert.throws(
-          () => basecoin.validateDelegationTx(txParams, validExplainedTx),
-          /Delegation transaction requires rewardAddress/
-        );
+        assert.doesNotThrow(() => basecoin.validateDelegationTx(txParams, validExplainedTx, delegationTxWithWindow()));
       });
 
       it('should throw when outputAmount does not match expected amount', () => {
@@ -1875,7 +2131,7 @@ describe('Flrp test cases', function () {
           outputAmount: '60000000000000', // Different from expected 50000000000000
         };
         assert.throws(
-          () => basecoin.validateDelegationTx(txParams, mismatchedExplainedTx),
+          () => basecoin.validateDelegationTx(txParams, mismatchedExplainedTx, delegationTxWithWindow()),
           /Delegation amount mismatch/
         );
       });
@@ -1886,7 +2142,7 @@ describe('Flrp test cases', function () {
           ...validExplainedTx,
           outputs: [{ address: validStakingOptions.nodeID, value: '0' }],
         };
-        assert.doesNotThrow(() => basecoin.validateDelegationTx(txParams, explainedTx));
+        assert.doesNotThrow(() => basecoin.validateDelegationTx(txParams, explainedTx, delegationTxWithWindow()));
       });
 
       it('should throw when the transaction delegates to a different node than requested', () => {
@@ -1895,7 +2151,10 @@ describe('Flrp test cases', function () {
           ...validExplainedTx,
           outputs: [{ address: 'NodeID-AnotherNode1234567890abcdefghijklmnopqr', value: '0' }],
         };
-        assert.throws(() => basecoin.validateDelegationTx(txParams, explainedTx), /Delegation nodeID mismatch/);
+        assert.throws(
+          () => basecoin.validateDelegationTx(txParams, explainedTx, delegationTxWithWindow()),
+          /Delegation nodeID mismatch/
+        );
       });
 
       it('should fail closed when the delegation transaction exposes no nodeId', () => {
@@ -1905,7 +2164,7 @@ describe('Flrp test cases', function () {
           outputs: [],
         };
         assert.throws(
-          () => basecoin.validateDelegationTx(txParams, explainedTx),
+          () => basecoin.validateDelegationTx(txParams, explainedTx, delegationTxWithWindow()),
           /does not expose the validator nodeId/
         );
       });
@@ -2420,6 +2679,118 @@ describe('Flrp test cases', function () {
         };
 
         const isVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, wallet });
+        isVerified.should.equal(true);
+      });
+
+      // CECHO-2904: the staking-service-created txRequest persists the delegation intent
+      // (intentType 'stake' with stakingOptions nested under the intent), and the SDK's
+      // signing path resolves txParams from that intent via resolveEffectiveTxParams.
+      // These tests reproduce that call exactly: no caller txParams, txParams derived
+      // from the persisted intent, verifyTransaction driven against the real Coston2
+      // delegation of txRequest b5f89e8b (node NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7,
+      // 50,000 FLR, 14-day duration, rewards owner P-costwo1yslkt77vs3vyjtsf6a5ncwtx5u6vpgc0ga7kx6).
+      const MPC_DELEGATION_INTENT_STAKING_OPTIONS = {
+        nodeID: 'NodeID-AKt7WaK6ozEy5K8azKNacZXLzxZ9xFgC7',
+        amount: '50000000000000',
+        durationSeconds: 14 * 24 * 60 * 60,
+        rewardAddress: 'P-costwo1yslkt77vs3vyjtsf6a5ncwtx5u6vpgc0ga7kx6',
+      };
+      const makeMpcStakeTxRequest = (stakingOptions: unknown): TxRequest =>
+        ({
+          txRequestId: 'b5f89e8b-2273-4e29-80bd-60bd488e172f',
+          walletId: 'fakeWalletId',
+          intent: {
+            intentType: 'stake',
+            stakingRequestId: 'staking-req-1',
+            recipients: [],
+            stakingOptions,
+          },
+        } as unknown as TxRequest);
+      const mpcDelegationWallet = {
+        coinSpecific: () => ({ rootAddress: 'P-costwo1snayg8ucrl88e433382swxqzxa4dvemwscm7nq' }),
+        receiveAddress: () => undefined,
+      };
+
+      it('should bind nodeID, amount and rewards from the persisted staking intent (CECHO-2904)', async () => {
+        const txParams = resolveEffectiveTxParams(
+          makeMpcStakeTxRequest(MPC_DELEGATION_INTENT_STAKING_OPTIONS),
+          undefined,
+          'tflrp'
+        );
+        txParams.type?.should.equal('stake');
+        txParams.stakingOptions?.should.deepEqual(MPC_DELEGATION_INTENT_STAKING_OPTIONS);
+
+        const isVerified = await basecoin.verifyTransaction({
+          txParams,
+          txPrebuild: { txHex: MPC_DELEGATION_UNSIGNED_TX_HEX, txInfo: {} },
+          wallet: mpcDelegationWallet,
+        });
+        isVerified.should.equal(true);
+      });
+
+      it('should reject a delegation to a different node than the persisted intent declares', async () => {
+        const txParams = resolveEffectiveTxParams(
+          makeMpcStakeTxRequest({
+            ...MPC_DELEGATION_INTENT_STAKING_OPTIONS,
+            nodeID: 'NodeID-Hj5HbEgZU51cQXKzg6NScAhcgqPmA4Bd4',
+          }),
+          undefined,
+          'tflrp'
+        );
+        await basecoin
+          .verifyTransaction({
+            txParams,
+            txPrebuild: { txHex: MPC_DELEGATION_UNSIGNED_TX_HEX, txInfo: {} },
+            wallet: mpcDelegationWallet,
+          })
+          .should.be.rejectedWith(/Delegation nodeID mismatch/);
+      });
+
+      it('should reject a delegation for a different amount than the persisted intent declares', async () => {
+        const txParams = resolveEffectiveTxParams(
+          makeMpcStakeTxRequest({ ...MPC_DELEGATION_INTENT_STAKING_OPTIONS, amount: '1' }),
+          undefined,
+          'tflrp'
+        );
+        await basecoin
+          .verifyTransaction({
+            txParams,
+            txPrebuild: { txHex: MPC_DELEGATION_UNSIGNED_TX_HEX, txInfo: {} },
+            wallet: mpcDelegationWallet,
+          })
+          .should.be.rejectedWith(/Delegation amount mismatch/);
+      });
+
+      it('should reject a delegation paying rewards elsewhere than the persisted intent declares', async () => {
+        const txParams = resolveEffectiveTxParams(
+          makeMpcStakeTxRequest({
+            ...MPC_DELEGATION_INTENT_STAKING_OPTIONS,
+            rewardAddress: 'P-costwo1ve95jf9zttutuhc8q54jctjc9a7ppfj5g8s8nc',
+          }),
+          undefined,
+          'tflrp'
+        );
+        await basecoin
+          .verifyTransaction({
+            txParams,
+            txPrebuild: { txHex: MPC_DELEGATION_UNSIGNED_TX_HEX, txInfo: {} },
+            wallet: mpcDelegationWallet,
+          })
+          .should.be.rejectedWith(/does not match the requested rewardAddress/);
+      });
+
+      it('should fall back to wallet-anchored checks when the intent carries no stakingOptions', async () => {
+        // Legacy/intent-less txRequests keep the CECHO-2715 behavior: the resolver
+        // surfaces no stakingOptions, so verification runs the wallet-anchored
+        // ownership checks only.
+        const txParams = resolveEffectiveTxParams(makeMpcStakeTxRequest(undefined), undefined, 'tflrp');
+        assert.strictEqual(txParams.stakingOptions, undefined);
+
+        const isVerified = await basecoin.verifyTransaction({
+          txParams,
+          txPrebuild: { txHex: MPC_DELEGATION_UNSIGNED_TX_HEX, txInfo: {} },
+          wallet: mpcDelegationWallet,
+        });
         isVerified.should.equal(true);
       });
     });

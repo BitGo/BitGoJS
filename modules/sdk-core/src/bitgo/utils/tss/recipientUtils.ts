@@ -268,11 +268,43 @@ export function resolveEffectiveTxParams(
     effectiveTxParams.stakingRequestId = intentStakingRequestId;
   }
 
+  const intent = txRequest.intent as PopulatedIntent;
+
+  // Propagate the persisted FLRP staking intent (CECHO-2904): staking-service-created txRequests
+  // carry the delegation's parameters nested under intent.stakingOptions (nodeID/amount/durationSeconds,
+  // rewardAddress optional — Wallet Platform accepts stake builds without one). Signing paths that
+  // carry no caller txParams (the UI holds only a txRequestId) would otherwise reach
+  // Flrp.verifyTransaction with no stakingOptions, leaving the validator nodeID, the stake amount and
+  // the rewards owner unbound — only the wallet-anchored ownership checks could run. Gated on the
+  // resolved 'stake' type so no other verifier inherits a stored staking intent, and propagated only
+  // when the required fields are present and well-typed: a malformed or incomplete stored intent keeps
+  // the no-intent behavior (the coin verifier's own fail-closed ownership checks) rather than
+  // half-surfacing.
+  const intentStakingOptions = intent?.stakingOptions;
+  if (
+    !effectiveTxParams.stakingOptions &&
+    effectiveTxParams.type === 'stake' &&
+    intent?.intentType === 'stake' &&
+    intentStakingOptions &&
+    typeof intentStakingOptions.nodeID === 'string' &&
+    intentStakingOptions.nodeID !== '' &&
+    (typeof intentStakingOptions.amount === 'string' || typeof intentStakingOptions.amount === 'number') &&
+    (typeof intentStakingOptions.durationSeconds === 'string' ||
+      typeof intentStakingOptions.durationSeconds === 'number')
+  ) {
+    effectiveTxParams.stakingOptions = {
+      nodeID: intentStakingOptions.nodeID,
+      amount: intentStakingOptions.amount,
+      durationSeconds: intentStakingOptions.durationSeconds,
+      ...(typeof intentStakingOptions.rewardAddress === 'string' &&
+        intentStakingOptions.rewardAddress !== '' && { rewardAddress: intentStakingOptions.rewardAddress }),
+    };
+  }
+
   // Propagate the ERC-7984 shield params from the persisted intent. Signing paths that carry no
   // txParams (pendingApproval.approve() -> recreateTxRequest() -> signTxRequest()) would otherwise reach
   // the coin verifier without wrapParams, and the wrapApprove calldata check would reject valid bytes.
   // WP flattens wrapParams into intent.tokenName / intent.amount (see mpcUtils.createIntent).
-  const intent = txRequest.intent as PopulatedIntent;
   if (
     !effectiveTxParams.wrapParams &&
     (intent?.intentType === 'wrapApprove' || intent?.intentType === 'wrap') &&
