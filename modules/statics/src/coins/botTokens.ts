@@ -7773,6 +7773,58 @@ export const botTokens = [
     undefined,
     Networks.test.hoodi
   ),
+  AccountCtors.terc20(
+    'cbd0f763-61b7-4276-9431-101ff9cf3ee2',
+    'hteth:amstokentest',
+    'ams token test',
+    6,
+    '0xdb8636c57df062c6d3ef13a0b6a6e4553b851ca4',
+    'hteth:amstokentest' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth'),
+    undefined,
+    undefined,
+    Networks.test.hoodi
+  ),
+  AccountCtors.tsolToken(
+    'a185ac7e-2361-457e-a39f-7e0b8029577a',
+    'tsol:001kcelldf',
+    'KCELL Digital Double',
+    0,
+    '6uZpiVhnzX7Xedx6jd42nxKFiDrQwH2yxcKUFtbjKLJ4',
+    '6uZpiVhnzX7Xedx6jd42nxKFiDrQwH2yxcKUFtbjKLJ4',
+    'tsol:001kcelldf' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    Networks.test.sol
+  ),
+  AccountCtors.tsolToken(
+    'cf32fc36-190a-4764-8e62-217a077c715e',
+    'tsol:qzkzt',
+    'QZKZT stablecoin issued by KASE',
+    2,
+    '9omecdPTqtFziE1RFvoC1fFgBCUVjvEE14PJ8YSbgFR',
+    '9omecdPTqtFziE1RFvoC1fFgBCUVjvEE14PJ8YSbgFR',
+    'tsol:qzkzt' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    Networks.test.sol
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
@@ -9879,24 +9931,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    '479bab8f-49db-4cec-8aee-c48574819b7a',
-    'eth:wallet',
-    'Ambire Wallet',
+    '38ea18a5-4565-4b40-99af-65f0b38af4d8',
+    'eth:kaio',
+    'KAIO',
     18,
-    '0x88800092ff476844f74dc2fc427974bbee2794ae',
-    'eth:wallet' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    'de7d9673-dfa0-440d-865b-823677e265e1',
-    'eth:fhe',
-    'MindNetwork FHE Token',
-    18,
-    '0xd55c9fb62e176a8eb6968f32958fefdd0962727e',
-    'eth:fhe' as unknown as UnderlyingAsset,
+    '0x00bac91fd8f5b4a0dc03c8021139b76f6549ee7e',
+    'eth:kaio' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
     undefined,
     undefined,
@@ -9915,24 +9955,48 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'cdc47df2-850a-4a3d-898a-a4fc540dd85e',
-    'eth:tgc',
-    'TG.Casino',
-    18,
-    '0x25b4f5d4c314bcd5d7962734936c957b947cb7cf',
-    'eth:tgc' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
     '78bd4626-6958-4c56-961d-d9579e926f53',
     'eth:rsc',
     'ResearchCoin',
     18,
     '0xd101dcc414f310268c37eeb4cd376ccfa507f571',
     'eth:rsc' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '7f90a4e7-5dd1-4382-a4f3-95c070adcba5',
+    'eth:pci',
+    'PayProtocol Paycoin',
+    8,
+    '0x3c2a309d9005433c1bc2c92ef1be06489e5bf258',
+    'eth:pci' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '479bab8f-49db-4cec-8aee-c48574819b7a',
+    'eth:wallet',
+    'Ambire Wallet',
+    18,
+    '0x88800092ff476844f74dc2fc427974bbee2794ae',
+    'eth:wallet' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    'cdc47df2-850a-4a3d-898a-a4fc540dd85e',
+    'eth:tgc',
+    'TG.Casino',
+    18,
+    '0x25b4f5d4c314bcd5d7962734936c957b947cb7cf',
+    'eth:tgc' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
     undefined,
     undefined,
@@ -9963,24 +10027,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    '38ea18a5-4565-4b40-99af-65f0b38af4d8',
-    'eth:kaio',
-    'KAIO',
+    'de7d9673-dfa0-440d-865b-823677e265e1',
+    'eth:fhe',
+    'MindNetwork FHE Token',
     18,
-    '0x00bac91fd8f5b4a0dc03c8021139b76f6549ee7e',
-    'eth:kaio' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    '7f90a4e7-5dd1-4382-a4f3-95c070adcba5',
-    'eth:pci',
-    'PayProtocol Paycoin',
-    8,
-    '0x3c2a309d9005433c1bc2c92ef1be06489e5bf258',
-    'eth:pci' as unknown as UnderlyingAsset,
+    '0xd55c9fb62e176a8eb6968f32958fefdd0962727e',
+    'eth:fhe' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', ['custody-bitgo-new-york' as CoinFeature, 'custody-bitgo-germany' as CoinFeature]),
     undefined,
     undefined,
@@ -13446,6 +13498,24 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
+    'daf1e2e4-7dec-486b-8498-0761cc9df1d8',
+    'nst',
+    'Ninja Squad',
+    18,
+    '0x70bef3bb2f001da2fddb207dae696cd9faff3f5d',
+    'nst' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
     '4b31ddbc-fd05-40c5-9d3e-8ca106aef91b',
     'spcxon',
     'SpaceX',
@@ -13468,12 +13538,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'daf1e2e4-7dec-486b-8498-0761cc9df1d8',
-    'nst',
-    'Ninja Squad',
-    18,
-    '0x70bef3bb2f001da2fddb207dae696cd9faff3f5d',
-    'nst' as unknown as UnderlyingAsset,
+    '5f8b83bb-2617-44ec-b32b-2d8e86d6e83c',
+    'verona',
+    'Verona',
+    6,
+    '0x24d7ad9402717f429a81925fe7643b78918eda8b',
+    'verona' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -13504,30 +13574,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    '5f8b83bb-2617-44ec-b32b-2d8e86d6e83c',
-    'verona',
-    'Verona',
-    6,
-    '0x24d7ad9402717f429a81925fe7643b78918eda8b',
-    'verona' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    '0f1b574b-eefa-490c-b935-0046a93d3d3f',
-    'pork',
-    'PepeFork',
+    'f816239c-ed01-40cc-bb44-a482e587ae80',
+    'anyone',
+    'Anyone Protocol',
     18,
-    '0xb9f599ce614feb2e1bbe58f180f370d05b39344e',
-    'pork' as unknown as UnderlyingAsset,
+    '0xfeac2eae96899709a43e252b6b92971d32f9c0f9',
+    'anyone' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -13558,12 +13610,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'f816239c-ed01-40cc-bb44-a482e587ae80',
-    'anyone',
-    'Anyone Protocol',
+    '0f1b574b-eefa-490c-b935-0046a93d3d3f',
+    'pork',
+    'PepeFork',
     18,
-    '0xfeac2eae96899709a43e252b6b92971d32f9c0f9',
-    'anyone' as unknown as UnderlyingAsset,
+    '0xb9f599ce614feb2e1bbe58f180f370d05b39344e',
+    'pork' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -13978,66 +14030,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'd7366786-812b-4090-9a20-4691d2d48429',
-    'eth:strct',
-    'Twin Strategy Variable Rate Series A Perpetual Stretch Preferred Stock',
-    18,
-    '0x1360904607a5efd51332ded87ba58ed6bb18de62',
-    'eth:strct' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    '99af95b5-9166-43e5-8bd9-654786688945',
-    'eth:cndxt',
-    'Twin iShares NASDAQ 100 UCITS ETF',
-    18,
-    '0x5571bc2105d3d2d05d3ec303fa4f0529eadd0e8e',
-    'eth:cndxt' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
     '4ba9388b-8b71-4207-b17b-d87e784fe972',
     'eth:ib01t',
     'Twin iShares $ Treasury Bond 0-1yr UCITS ETF',
     18,
     '0x1cb232263dde2fdc62e635d8160413e933133333',
     'eth:ib01t' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    'ef8c6d1c-67ca-4157-b0b9-99b4b2898c58',
-    'eth:mstrt',
-    'Twin Strategy Class A Common Stock',
-    18,
-    '0x9fe00cbf285e659cc41a09dcef7e14a2f3d63046',
-    'eth:mstrt' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14068,12 +14066,66 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
+    'ef8c6d1c-67ca-4157-b0b9-99b4b2898c58',
+    'eth:mstrt',
+    'Twin Strategy Class A Common Stock',
+    18,
+    '0x9fe00cbf285e659cc41a09dcef7e14a2f3d63046',
+    'eth:mstrt' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
     'd01dd61c-4cd2-435c-88a8-4372bbacb31f',
     'eth:icomt',
     'Twin iShares Diversified Commodity Swap UCITS ETF',
     18,
     '0xc32ae17f2e0123e38b7cbbbe5bf924b0f8d1d2f6',
     'eth:icomt' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '99af95b5-9166-43e5-8bd9-654786688945',
+    'eth:cndxt',
+    'Twin iShares NASDAQ 100 UCITS ETF',
+    18,
+    '0x5571bc2105d3d2d05d3ec303fa4f0529eadd0e8e',
+    'eth:cndxt' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    'd7366786-812b-4090-9a20-4691d2d48429',
+    'eth:strct',
+    'Twin Strategy Variable Rate Series A Perpetual Stretch Preferred Stock',
+    18,
+    '0x1360904607a5efd51332ded87ba58ed6bb18de62',
+    'eth:strct' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14194,6 +14246,96 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
+    'b6c74bb6-5863-4541-8acb-c4d371efad32',
+    'eth:stzlayerzero',
+    'LayerZero Staked ZAMA KMS',
+    20,
+    '0x9b5cd13b8efbb58dc25a05cf411d8056058adfff',
+    'eth:stzlayerzero' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '7e645cc9-0451-46e2-aebc-d6c160ddb966',
+    'eth:stzomakase',
+    'Omakase Staked ZAMA KMS',
+    20,
+    '0xff54739b16576fa5402f211d0b938469ab9a5f3f',
+    'eth:stzomakase' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '4ac03715-68b4-43db-8efa-3d68aa695698',
+    'eth:stzluganodes',
+    'Luganodes Staked ZAMA Coprocessor',
+    20,
+    '0xdd7fa0c796b3ca4fc1654f4effea5c4e9ff57a23',
+    'eth:stzluganodes' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    'e025c339-3f00-4c95-9b66-7bcfcb4612b6',
+    'eth:stzp2p',
+    'P2P Staked ZAMA Coprocessor',
+    20,
+    '0xdb4fe5977d4f78f251c0f821c18c1f7a16ad3a5e',
+    'eth:stzp2p' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    'fa1700d5-294a-43aa-9ccf-727a46d10779',
+    'eth:stzartifact',
+    'Artifact Staked ZAMA Coprocessor',
+    20,
+    '0xf5a0f502c98df9dc22a4e4f251ec3c75f2ad8098',
+    'eth:stzartifact' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
     'ecd4dffd-5623-4ff2-b880-08a7876326d5',
     'eth:stzdfns',
     'Dfns Staked ZAMA KMS',
@@ -14212,12 +14354,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    '4b1f427d-5ef5-4ed3-b933-648605d6d0a2',
-    'eth:stzzama',
-    'Zama Staked ZAMA KMS',
+    'c2dad4b4-f667-4b4c-a6a1-5537b81bf2da',
+    'eth:stzconduit',
+    'Conduit Staked ZAMA KMS',
     20,
-    '0x8305d7c59886462b04c71ecc5c5c331520c2a8e4',
-    'eth:stzzama' as unknown as UnderlyingAsset,
+    '0x50c271e25ee953dd21e916311db81e228c9bdb59',
+    'eth:stzconduit' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14266,102 +14408,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'b6c74bb6-5863-4541-8acb-c4d371efad32',
-    'eth:stzlayerzero',
-    'LayerZero Staked ZAMA KMS',
-    20,
-    '0x9b5cd13b8efbb58dc25a05cf411d8056058adfff',
-    'eth:stzlayerzero' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
     '21416e8c-094e-4ad5-bcdb-71014bef2fa0',
     'eth:stzblockscape',
     'Blockscape Staked ZAMA Coprocessor',
     20,
     '0x126d6b697ad04228657ba677c71cfe20a8745b03',
     'eth:stzblockscape' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    '7e645cc9-0451-46e2-aebc-d6c160ddb966',
-    'eth:stzomakase',
-    'Omakase Staked ZAMA KMS',
-    20,
-    '0xff54739b16576fa5402f211d0b938469ab9a5f3f',
-    'eth:stzomakase' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    'fae8b246-0ff6-4847-ad7e-f8c37a07324e',
-    'eth:stzstakecapital',
-    'Stake Capital Staked ZAMA KMS',
-    20,
-    '0xff021fb13ca64e5354c62c954b949a88cfdeb25e',
-    'eth:stzstakecapital' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    'c2dad4b4-f667-4b4c-a6a1-5537b81bf2da',
-    'eth:stzconduit',
-    'Conduit Staked ZAMA KMS',
-    20,
-    '0x50c271e25ee953dd21e916311db81e228c9bdb59',
-    'eth:stzconduit' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
-    '7ebb85dd-2a7c-4445-a063-591515eddeae',
-    'eth:stzopenzeppelin',
-    'OpenZeppelin Staked ZAMA KMS',
-    20,
-    '0x75355a85c6fb9df5f0c80ff54e8747eee9a0bf57',
-    'eth:stzopenzeppelin' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14392,24 +14444,6 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'e025c339-3f00-4c95-9b66-7bcfcb4612b6',
-    'eth:stzp2p',
-    'P2P Staked ZAMA Coprocessor',
-    20,
-    '0xdb4fe5977d4f78f251c0f821c18c1f7a16ad3a5e',
-    'eth:stzp2p' as unknown as UnderlyingAsset,
-    getTokenFeatures('eth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    undefined
-  ),
-  AccountCtors.erc20(
     '1b7012ee-30bc-4d81-b206-bb8bc88fa708',
     'eth:stzetherscan',
     'Etherscan Staked ZAMA KMS',
@@ -14428,12 +14462,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    'fa1700d5-294a-43aa-9ccf-727a46d10779',
-    'eth:stzartifact',
-    'Artifact Staked ZAMA Coprocessor',
+    '4b1f427d-5ef5-4ed3-b933-648605d6d0a2',
+    'eth:stzzama',
+    'Zama Staked ZAMA KMS',
     20,
-    '0xf5a0f502c98df9dc22a4e4f251ec3c75f2ad8098',
-    'eth:stzartifact' as unknown as UnderlyingAsset,
+    '0x8305d7c59886462b04c71ecc5c5c331520c2a8e4',
+    'eth:stzzama' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14446,12 +14480,30 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20(
-    '4ac03715-68b4-43db-8efa-3d68aa695698',
-    'eth:stzluganodes',
-    'Luganodes Staked ZAMA Coprocessor',
+    'fae8b246-0ff6-4847-ad7e-f8c37a07324e',
+    'eth:stzstakecapital',
+    'Stake Capital Staked ZAMA KMS',
     20,
-    '0xdd7fa0c796b3ca4fc1654f4effea5c4e9ff57a23',
-    'eth:stzluganodes' as unknown as UnderlyingAsset,
+    '0xff021fb13ca64e5354c62c954b949a88cfdeb25e',
+    'eth:stzstakecapital' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '7ebb85dd-2a7c-4445-a063-591515eddeae',
+    'eth:stzopenzeppelin',
+    'OpenZeppelin Staked ZAMA KMS',
+    20,
+    '0x75355a85c6fb9df5f0c80ff54e8747eee9a0bf57',
+    'eth:stzopenzeppelin' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -14668,6 +14720,22 @@ export const botTokens = [
     )
   ),
   AccountCtors.erc20Token(
+    'f8b8f2c3-f0e9-4a56-a06f-f3059c1ca3eb',
+    'okbxlayer:bxx',
+    'Blackstone xStock',
+    18,
+    '0xc0b359593633c8bdb05cd838d6b23cef42ac7d03',
+    'okbxlayer:bxx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
     'a2b174fb-5ab7-4887-bdb7-89bfd4f25193',
     'okbxlayer:bspx',
     'Bending Spoons xStock',
@@ -14686,22 +14754,6 @@ export const botTokens = [
       ],
       ['custody-bitgo-singapore' as CoinFeature]
     )
-  ),
-  AccountCtors.erc20Token(
-    'f8b8f2c3-f0e9-4a56-a06f-f3059c1ca3eb',
-    'okbxlayer:bxx',
-    'Blackstone xStock',
-    18,
-    '0xc0b359593633c8bdb05cd838d6b23cef42ac7d03',
-    'okbxlayer:bxx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
   ),
   AccountCtors.erc20Token(
     '8b1adf47-2b7b-4caf-9e03-6a625b673da9',
@@ -14736,60 +14788,12 @@ export const botTokens = [
     ])
   ),
   AccountCtors.erc20Token(
-    '83a56f5a-1865-4c24-910c-bbe78cee41ab',
-    'okbxlayer:cohrx',
-    'Coherent xStock',
-    18,
-    '0x8bb9f6047997bf5fd679c6649833f8d89503ae6e',
-    'okbxlayer:cohrx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
-    'a11dc6e3-58a7-4993-b1a3-2efd4861a5d5',
-    'okbxlayer:coinx',
-    'Coinbase xStock',
-    18,
-    '0x364f210f430ec2448fc68a49203040f6124096f0',
-    'okbxlayer:coinx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
     'e1f864aa-b791-4178-972b-7acd5d12e465',
     'okbxlayer:crmx',
     'Salesforce xStock',
     18,
     '0x4a4073f2eaf299a1be22254dcd2c41727f6f54a2',
     'okbxlayer:crmx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
-    '232615d9-e894-4d0c-b563-930fe0eec389',
-    'okbxlayer:aaoix',
-    'Applied Optoelectronics xStock',
-    18,
-    '0xed242f35bf53ce7757c74ecb9e6de070157a74c0',
-    'okbxlayer:aaoix' as unknown as UnderlyingAsset,
     Networks.main.okbxlayer,
     getTokenFeatures('okbxlayer', [
       'custody-bitgo-new-york' as CoinFeature,
@@ -14816,12 +14820,60 @@ export const botTokens = [
     ])
   ),
   AccountCtors.erc20Token(
+    'a11dc6e3-58a7-4993-b1a3-2efd4861a5d5',
+    'okbxlayer:coinx',
+    'Coinbase xStock',
+    18,
+    '0x364f210f430ec2448fc68a49203040f6124096f0',
+    'okbxlayer:coinx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
     'e1db00b9-1ea8-4699-8ab0-9733a94f7129',
     'okbxlayer:cscox',
     'Cisco xStock',
     18,
     '0x053c784cd87b74f42e0c089f98643e79c1a3ff16',
     'okbxlayer:cscox' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
+    '83a56f5a-1865-4c24-910c-bbe78cee41ab',
+    'okbxlayer:cohrx',
+    'Coherent xStock',
+    18,
+    '0x8bb9f6047997bf5fd679c6649833f8d89503ae6e',
+    'okbxlayer:cohrx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
+    '232615d9-e894-4d0c-b563-930fe0eec389',
+    'okbxlayer:aaoix',
+    'Applied Optoelectronics xStock',
+    18,
+    '0xed242f35bf53ce7757c74ecb9e6de070157a74c0',
+    'okbxlayer:aaoix' as unknown as UnderlyingAsset,
     Networks.main.okbxlayer,
     getTokenFeatures('okbxlayer', [
       'custody-bitgo-new-york' as CoinFeature,
@@ -14944,22 +14996,6 @@ export const botTokens = [
     ])
   ),
   AccountCtors.erc20Token(
-    'afeb6038-3735-45c7-8b0b-4f713008303c',
-    'okbxlayer:googlx',
-    'Alphabet xStock',
-    18,
-    '0xe92f673ca36c5e2efd2de7628f815f84807e803f',
-    'okbxlayer:googlx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
     'e1a6f649-2a6d-49a2-a3e2-bc0c8f4d35c4',
     'okbxlayer:himsx',
     'Hims & Hers xStock',
@@ -14978,6 +15014,22 @@ export const botTokens = [
       ],
       ['custody-bitgo-singapore' as CoinFeature]
     )
+  ),
+  AccountCtors.erc20Token(
+    'afeb6038-3735-45c7-8b0b-4f713008303c',
+    'okbxlayer:googlx',
+    'Alphabet xStock',
+    18,
+    '0xe92f673ca36c5e2efd2de7628f815f84807e803f',
+    'okbxlayer:googlx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
   ),
   AccountCtors.erc20Token(
     '046a30b4-98d2-435c-8773-4c39e21e9d05',
@@ -15668,38 +15720,6 @@ export const botTokens = [
     ])
   ),
   AccountCtors.erc20Token(
-    'f5b9c0a6-356f-4617-a7dc-812244c1da44',
-    'okbxlayer:zmx',
-    'Zoom Communications xStock',
-    18,
-    '0x979ce3d15b845e7471a667338b7122e12ab66b52',
-    'okbxlayer:zmx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
-    'fa7e9b71-16fb-4163-97c8-1a897aae1881',
-    'okbxlayer:rokx',
-    'Rockwell Automation xStock',
-    18,
-    '0xe4f484e5ca6d6f06a5e5b8c9d2870921e8fbc814',
-    'okbxlayer:rokx' as unknown as UnderlyingAsset,
-    Networks.main.okbxlayer,
-    getTokenFeatures('okbxlayer', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
     'b50005fd-f0fe-4a43-9070-0837e0651b25',
     'okbxlayer:rddtx',
     'Reddit xStock',
@@ -15722,6 +15742,38 @@ export const botTokens = [
     18,
     '0x242d8409e549f8127ba6e85d7bad4a7ce57a4423',
     'okbxlayer:shazx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
+    'f5b9c0a6-356f-4617-a7dc-812244c1da44',
+    'okbxlayer:zmx',
+    'Zoom Communications xStock',
+    18,
+    '0x979ce3d15b845e7471a667338b7122e12ab66b52',
+    'okbxlayer:zmx' as unknown as UnderlyingAsset,
+    Networks.main.okbxlayer,
+    getTokenFeatures('okbxlayer', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
+    'fa7e9b71-16fb-4163-97c8-1a897aae1881',
+    'okbxlayer:rokx',
+    'Rockwell Automation xStock',
+    18,
+    '0xe4f484e5ca6d6f06a5e5b8c9d2870921e8fbc814',
+    'okbxlayer:rokx' as unknown as UnderlyingAsset,
     Networks.main.okbxlayer,
     getTokenFeatures('okbxlayer', [
       'custody-bitgo-new-york' as CoinFeature,
@@ -17886,30 +17938,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '19ed6cb9-eb30-4e9b-ba9d-78370b002607',
-    'bsc:mubarak',
-    'Mubarak',
+    '61db2401-8607-46be-8795-22c629bb8813',
+    'bsc:ale',
+    'Ailey',
     18,
-    '0x5c85d6c6825ab4032337f11ee92a72df936b46f6',
-    'bsc:mubarak' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '49688b10-6d74-4de8-a7ee-8998d69055d8',
-    'bsc:aiot',
-    'OKZOO',
-    18,
-    '0x55ad16bd573b3365f43a9daeb0cc66a73821b4a5',
-    'bsc:aiot' as unknown as UnderlyingAsset,
+    '0x9dce13e71b11eb5df66ca269bd657696587fd4e2',
+    'bsc:ale' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -17940,30 +17974,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '5f593cfb-7025-42ff-9158-a4f329dea20d',
-    'bsc:vam',
-    'Vitalum',
+    '399d2752-95f7-4a76-8839-279a8672a01b',
+    'bsc:dgai',
+    'DGrid AI',
     18,
-    '0x009a0fbf4928362d79077b4f38da9b5fb2ce64e2',
-    'bsc:vam' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '2eb75498-4a06-450d-a16a-05b8d3bb10bf',
-    'bsc:mub',
-    'Micron Technology Tokenized bStocks',
-    18,
-    '0xcdf2f3e0fa43c47a6662a91c9e4a7c5f69762699',
-    'bsc:mub' as unknown as UnderlyingAsset,
+    '0x10d4183389e99233db3cc981c43443ebd28ebd5e',
+    'bsc:dgai' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -17994,48 +18010,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '60cc65b0-104e-4552-ac0f-163a5bed10d4',
-    'bsc:share',
-    'ShareX',
+    '2eb75498-4a06-450d-a16a-05b8d3bb10bf',
+    'bsc:mub',
+    'Micron Technology Tokenized bStocks',
     18,
-    '0x5fca51aff213bfbeab0b711b93c3374252fd6ac3',
-    'bsc:share' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '9ccce271-ecbe-4f08-90ab-0c1838e3f7fe',
-    'bsc:arx',
-    'Arcium',
-    18,
-    '0xd5f6ef5deabe61e6d5cdb49bfb6f156f2c1ca715',
-    'bsc:arx' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '61db2401-8607-46be-8795-22c629bb8813',
-    'bsc:ale',
-    'Ailey',
-    18,
-    '0x9dce13e71b11eb5df66ca269bd657696587fd4e2',
-    'bsc:ale' as unknown as UnderlyingAsset,
+    '0xcdf2f3e0fa43c47a6662a91c9e4a7c5f69762699',
+    'bsc:mub' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18066,12 +18046,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '13e5f999-e0a7-43de-b613-7b1392ecd222',
-    'bsc:lisusd',
-    'lisUSD',
+    '9ccce271-ecbe-4f08-90ab-0c1838e3f7fe',
+    'bsc:arx',
+    'Arcium',
     18,
-    '0x0782b6d8c4551b9760e74c0545a9bcd90bdc41e5',
-    'bsc:lisusd' as unknown as UnderlyingAsset,
+    '0xd5f6ef5deabe61e6d5cdb49bfb6f156f2c1ca715',
+    'bsc:arx' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18084,12 +18064,48 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '399d2752-95f7-4a76-8839-279a8672a01b',
-    'bsc:dgai',
-    'DGrid AI',
+    '60cc65b0-104e-4552-ac0f-163a5bed10d4',
+    'bsc:share',
+    'ShareX',
     18,
-    '0x10d4183389e99233db3cc981c43443ebd28ebd5e',
-    'bsc:dgai' as unknown as UnderlyingAsset,
+    '0x5fca51aff213bfbeab0b711b93c3374252fd6ac3',
+    'bsc:share' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '19ed6cb9-eb30-4e9b-ba9d-78370b002607',
+    'bsc:mubarak',
+    'Mubarak',
+    18,
+    '0x5c85d6c6825ab4032337f11ee92a72df936b46f6',
+    'bsc:mubarak' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '5f593cfb-7025-42ff-9158-a4f329dea20d',
+    'bsc:vam',
+    'Vitalum',
+    18,
+    '0x009a0fbf4928362d79077b4f38da9b5fb2ce64e2',
+    'bsc:vam' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18108,6 +18124,42 @@ export const botTokens = [
     18,
     '0x595e21b20e78674f8a64c1566a20b2b316bc3511',
     'bsc:bulla' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '13e5f999-e0a7-43de-b613-7b1392ecd222',
+    'bsc:lisusd',
+    'lisUSD',
+    18,
+    '0x0782b6d8c4551b9760e74c0545a9bcd90bdc41e5',
+    'bsc:lisusd' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '49688b10-6d74-4de8-a7ee-8998d69055d8',
+    'bsc:aiot',
+    'OKZOO',
+    18,
+    '0x55ad16bd573b3365f43a9daeb0cc66a73821b4a5',
+    'bsc:aiot' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18174,84 +18226,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '5fa0ab1b-7cfb-4e1c-bcb9-15503f03ba68',
-    'bsc:coinb',
-    'Coinbase Tokenized bStocks',
+    '4d0c2caa-6605-47f0-bf80-7e8682fa1287',
+    'bsc:bas',
+    'BAS',
     18,
-    '0x585bde7c54abb5ccd7791f923d6c2187635f3952',
-    'bsc:coinb' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    'd31bef83-0942-4b62-8ece-2056064f0d04',
-    'bsc:take',
-    'OVERTAKE',
-    18,
-    '0xe747e54783ba3f77a8e5251a3cba19ebe9c0e197',
-    'bsc:take' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '9a398d6d-68e7-4e07-90e7-8f902a29dad3',
-    'bsc:korub',
-    'South Korea Bull 3X ETF Tokenized bStocks',
-    18,
-    '0x1ffad32d69c5fead99f88c25ca0191edc3757636',
-    'bsc:korub' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '1d70032f-738a-4f69-bcb2-378c05c62a88',
-    'bsc:spyb',
-    'State Street SPDR S&P 500 ETF Tokenized bStocks',
-    18,
-    '0x7138b48df7d98d7e3cc221bfe7192d0a178182d8',
-    'bsc:spyb' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '8f27b0eb-f3ae-4c96-82a7-d75d20718584',
-    'bsc:my',
-    'MetYa',
-    18,
-    '0xf0ebb572643336834d516c485ad31d3299999999',
-    'bsc:my' as unknown as UnderlyingAsset,
+    '0x0f0df6cb17ee5e883eddfef9153fc6036bdb4e37',
+    'bsc:bas' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18282,30 +18262,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '96359d1e-6ae4-4d73-84f3-185621f1d8cd',
-    'bsc:dramb',
-    'Roundhill Memory ETF Tokenized bStocks',
+    'd31bef83-0942-4b62-8ece-2056064f0d04',
+    'bsc:take',
+    'OVERTAKE',
     18,
-    '0x93862d63fd9fd488b1328e9b47717d75e994a84b',
-    'bsc:dramb' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '4d0c2caa-6605-47f0-bf80-7e8682fa1287',
-    'bsc:bas',
-    'BAS',
-    18,
-    '0x0f0df6cb17ee5e883eddfef9153fc6036bdb4e37',
-    'bsc:bas' as unknown as UnderlyingAsset,
+    '0xe747e54783ba3f77a8e5251a3cba19ebe9c0e197',
+    'bsc:take' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18336,6 +18298,42 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
+    '30e9169f-5d47-4bfd-9856-f82b17ac05df',
+    'bsc:marscoin',
+    'MarsCoin',
+    18,
+    '0xfe189e97832da1573e4e4ff034f4ffc3a15c7777',
+    'bsc:marscoin' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '1d70032f-738a-4f69-bcb2-378c05c62a88',
+    'bsc:spyb',
+    'State Street SPDR S&P 500 ETF Tokenized bStocks',
+    18,
+    '0x7138b48df7d98d7e3cc221bfe7192d0a178182d8',
+    'bsc:spyb' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
     '48620eb0-58c4-4705-9026-90b0d6074009',
     'bsc:rhea',
     'RHEA Finance',
@@ -18354,12 +18352,66 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '30e9169f-5d47-4bfd-9856-f82b17ac05df',
-    'bsc:marscoin',
-    'MarsCoin',
+    '8f27b0eb-f3ae-4c96-82a7-d75d20718584',
+    'bsc:my',
+    'MetYa',
     18,
-    '0xfe189e97832da1573e4e4ff034f4ffc3a15c7777',
-    'bsc:marscoin' as unknown as UnderlyingAsset,
+    '0xf0ebb572643336834d516c485ad31d3299999999',
+    'bsc:my' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '96359d1e-6ae4-4d73-84f3-185621f1d8cd',
+    'bsc:dramb',
+    'Roundhill Memory ETF Tokenized bStocks',
+    18,
+    '0x93862d63fd9fd488b1328e9b47717d75e994a84b',
+    'bsc:dramb' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '5fa0ab1b-7cfb-4e1c-bcb9-15503f03ba68',
+    'bsc:coinb',
+    'Coinbase Tokenized bStocks',
+    18,
+    '0x585bde7c54abb5ccd7791f923d6c2187635f3952',
+    'bsc:coinb' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '9a398d6d-68e7-4e07-90e7-8f902a29dad3',
+    'bsc:korub',
+    'South Korea Bull 3X ETF Tokenized bStocks',
+    18,
+    '0x1ffad32d69c5fead99f88c25ca0191edc3757636',
+    'bsc:korub' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18426,42 +18478,6 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '0bc92161-41f0-4ff3-9b5c-cffca6504cc8',
-    'bsc:arara',
-    'Araracoin',
-    18,
-    '0xda05ca5303d75f14e298fb8aeff51fd2f2105803',
-    'bsc:arara' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '0106bfcb-e108-41cb-9819-7f8dbc6c65aa',
-    'bsc:cys',
-    'Cysic',
-    18,
-    '0x0c69199c1562233640e0db5ce2c399a88eb507c7',
-    'bsc:cys' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
     'e2a448c5-b43c-4a52-b2dd-967136969b1d',
     'bsc:avgob',
     'Broadcom Tokenized bStocks',
@@ -18498,12 +18514,48 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
+    '0106bfcb-e108-41cb-9819-7f8dbc6c65aa',
+    'bsc:cys',
+    'Cysic',
+    18,
+    '0x0c69199c1562233640e0db5ce2c399a88eb507c7',
+    'bsc:cys' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
     'f77705e0-4bd3-4bd4-8ad5-75b4aee1ce08',
     'bsc:prl',
     'Perle',
-    8,
+    18,
     '0xd20fb09a49a8e75fef536a2dbc68222900287bac',
     'bsc:prl' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '0bc92161-41f0-4ff3-9b5c-cffca6504cc8',
+    'bsc:arara',
+    'Araracoin',
+    18,
+    '0xda05ca5303d75f14e298fb8aeff51fd2f2105803',
+    'bsc:arara' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18534,24 +18586,6 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    'a077e82b-ceba-4ea0-a1de-1da4a7fb6569',
-    'bsc:pmt',
-    'Public Masterpiece Token',
-    18,
-    '0x68ae2f202799be2008c89e2100257e66f77da1f3',
-    'bsc:pmt' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
     'cfc92d01-4eec-483f-8a83-41bb1f57baec',
     'bsc:dna',
     'NeoSoul',
@@ -18570,12 +18604,12 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    'b771bdac-da27-4eba-9a0b-a35ac993ef30',
-    'bsc:nbisb',
-    'Nebius Tokenized bStocks',
+    'a077e82b-ceba-4ea0-a1de-1da4a7fb6569',
+    'bsc:pmt',
+    'Public Masterpiece Token',
     18,
-    '0xe256bc2a4f5297f8ba6f043f180a46300ecbcbb1',
-    'bsc:nbisb' as unknown as UnderlyingAsset,
+    '0x68ae2f202799be2008c89e2100257e66f77da1f3',
+    'bsc:pmt' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18591,9 +18625,27 @@ export const botTokens = [
     '1cd0edc1-9c93-4141-a3e7-93fd2f5c97bb',
     'bsc:cnpy',
     'Canopy',
-    6,
+    18,
     '0xc69b16cf18cea1e5d0bb6a1a9db802097790ddd2',
     'bsc:cnpy' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    'b771bdac-da27-4eba-9a0b-a35ac993ef30',
+    'bsc:nbisb',
+    'Nebius Tokenized bStocks',
+    18,
+    '0xe256bc2a4f5297f8ba6f043f180a46300ecbcbb1',
+    'bsc:nbisb' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18642,24 +18694,6 @@ export const botTokens = [
     Networks.main.bsc
   ),
   AccountCtors.bscToken(
-    '52c1fe20-0e14-4183-829b-44161d216811',
-    'bsc:sentis',
-    'SentismAI',
-    18,
-    '0x8fd0d741e09a98e82256c63f25f90301ea71a83e',
-    'bsc:sentis' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
     '95949bb5-6a07-4530-8990-5dac68cc2175',
     'bsc:tut',
     'Tutorial',
@@ -18684,6 +18718,24 @@ export const botTokens = [
     18,
     '0xbe6ad1eb9876cf3d3f9b85feecfb400298e80143',
     'bsc:aic' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '52c1fe20-0e14-4183-829b-44161d216811',
+    'bsc:sentis',
+    'SentismAI',
+    18,
+    '0x8fd0d741e09a98e82256c63f25f90301ea71a83e',
+    'bsc:sentis' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18735,27 +18787,9 @@ export const botTokens = [
     'ffac1005-b6d3-4186-a57b-448311f38c1c',
     'bsc:aia',
     'DeAgentAI',
-    9,
+    18,
     '0x53ec33cd4fa46b9eced9ca3f6db626c5ffcd55cc',
     'bsc:aia' as unknown as UnderlyingAsset,
-    getTokenFeatures('bsc', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.main.bsc
-  ),
-  AccountCtors.bscToken(
-    '03912f23-3b4b-40e1-8fb7-9a758eaa2a2b',
-    'bsc:slt',
-    'SLT',
-    18,
-    '0x28ba6ef35f27f1ed3873cc788698d2ddb28d2a82',
-    'bsc:slt' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18792,6 +18826,24 @@ export const botTokens = [
     18,
     '0x5b1910eaad6450e50f816082aa078c41f10c292f',
     'bsc:tslab' as unknown as UnderlyingAsset,
+    getTokenFeatures('bsc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.main.bsc
+  ),
+  AccountCtors.bscToken(
+    '03912f23-3b4b-40e1-8fb7-9a758eaa2a2b',
+    'bsc:slt',
+    'SLT',
+    18,
+    '0x28ba6ef35f27f1ed3873cc788698d2ddb28d2a82',
+    'bsc:slt' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18880,13 +18932,13 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.solToken(
-    'a4247663-9b07-4239-950f-16a45746f3f4',
-    'sol:avo',
-    'MISSION PRODUCE INC',
+    '343a5f9e-7c30-4775-ba82-0c335c5d5686',
+    'sol:alrm',
+    'ALARM.COM HOLDINGS INC',
     6,
-    '2G7a934uWE2UQUM3ACTGyG9cZ7jYNoYTjCBGLcQguVSd',
-    '2G7a934uWE2UQUM3ACTGyG9cZ7jYNoYTjCBGLcQguVSd',
-    'sol:avo' as unknown as UnderlyingAsset,
+    '5kLtFMzGvDNxKehzNs17mxpy4ffvy1uBADCVB2fRswUT',
+    '5kLtFMzGvDNxKehzNs17mxpy4ffvy1uBADCVB2fRswUT',
+    'sol:alrm' as unknown as UnderlyingAsset,
     getTokenFeatures('sol', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18920,13 +18972,13 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.solToken(
-    'ca4c2de6-0664-42ed-b107-025826c0ef4d',
-    'sol:bj',
-    "BJ'S WHOLESALE CLUB HOLDINGS INC",
+    'a4247663-9b07-4239-950f-16a45746f3f4',
+    'sol:avo',
+    'MISSION PRODUCE INC',
     6,
-    '4K24M9wemAxq6pSXraQHYyqKuDAUCJPkEB4bxoE5hYZv',
-    '4K24M9wemAxq6pSXraQHYyqKuDAUCJPkEB4bxoE5hYZv',
-    'sol:bj' as unknown as UnderlyingAsset,
+    '2G7a934uWE2UQUM3ACTGyG9cZ7jYNoYTjCBGLcQguVSd',
+    '2G7a934uWE2UQUM3ACTGyG9cZ7jYNoYTjCBGLcQguVSd',
+    'sol:avo' as unknown as UnderlyingAsset,
     getTokenFeatures('sol', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -18940,13 +18992,13 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.solToken(
-    '343a5f9e-7c30-4775-ba82-0c335c5d5686',
-    'sol:alrm',
-    'ALARM.COM HOLDINGS INC',
+    'ca4c2de6-0664-42ed-b107-025826c0ef4d',
+    'sol:bj',
+    "BJ'S WHOLESALE CLUB HOLDINGS INC",
     6,
-    '5kLtFMzGvDNxKehzNs17mxpy4ffvy1uBADCVB2fRswUT',
-    '5kLtFMzGvDNxKehzNs17mxpy4ffvy1uBADCVB2fRswUT',
-    'sol:alrm' as unknown as UnderlyingAsset,
+    '4K24M9wemAxq6pSXraQHYyqKuDAUCJPkEB4bxoE5hYZv',
+    '4K24M9wemAxq6pSXraQHYyqKuDAUCJPkEB4bxoE5hYZv',
+    'sol:bj' as unknown as UnderlyingAsset,
     getTokenFeatures('sol', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -19503,7 +19555,7 @@ export const botTokens = [
     '9dea3ca4-0470-4c3c-97f6-5b31c4d017a3',
     'bsc:slx',
     'Solstice',
-    6,
+    18,
     '0x02bcc4c181b83a8c0a342bc003389cbecb4bc54d',
     'bsc:slx' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -20298,12 +20350,12 @@ export const botTokens = [
     undefined
   ),
   AccountCtors.erc20Token(
-    '87aba4f3-3e57-47cb-ae2c-404c4fdec2da',
-    'hoodeth:sbux',
-    'Starbucks • Robinhood',
+    '9d51deb3-f0ee-45f4-8133-8092e153f7f6',
+    'hoodeth:dash',
+    'DoorDash • Robinhood',
     18,
-    '0x176cde2a6ae48dc6af7c3b6fff52b3f15cdda6d2',
-    'hoodeth:sbux' as unknown as UnderlyingAsset,
+    '0x9ceed531991d5c04c69a2497056c4b3e984bca4d',
+    'hoodeth:dash' as unknown as UnderlyingAsset,
     Networks.main.hoodeth,
     getTokenFeatures('hoodeth', [
       'custody-bitgo-new-york' as CoinFeature,
@@ -20330,22 +20382,6 @@ export const botTokens = [
     ])
   ),
   AccountCtors.erc20Token(
-    '9d51deb3-f0ee-45f4-8133-8092e153f7f6',
-    'hoodeth:dash',
-    'DoorDash • Robinhood',
-    18,
-    '0x9ceed531991d5c04c69a2497056c4b3e984bca4d',
-    'hoodeth:dash' as unknown as UnderlyingAsset,
-    Networks.main.hoodeth,
-    getTokenFeatures('hoodeth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ])
-  ),
-  AccountCtors.erc20Token(
     '852a1141-8e62-4fd5-b3a5-737567195e51',
     'hoodeth:pep',
     'PepsiCo • Robinhood',
@@ -20360,5 +20396,401 @@ export const botTokens = [
       'custody-bitgo-sister-trust-one' as CoinFeature,
       'custody-bitgo-korea' as CoinFeature,
     ])
+  ),
+  AccountCtors.erc20Token(
+    '87aba4f3-3e57-47cb-ae2c-404c4fdec2da',
+    'hoodeth:sbux',
+    'Starbucks • Robinhood',
+    18,
+    '0x176cde2a6ae48dc6af7c3b6fff52b3f15cdda6d2',
+    'hoodeth:sbux' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.solToken(
+    '00d47f17-ba38-44c4-98d6-836b6e5fdfaf',
+    'sol:glxyv2',
+    'GALAXY DIGITAL INC CLASS A COMMON',
+    6,
+    '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
+    '8qgNx6xWNyoRRM1L2xCsPLmgkgxeuHZvkmfEfoJw642A',
+    'sol:glxyv2' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20Token(
+    '5a34fa4d-e23e-45f9-8fe4-aa5a47b3dbee',
+    'arcusdc:xten',
+    'Extended',
+    6,
+    '0x10dedcbc9601aec2a941edbb4d13fca7fc820f38',
+    'arcusdc:xten' as unknown as UnderlyingAsset,
+    Networks.main.arcusdc,
+    getTokenFeatures('arcusdc', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20(
+    'a8d1180d-873f-4a1c-b920-ee3001d1ded1',
+    'eth:usdplus',
+    'USD+',
+    6,
+    '0xc9e3df3d230980b45adc623c81c3df4a73a5350f',
+    'eth:usdplus' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.solToken(
+    '934641a4-791a-4e46-a315-36b5353fbad0',
+    'sol:secz',
+    'Securitize',
+    6,
+    '5VzwKkvynPJzcgwhBe7ESEyNgqMbo15yBu7Sehssd9ED',
+    '5VzwKkvynPJzcgwhBe7ESEyNgqMbo15yBu7Sehssd9ED',
+    'sol:secz' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20Token(
+    'ac1b3363-b14b-4bb8-920c-018ecae09936',
+    'hoodeth:wmt',
+    'Walmart Inc. • Robinhood',
+    18,
+    '0xca709dbe8cd0c4e04e0a7bafb2bc3fe470eea488',
+    'hoodeth:wmt' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '80fbe4fe-c4c4-4f69-a6c6-c919691cb4ff',
+    'hoodeth:abbv',
+    'AbbVie Inc. • Robinhood',
+    18,
+    '0x9dfe45b1e8f61ac38a22634116f282ef0e2319ca',
+    'hoodeth:abbv' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'cd01a802-6ac9-4d70-ac06-2ddbccd062ba',
+    'hoodeth:mrk',
+    'Merck & Co., Inc. • Robinhood',
+    18,
+    '0xe83e9d119e456019fca488ee19d689a7271f5b33',
+    'hoodeth:mrk' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '4bc87209-5b8a-4f9a-b71c-80d235bea3ab',
+    'hoodeth:bac',
+    'Bank of America Corporation • Robinhood',
+    18,
+    '0xc19f19e68fc432038be90f92982cc4062429c3e8',
+    'hoodeth:bac' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '05c2fa08-b3da-42d8-b65a-4b8cf8550bcb',
+    'hoodeth:hd',
+    'The Home Depot, Inc. • Robinhood',
+    18,
+    '0x4631641d46fea9a22ae3b6ee14f417b100405334',
+    'hoodeth:hd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '163989e9-902a-4427-9aea-9a106ba78c87',
+    'hoodeth:cat',
+    'Caterpillar Inc. • Robinhood',
+    18,
+    '0xc0265064a218a1274a0b1f789438dcd253f7d3e5',
+    'hoodeth:cat' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'c7dcddd6-beb8-4547-a1a9-7e007c12ee04',
+    'hoodeth:axp',
+    'American Express Company • Robinhood',
+    18,
+    '0x43793f46cf7c2816542eb6f6ec47a6b4581e89f6',
+    'hoodeth:axp' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '7e471ffa-bd19-4a02-9ac6-2f8993d2128b',
+    'hoodeth:vz',
+    'Verizon Communications Inc. • Robinhood',
+    18,
+    '0x0ce905ae85fdb90337720371933cf8c23f96d072',
+    'hoodeth:vz' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '1edad720-f0de-44d9-865f-0e36f030bd0e',
+    'hoodeth:nvo',
+    'Novo Nordisk A/S • Robinhood',
+    18,
+    '0xff872e3102552e1bcdab659c6682c5bba6d3cf8e',
+    'hoodeth:nvo' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '2e2d49e4-5113-48dd-8906-c9bdbed78796',
+    'hoodeth:tjx',
+    'The TJX Companies, Inc. • Robinhood',
+    18,
+    '0xa730c43ca6923c79263179dc984f9dcdb60f3c13',
+    'hoodeth:tjx' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '95a6e72d-16f7-4d24-964b-16b4883aa652',
+    'hoodeth:sony',
+    'Sony Group Corporation • Robinhood',
+    18,
+    '0x8b8daa9d27741528f567221ed724abb963d9ab26',
+    'hoodeth:sony' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'd0a3c5bf-2d29-4a5e-978c-268aa72b109e',
+    'hoodeth:t',
+    'AT&T Inc. • Robinhood',
+    18,
+    '0x7249f0c60a4820bd8d1d3247b81de8d5234ee96a',
+    'hoodeth:t' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '27f547a1-d83c-4cac-b591-843dc948488c',
+    'hoodeth:cvs',
+    'CVS Health Corporation • Robinhood',
+    18,
+    '0xb8e4fbb9cd7739d317415b31eac090d287b5633d',
+    'hoodeth:cvs' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '6e6a67a3-affc-4d60-964f-d3411c114c7a',
+    'hoodeth:low',
+    "Lowe's Companies, Inc. • Robinhood",
+    18,
+    '0x698a1e78f35efe596b31e9fc3011f00abb499021',
+    'hoodeth:low' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'db816116-5924-498b-ae8a-44126279855a',
+    'hoodeth:bkng',
+    'Booking Holdings Inc. • Robinhood',
+    18,
+    '0x69a84655156cd1da75efd9990be8c88cf25b8e4c',
+    'hoodeth:bkng' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '6c6bf10e-f13c-4abd-b607-41a3f1074c31',
+    'hoodeth:pdd',
+    'PDD Holdings Inc. • Robinhood',
+    18,
+    '0xcb04ea5828b1ac0846e20eb291867b06363c23da',
+    'hoodeth:pdd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '147c058a-56ec-4cab-9b4c-aff44faa7972',
+    'hoodeth:hdb',
+    'HDFC Bank Limited • Robinhood',
+    18,
+    '0x006e09c3e79016a7ae3a9fca043e531403cf0e25',
+    'hoodeth:hdb' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '44463e53-c27c-4d36-a688-b33b3bfa801b',
+    'hoodeth:rcl',
+    'Royal Caribbean Cruises Ltd. • Robinhood',
+    18,
+    '0x2bc3698f594e72d33119996f89f89f4d6f5d7861',
+    'hoodeth:rcl' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '58bfad7d-2884-4491-aca1-13a376c3dec3',
+    'hoodeth:nke',
+    'NIKE, Inc. • Robinhood',
+    18,
+    '0x5cd5218dd84b94bb9de20511eb3887c3c4bc97fb',
+    'hoodeth:nke' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '14e573d0-3bf0-4138-8342-5f3f430ee550',
+    'hoodeth:dal',
+    'Delta Air Lines, Inc. • Robinhood',
+    18,
+    '0xd322e1aaa5598faa30cb793ff3a311ad75bcf4fe',
+    'hoodeth:dal' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'ac9bcd24-2e9a-4f34-bd15-3f1f7925ae5f',
+    'hoodeth:se',
+    'Sea Limited • Robinhood',
+    18,
+    '0xc8c5184a024d3288ff6e1e3818706d4ca0bf4fa3',
+    'hoodeth:se' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '2fae2e13-0110-4a57-861b-f17c479f5d9a',
+    'hoodeth:jd',
+    'JD.com, Inc. • Robinhood',
+    18,
+    '0x08285a19a37c573769655bdf8fa8ef4ae0813265',
+    'hoodeth:jd' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '59749f1f-c5a0-4904-ab2e-c5d1fd40f1e7',
+    'hoodeth:rkt',
+    'Rocket Companies, Inc. • Robinhood',
+    18,
+    '0xfc16e3a0641a95e02c736371204886af944c02c3',
+    'hoodeth:rkt' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '9790a0e2-c3b9-4511-9d6c-f82c066dcd2e',
+    'hoodeth:bidu',
+    'Baidu, Inc. • Robinhood',
+    18,
+    '0x1b71fd7808d0ee8189059e0c6f4bf5a9f3eeb4ea',
+    'hoodeth:bidu' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'cacd1d86-4036-4a4f-8811-1d9e9e059e4f',
+    'hoodeth:w',
+    'Wayfair Inc. • Robinhood',
+    18,
+    '0x21703a015743705d9303f68f2c4af61d46e70d75',
+    'hoodeth:w' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    '95cf12a5-96f8-4ebb-9828-dcf31d843492',
+    'hoodeth:grab',
+    'Grab Holdings Limited • Robinhood',
+    18,
+    '0x0aed90e02264f56aab9191545ffb83ace2e5d7e4',
+    'hoodeth:grab' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'f2c11b0b-e132-47d5-8215-65feb6a16f55',
+    'hoodeth:vsxy',
+    'VSXY • Robinhood',
+    18,
+    '0xad893ba0e72e7fef71658160a05c0ddc81d1e450',
+    'hoodeth:vsxy' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'd70c4805-5534-454d-ac71-795447998cdc',
+    'hoodeth:hoow',
+    'HOOW • Robinhood',
+    18,
+    '0x2129457ec6bb57f9b372e2077141a5a902b36e9d',
+    'hoodeth:hoow' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
+  ),
+  AccountCtors.erc20Token(
+    'beaa903a-cf51-4acc-bdaf-af24df867af6',
+    'hoodeth:pnut',
+    'Peanut the Squirrel',
+    18,
+    '0xa25b2ab5e74227445177479216626ccffc42019a',
+    'hoodeth:pnut' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ])
+  ),
+  AccountCtors.erc20Token(
+    '3336cd43-87c0-45d6-ae50-267a21578d67',
+    'hoodeth:brkb',
+    'Berkshire Hathaway Inc. • Robinhood',
+    18,
+    '0x1f9ceb57f2a45aa19fc11ebc4fcff71c200965d5',
+    'hoodeth:brkb' as unknown as UnderlyingAsset,
+    Networks.main.hoodeth,
+    getTokenFeatures('hoodeth', [], ['custody-bitgo-singapore' as CoinFeature])
   ),
 ];
