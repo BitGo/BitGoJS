@@ -18535,7 +18535,7 @@ export const botTokens = [
     'f77705e0-4bd3-4bd4-8ad5-75b4aee1ce08',
     'bsc:prl',
     'Perle',
-    18,
+    8,
     '0xd20fb09a49a8e75fef536a2dbc68222900287bac',
     'bsc:prl' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -18625,7 +18625,7 @@ export const botTokens = [
     '1cd0edc1-9c93-4141-a3e7-93fd2f5c97bb',
     'bsc:cnpy',
     'Canopy',
-    18,
+    6,
     '0xc69b16cf18cea1e5d0bb6a1a9db802097790ddd2',
     'bsc:cnpy' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -18787,7 +18787,7 @@ export const botTokens = [
     'ffac1005-b6d3-4186-a57b-448311f38c1c',
     'bsc:aia',
     'DeAgentAI',
-    18,
+    9,
     '0x53ec33cd4fa46b9eced9ca3f6db626c5ffcd55cc',
     'bsc:aia' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
@@ -19555,7 +19555,7 @@ export const botTokens = [
     '9dea3ca4-0470-4c3c-97f6-5b31c4d017a3',
     'bsc:slx',
     'Solstice',
-    18,
+    6,
     '0x02bcc4c181b83a8c0a342bc003389cbecb4bc54d',
     'bsc:slx' as unknown as UnderlyingAsset,
     getTokenFeatures('bsc', [
