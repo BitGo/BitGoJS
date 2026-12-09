@@ -2656,6 +2656,19 @@ class VetTestnet extends Testnet implements EthereumNetwork {
   forwarderImplementationAddress = '0x62de34c87f847d385af07f6c25dbd97b1fffefc0';
 }
 
+// Spyglass has no address page; addresses are reachable only through its search, so no accountExplorerUrl.
+class Vfx extends Mainnet implements AccountNetwork {
+  name = 'VerifiedX';
+  family = CoinFamily.VFX;
+  explorerUrl = 'https://spyglass.verifiedx.io/transaction/';
+}
+
+class VfxTestnet extends Testnet implements AccountNetwork {
+  name = 'Testnet VerifiedX';
+  family = CoinFamily.VFX;
+  explorerUrl = 'https://spyglass-testnet.verifiedx.io/transaction/';
+}
+
 class Iota extends Mainnet implements AccountNetwork {
   name = 'Iota';
   family = CoinFamily.IOTA;
@@ -3127,6 +3140,7 @@ export const Networks = {
     trx: Object.freeze(new Trx()),
     usdt0: Object.freeze(new Usdt0()),
     vet: Object.freeze(new Vet()),
+    vfx: Object.freeze(new Vfx()),
     wemix: Object.freeze(new Wemix()),
     world: Object.freeze(new World()),
     xdc: Object.freeze(new Xdc()),
@@ -3269,6 +3283,7 @@ export const Networks = {
     trx: Object.freeze(new TrxTestnet()),
     usdt0: Object.freeze(new Usdt0Testnet()),
     vet: Object.freeze(new VetTestnet()),
+    vfx: Object.freeze(new VfxTestnet()),
     wemix: Object.freeze(new WemixTestnet()),
     world: Object.freeze(new WorldTestnet()),
     xdc: Object.freeze(new XdcTestnet()),
