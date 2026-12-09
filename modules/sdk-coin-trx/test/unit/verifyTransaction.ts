@@ -1187,6 +1187,201 @@ describe('TRON Verify Transaction:', function () {
             message: 'consolidation destination does not match wallet base address',
           });
         });
+
+        describe('non-transfer TriggerSmartContract (burnFrom/mint)', () => {
+          // burnFrom(address,uint256) selector is 79cc6790 — same arg types as transfer but different selector.
+          // Before this fix, validateTriggerSmartContract decoded all TriggerSmartContract as transfer,
+          // causing amount mismatch errors for mint/burn on the multisig path.
+          const burnFromSelector = '79cc6790';
+          const burnTarget = '418483618ca85c35a9b923d98bebca718f5a1db279';
+          const burnAmount = '1000000';
+          const trc20ContractBase58 = Utils.getBase58AddressFromHex(trc20ContractHex);
+
+          function buildMultisigBurnFromTxHex(overrideContractAddress?: string, overrideAbiData?: string): string {
+            const timestamp = Date.now();
+            const paddedBurnTarget = '000000000000000000000000' + burnTarget.slice(2);
+            const paddedBurnAmount = BigInt(burnAmount).toString(16).padStart(64, '0');
+            const abiData = overrideAbiData ?? burnFromSelector + paddedBurnTarget + paddedBurnAmount;
+            const contractAddress = overrideContractAddress ?? trc20ContractHex;
+
+            const triggerContract = protocol.TriggerSmartContract.encode({
+              ownerAddress: Buffer.from(trc20OwnerHex, 'hex'),
+              contractAddress: Buffer.from(contractAddress, 'hex'),
+              data: Buffer.from(abiData, 'hex'),
+            }).finish();
+
+            const contract = {
+              parameter: {
+                value: Buffer.from(triggerContract).toString('base64'),
+                type_url: 'type.googleapis.com/protocol.TriggerSmartContract',
+              },
+              type: 'TriggerSmartContract',
+            };
+
+            const rawDataHex = Utils.generateRawDataHex({
+              contract: [contract] as any,
+              refBlockBytes: 'c8cf',
+              refBlockHash: '89177fd84c5d9196',
+              expiration: timestamp + 3600000,
+              timestamp: timestamp,
+              feeLimit: 150000000,
+            });
+
+            const txID = createHash('sha256').update(Buffer.from(rawDataHex, 'hex')).digest('hex');
+            return JSON.stringify({
+              txID,
+              raw_data: {
+                contract: [
+                  {
+                    parameter: {
+                      value: {
+                        data: abiData,
+                        owner_address: trc20OwnerHex,
+                        contract_address: contractAddress,
+                      },
+                      type_url: 'type.googleapis.com/protocol.TriggerSmartContract',
+                    },
+                    type: 'TriggerSmartContract',
+                  },
+                ],
+                ref_block_bytes: 'c8cf',
+                ref_block_hash: '89177fd84c5d9196',
+                expiration: timestamp + 3600000,
+                timestamp: timestamp,
+                fee_limit: 150000000,
+              },
+              raw_data_hex: rawDataHex,
+            });
+          }
+
+          it('should validate multisig burnFrom when contract address matches', async function () {
+            const params = {
+              txParams: {
+                recipients: [{ address: trc20ContractBase58, amount: '0' }],
+              },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex() },
+              wallet: {},
+            };
+
+            const result = await basecoin.verifyTransaction(params);
+            assert.strictEqual(result, true);
+          });
+
+          it('should fail multisig burnFrom when contract address does not match', async function () {
+            const differentContractHex = '41aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+            const params = {
+              txParams: {
+                recipients: [{ address: trc20ContractBase58, amount: '0' }],
+              },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex(differentContractHex) },
+              wallet: {},
+            };
+
+            await assert.rejects(basecoin.verifyTransaction(params), {
+              message: 'contract address in txPrebuild does not match the value given by client',
+            });
+          });
+
+          it('should fail multisig burnFrom when recipients are missing', async function () {
+            const params = {
+              txParams: { recipients: [] },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex() },
+              wallet: {},
+            };
+
+            await assert.rejects(basecoin.verifyTransaction(params), {
+              message: 'non-transfer TriggerSmartContract requires exactly one recipient (the contract address)',
+            });
+          });
+
+          it('should validate multisig mint (selector 40c10f19) when contract address matches', async function () {
+            const mintSelector = '40c10f19';
+            const mintTarget = '418483618ca85c35a9b923d98bebca718f5a1db279';
+            const mintAmount = '5000000';
+            const paddedMintTarget = '000000000000000000000000' + mintTarget.slice(2);
+            const paddedMintAmount = BigInt(mintAmount).toString(16).padStart(64, '0');
+            const abiData = mintSelector + paddedMintTarget + paddedMintAmount;
+            const txHex = buildMultisigBurnFromTxHex(undefined, abiData);
+
+            const params = {
+              txParams: { recipients: [{ address: trc20ContractBase58, amount: '0' }] },
+              txPrebuild: { txHex },
+              wallet: {},
+            };
+
+            const result = await basecoin.verifyTransaction(params);
+            assert.strictEqual(result, true);
+          });
+
+          it('should fail multisig burnFrom when amount in txParams is non-zero', async function () {
+            const params = {
+              txParams: { recipients: [{ address: trc20ContractBase58, amount: '1000000' }] },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex() },
+              wallet: {},
+            };
+
+            await assert.rejects(basecoin.verifyTransaction(params), {
+              message: 'non-transfer TriggerSmartContract must have amount "0"',
+            });
+          });
+
+          it('should fail multisig unknown selector (approve)', async function () {
+            // approve(address,uint256) selector is 095ea7b3 — not in the allowlist
+            const approveSelector = '095ea7b3';
+            const paddedSpender = '000000000000000000000000' + burnTarget.slice(2);
+            const paddedAllowance = BigInt('999999999999').toString(16).padStart(64, '0');
+            const abiData = approveSelector + paddedSpender + paddedAllowance;
+            const txHex = buildMultisigBurnFromTxHex(undefined, abiData);
+
+            const params = {
+              txParams: { recipients: [{ address: trc20ContractBase58, amount: '0' }] },
+              txPrebuild: { txHex },
+              wallet: {},
+            };
+
+            await assert.rejects(basecoin.verifyTransaction(params), {
+              message: /unsupported function selector for TriggerSmartContract: 095ea7b3/,
+            });
+          });
+
+          it('should validate multisig burnFrom when recipients[0].data matches calldata', async function () {
+            const pbt = '000000000000000000000000' + burnTarget.slice(2);
+            const pba = BigInt(burnAmount).toString(16).padStart(64, '0');
+            const abiData = burnFromSelector + pbt + pba;
+            const params = {
+              txParams: {
+                recipients: [{ address: trc20ContractBase58, amount: '0', data: abiData }],
+              },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex() },
+              wallet: {},
+            };
+            const result = await basecoin.verifyTransaction(params);
+            assert.strictEqual(result, true);
+          });
+
+          it('should fail multisig burnFrom when recipients[0].data does not match calldata (tampered prebuild)', async function () {
+            // Prebuild carries mint(attacker, huge) but client declared the original burnFrom calldata
+            const attackerHex = '418483618ca85c35a9b923d98bebca718f5a1db279';
+            const tamperedSelector = '40c10f19'; // mint
+            const paddedAttacker = '000000000000000000000000' + attackerHex.slice(2);
+            const paddedHugeAmount = BigInt('1000000000000000000').toString(16).padStart(64, '0');
+            const tamperedAbiData = tamperedSelector + paddedAttacker + paddedHugeAmount;
+
+            const pbt = '000000000000000000000000' + burnTarget.slice(2);
+            const pba = BigInt(burnAmount).toString(16).padStart(64, '0');
+            const originalAbiData = burnFromSelector + pbt + pba;
+            const params = {
+              txParams: {
+                recipients: [{ address: trc20ContractBase58, amount: '0', data: originalAbiData }],
+              },
+              txPrebuild: { txHex: buildMultisigBurnFromTxHex(undefined, tamperedAbiData) },
+              wallet: {},
+            };
+            await assert.rejects(basecoin.verifyTransaction(params), {
+              message: 'calldata in txPrebuild does not match the value given by client',
+            });
+          });
+        });
       });
 
       it('should fail unknown contract type on multisig path', async function () {
@@ -2058,6 +2253,179 @@ describe('TRON Verify Transaction:', function () {
 
         await assert.rejects(basecoin.verifyTransaction(params), {
           message: 'missing wallet base address for consolidation destination validation',
+        });
+      });
+
+      describe('non-transfer TriggerSmartContract on TSS path (burnFrom/mint)', () => {
+        const burnFromSelector = '79cc6790';
+        const tssOwnerHex = '41c51fbeea78910b15b1d3e8a9b62914ca94d1a4ac';
+        const tssContractHex = '4142a1e39aefa49290f2b3f9ed688d7cecf86cd6e0';
+        const tssContractBase58 = Utils.getBase58AddressFromHex(tssContractHex);
+        const burnTargetHex = '418483618ca85c35a9b923d98bebca718f5a1db279';
+        const burnAmount = '1000000';
+
+        function buildTssBurnFromRawDataHex(overrideContractAddress?: string, overrideAbiData?: string): string {
+          const timestamp = Date.now();
+          const paddedBurnTarget = '000000000000000000000000' + burnTargetHex.slice(2);
+          const paddedBurnAmount = BigInt(burnAmount).toString(16).padStart(64, '0');
+          const abiData = overrideAbiData ?? burnFromSelector + paddedBurnTarget + paddedBurnAmount;
+          const contractAddress = overrideContractAddress ?? tssContractHex;
+
+          const triggerContract = protocol.TriggerSmartContract.encode({
+            ownerAddress: Buffer.from(tssOwnerHex, 'hex'),
+            contractAddress: Buffer.from(contractAddress, 'hex'),
+            data: Buffer.from(abiData, 'hex'),
+          }).finish();
+
+          const contract = {
+            parameter: {
+              value: Buffer.from(triggerContract).toString('base64'),
+              type_url: 'type.googleapis.com/protocol.TriggerSmartContract',
+            },
+            type: 'TriggerSmartContract',
+          };
+
+          return Utils.generateRawDataHex({
+            contract: [contract] as any,
+            refBlockBytes: 'c8cf',
+            refBlockHash: '89177fd84c5d9196',
+            expiration: timestamp + 3600000,
+            timestamp: timestamp,
+            feeLimit: 150000000,
+          });
+        }
+
+        it('should validate TSS burnFrom when contract address matches', async function () {
+          const params = {
+            txParams: {
+              recipients: [{ address: tssContractBase58, amount: '0' }],
+            },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex() },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          const result = await basecoin.verifyTransaction(params);
+          assert.strictEqual(result, true);
+        });
+
+        it('should fail TSS burnFrom when contract address does not match', async function () {
+          const differentContractHex = '41aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+          const params = {
+            txParams: {
+              recipients: [{ address: tssContractBase58, amount: '0' }],
+            },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex(differentContractHex) },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          await assert.rejects(basecoin.verifyTransaction(params), {
+            message: 'contract address in txPrebuild does not match the value given by client',
+          });
+        });
+
+        it('should fail TSS burnFrom when recipients are missing', async function () {
+          const params = {
+            txParams: { recipients: [] },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex() },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          await assert.rejects(basecoin.verifyTransaction(params), {
+            message: 'non-transfer TriggerSmartContract requires exactly one recipient (the contract address)',
+          });
+        });
+
+        it('should validate TSS mint (selector 40c10f19) when contract address matches', async function () {
+          const mintSelector = '40c10f19';
+          const mintTarget = burnTargetHex;
+          const mintAmount = '5000000';
+          const paddedMintTarget = '000000000000000000000000' + mintTarget.slice(2);
+          const paddedMintAmount = BigInt(mintAmount).toString(16).padStart(64, '0');
+          const abiData = mintSelector + paddedMintTarget + paddedMintAmount;
+
+          const params = {
+            txParams: { recipients: [{ address: tssContractBase58, amount: '0' }] },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex(undefined, abiData) },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          const result = await basecoin.verifyTransaction(params);
+          assert.strictEqual(result, true);
+        });
+
+        it('should fail TSS burnFrom when amount in txParams is non-zero', async function () {
+          const params = {
+            txParams: { recipients: [{ address: tssContractBase58, amount: '1000000' }] },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex() },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          await assert.rejects(basecoin.verifyTransaction(params), {
+            message: 'non-transfer TriggerSmartContract must have amount "0"',
+          });
+        });
+
+        it('should fail TSS unknown selector (approve)', async function () {
+          const approveSelector = '095ea7b3';
+          const paddedSpender = '000000000000000000000000' + burnTargetHex.slice(2);
+          const paddedAllowance = BigInt('999999999999').toString(16).padStart(64, '0');
+          const abiData = approveSelector + paddedSpender + paddedAllowance;
+
+          const params = {
+            txParams: { recipients: [{ address: tssContractBase58, amount: '0' }] },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex(undefined, abiData) },
+            wallet: {},
+            walletType: 'tss',
+          };
+
+          await assert.rejects(basecoin.verifyTransaction(params), {
+            message: /unsupported function selector for TriggerSmartContract: 095ea7b3/,
+          });
+        });
+
+        it('should validate TSS burnFrom when recipients[0].data matches calldata', async function () {
+          const paddedBurnTarget = '000000000000000000000000' + burnTargetHex.slice(2);
+          const paddedBurnAmount = BigInt(burnAmount).toString(16).padStart(64, '0');
+          const abiData = burnFromSelector + paddedBurnTarget + paddedBurnAmount;
+          const params = {
+            txParams: {
+              recipients: [{ address: tssContractBase58, amount: '0', data: abiData }],
+            },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex() },
+            wallet: {},
+            walletType: 'tss',
+          };
+          const result = await basecoin.verifyTransaction(params);
+          assert.strictEqual(result, true);
+        });
+
+        it('should fail TSS burnFrom when recipients[0].data does not match calldata (tampered prebuild)', async function () {
+          const attackerHex = '418483618ca85c35a9b923d98bebca718f5a1db279';
+          const tamperedSelector = '40c10f19'; // mint
+          const paddedAttacker = '000000000000000000000000' + attackerHex.slice(2);
+          const paddedHugeAmount = BigInt('1000000000000000000').toString(16).padStart(64, '0');
+          const tamperedAbiData = tamperedSelector + paddedAttacker + paddedHugeAmount;
+
+          const paddedBurnTarget = '000000000000000000000000' + burnTargetHex.slice(2);
+          const paddedBurnAmount = BigInt(burnAmount).toString(16).padStart(64, '0');
+          const originalAbiData = burnFromSelector + paddedBurnTarget + paddedBurnAmount;
+
+          const params = {
+            txParams: {
+              recipients: [{ address: tssContractBase58, amount: '0', data: originalAbiData }],
+            },
+            txPrebuild: { txHex: buildTssBurnFromRawDataHex(undefined, tamperedAbiData) },
+            wallet: {},
+            walletType: 'tss',
+          };
+          await assert.rejects(basecoin.verifyTransaction(params), {
+            message: 'calldata in txPrebuild does not match the value given by client',
+          });
         });
       });
     });

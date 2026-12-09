@@ -78,6 +78,20 @@ const OWNER_VALIDATED_MULTISIG_CONTRACT_TYPES: string[] = [
   'AccountPermissionUpdateContract',
 ];
 
+/**
+ * Explicit allowlist of non-transfer TriggerSmartContract function selectors that
+ * validateTriggerSmartContract accepts. Any other selector is rejected to prevent a
+ * tampered prebuild from calling an arbitrary function (approve, transferFrom, etc.)
+ * on the intended contract and passing validation.
+ *
+ * Keys are the 4-byte selector (8 hex chars, lowercase).
+ * Values are human-readable names for error messages.
+ */
+const ALLOWED_NON_TRANSFER_SELECTORS: Record<string, string> = {
+  '79cc6790': 'burnFrom(address,uint256)',
+  '40c10f19': 'mint(address,uint256)',
+};
+
 export const MINIMUM_TRON_MSIG_TRANSACTION_FEE = 1e6;
 export const SAFE_TRON_TRANSACTION_FEE = 2.1 * 1e6; // TRON foundation recommends 2.1 TRX as fees for guaranteed transaction
 export const SAFE_TRON_TOKEN_TRANSACTION_FEE = 100 * 1e6; // TRON foundation recommends 100 TRX as fees for guaranteed transaction
@@ -704,8 +718,55 @@ export class Trx extends BaseCoin {
     }
 
     const triggerContract = decodedTx.contract[0] as Interface.TriggerSmartContract;
-    // data is base64-encoded from protobuf decoding; convert to hex for decodeDataParams
+    // data is base64-encoded from protobuf decoding; convert to hex for selector check and decodeDataParams
     const contractData = Buffer.from(triggerContract.parameter.value.data, 'base64').toString('hex');
+
+    // Branch on the 4-byte function selector. Only transfer(address,uint256) encodes a recipient
+    // and amount that can be compared against txParams. Selectors in ALLOWED_NON_TRANSFER_SELECTORS
+    // (burnFrom, mint) are supply-controller calls: validate target contract and that the client
+    // declared no native TRX value. Any other selector is rejected to prevent a tampered prebuild
+    // from calling an arbitrary function (approve, transferFrom, etc.) on the intended contract.
+    const TRANSFER_SELECTOR = 'a9059cbb';
+    const selector = contractData.length >= 8 ? contractData.substring(0, 8).toLowerCase() : '';
+    if (selector !== TRANSFER_SELECTOR) {
+      if (!ALLOWED_NON_TRANSFER_SELECTORS[selector]) {
+        throw new Error(
+          `unsupported function selector for TriggerSmartContract: ${selector || '(empty)'}. ` +
+            `Only transfer (a9059cbb), burnFrom (79cc6790), and mint (40c10f19) are supported.`
+        );
+      }
+      const recipients =
+        txParams.recipients || (txPrebuild.txInfo as { recipients?: Recipient[] } | undefined)?.recipients;
+      if (!recipients || recipients.length !== 1) {
+        throw new Error('non-transfer TriggerSmartContract requires exactly one recipient (the contract address)');
+      }
+      // Require the client to declare zero native TRX value — non-transfer calls must not move TRX.
+      if (recipients[0].amount.toString() !== '0') {
+        throw new Error('non-transfer TriggerSmartContract must have amount "0"');
+      }
+      const actualContractAddress = triggerContract.parameter.value.contract_address;
+      const expectedContractAddress = Utils.getBase58AddressFromHexAddress(recipients[0].address);
+      if (actualContractAddress.toLowerCase() !== expectedContractAddress.toLowerCase()) {
+        throw new Error('contract address in txPrebuild does not match the value given by client');
+      }
+      // If the client provided calldata in recipients[0].data, the prebuild calldata must
+      // match it exactly. This binds the ABI-encoded arguments (e.g. mint recipient and
+      // amount) so a tampered prebuild cannot substitute mint(attacker, N) on the intended
+      // contract.
+      //
+      // When recipients[0].data is absent (current supply-controller flows), the calldata
+      // arguments are not independently verified here. The server-signed prebuild is the
+      // trust anchor for those arguments. This is an accepted limitation: exploiting it
+      // requires a compromised BitGo server, not merely a tampered API response.
+      const recipientCalldata = (recipients[0] as Recipient & { data?: string }).data;
+      if (recipientCalldata) {
+        const expectedCalldata = recipientCalldata.replace(/^0x/, '').toLowerCase();
+        if (contractData.toLowerCase() !== expectedCalldata) {
+          throw new Error('calldata in txPrebuild does not match the value given by client');
+        }
+      }
+      return true;
+    }
 
     let recipientHex: string;
     let transferAmount: { toString(): string };
