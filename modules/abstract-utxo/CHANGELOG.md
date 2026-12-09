@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [13.8.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.3...%40bitgo%2Fabstract-utxo%4013.8.0) (2026-12-08)
+
+### Features
+
+* **sdk-core:** add krs mode to safe recovery key params ([d7c5f2c](https://github.com/BitGo/BitGoJS/commit/d7c5f2c29cac1871b668f73dcad65ef6aef53883))
+
+
 ## [13.7.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.7.2...%40bitgo%2Fabstract-utxo%4013.7.3) (2026-12-04)
 
 ### Bug Fixes

@@ -196,9 +196,12 @@ export class PermissionlessDelegatorTxBuilder extends AtomicTransactionBuilder {
       this.transaction._rawSignedBytes = rawBytes;
     }
 
-    // Compute addressesIndex to map wallet positions to sorted UTXO positions
-    // Force recompute to ensure fresh mapping from parsed transaction
-    this.computeAddressesIndex(true);
+    // Do NOT force-recompute: recoverUtxosFromInputs already set each UTXO's addressesIndex
+    // from the parsed input's real sigIndicies() (2 slots for a 2-of-3 input).
+    // After CECHO-2810 _fromAddresses holds 3 addresses (stake owners); passing forceRecompute=true
+    // would overwrite the correct 2-slot sigIndicies with a 3-entry mapping → 3-slot credentials
+    // that the node rejects because the input was originally signed with exactly 2 signatures.
+    this.computeAddressesIndex();
 
     // Use parsed credentials if available, otherwise create new ones based on sigIndices
     // The sigIndices from the parsed transaction (stored in addressesIndex) determine
@@ -385,30 +388,69 @@ export class PermissionlessDelegatorTxBuilder extends AtomicTransactionBuilder {
       this.transaction._context
     );
 
-    // Fix change output threshold bug (same as ExportInPTxBuilder)
+    // Fix output threshold bug: FlareJS defaults all outputs to threshold=1 over signingAddresses only.
+    // For multisig wallets (threshold > 1), rebuild both change outputs and stake outputs using
+    // the wallet's full _fromAddresses set at _threshold.
+    //
+    // Without this fix the returning principal UTXO (stake output) is spendable by the user key
+    // alone — a custody downgrade with no attacker involved. (CECHO-2810)
     const flareUnsignedTx = delegatorTx as UnsignedTx;
     const innerTx = flareUnsignedTx.getTx() as pvmSerial.AddPermissionlessDelegatorTx;
     const changeOutputs = innerTx.baseTx.outputs;
     let correctedDelegatorTx: pvmSerial.AddPermissionlessDelegatorTx = innerTx;
 
-    if (changeOutputs.length > 0 && this.transaction._threshold > 1) {
+    if (this.transaction._threshold > 1) {
       // Only apply fix for multisig wallets (threshold > 1)
       const allWalletAddresses = this.transaction._fromAddresses.map((addr) => Buffer.from(addr));
 
-      const correctedChangeOutputs = changeOutputs.map((output) => {
-        const transferOut = output.output as TransferOutput;
+      // Fix change outputs (baseTx.outputs)
+      if (changeOutputs.length > 0) {
+        const correctedChangeOutputs = changeOutputs.map((output) => {
+          const transferOut = output.output as TransferOutput;
+          const assetIdStr = utils.flareIdString(Buffer.from(output.assetId.toBytes()).toString('hex')).toString();
+          return TransferableOutput.fromNative(
+            assetIdStr,
+            transferOut.amount(),
+            allWalletAddresses,
+            this.transaction._locktime,
+            this.transaction._threshold
+          );
+        });
+        correctedDelegatorTx = this.createCorrectedDelegatorTx(innerTx, correctedChangeOutputs);
+      }
 
-        const assetIdStr = utils.flareIdString(Buffer.from(output.assetId.toBytes()).toString('hex')).toString();
-        return TransferableOutput.fromNative(
-          assetIdStr,
-          transferOut.amount(),
-          allWalletAddresses,
-          this.transaction._locktime,
-          this.transaction._threshold // Fix: use wallet's threshold instead of FlareJS's default (1)
-        );
-      });
-
-      correctedDelegatorTx = this.createCorrectedDelegatorTx(innerTx, correctedChangeOutputs);
+      // Fix stake outputs — FlareJS emits stake at threshold=1 over signingAddresses only;
+      // the returning principal UTXO must be controlled by the full wallet owner set at the
+      // wallet threshold so it doesn't become single-key spendable after delegation ends. (CECHO-2810)
+      //
+      // Locktime is explicitly 0n — NOT _locktime — because:
+      //   • FlareJS defaults stake outputs to 0n; we preserve that semantic.
+      //   • wallet-platform forwards buildParams.locktime to the builder (flrp.ts:929-933), so
+      //     inheriting _locktime would time-lock the returning principal after delegation ends,
+      //     which is unintended. The delegation period itself is enforced at the protocol level.
+      //   • Change outputs DO inherit _locktime (intentional — change stays in wallet control);
+      //     this is an explicit asymmetry.
+      const stakeOutputs = innerTx.stake;
+      if (stakeOutputs.length > 0) {
+        const correctedStakeOutputs = stakeOutputs.map((output) => {
+          const transferOut = output.output as TransferOutput;
+          const assetIdStr = utils.flareIdString(Buffer.from(output.assetId.toBytes()).toString('hex')).toString();
+          return TransferableOutput.fromNative(
+            assetIdStr,
+            transferOut.amount(),
+            allWalletAddresses,
+            0n,
+            this.transaction._threshold
+          );
+        });
+        Object.defineProperty(innerTx, 'stake', {
+          value: correctedStakeOutputs,
+          writable: false,
+          enumerable: true,
+          configurable: true,
+        });
+        correctedDelegatorTx = innerTx;
+      }
     }
 
     // Recreate credentials and addressMaps from corrected transaction inputs

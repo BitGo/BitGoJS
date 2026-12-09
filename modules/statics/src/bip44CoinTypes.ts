@@ -149,6 +149,7 @@ export const BIP44_COIN_TYPES: Record<Exclude<CoinFamilyName, CoinFamilyWithoutC
   xtzevm: 0x7000003a,
   zketh: 0x7000003b,
   zksyncera: 0x7000003c,
+  vfx: 0x7000003d,
 };
 
 /**

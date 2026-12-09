@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.9.16](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sgb%401.9.15...%40bitgo%2Fsdk-coin-sgb%401.9.16) (2026-12-08)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-sgb
+
+
+
+
+
 ## [1.9.15](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sgb%401.9.14...%40bitgo%2Fsdk-coin-sgb%401.9.15) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sgb

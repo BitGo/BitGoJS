@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.13.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.12.0...%40bitgo%2Fsdk-core%4040.13.0) (2026-12-08)
+
+### Features
+
+* reshare wallets to recovering spenders with per-recipient results ([0c239b2](https://github.com/BitGo/BitGoJS/commit/0c239b2ddc14a3dc39a6d45c339cf688595c7af3))
+* **sdk-core:** add krs mode to safe recovery key params ([d7c5f2c](https://github.com/BitGo/BitGoJS/commit/d7c5f2c29cac1871b668f73dcad65ef6aef53883))
+* **sdk-core:** carry external backup slots on safe keycard material ([86b7885](https://github.com/BitGo/BitGoJS/commit/86b7885773dab6f94ee803ea76414c6710f0c296))
+
+
 # [40.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.11.0...%40bitgo%2Fsdk-core%4040.12.0) (2026-12-04)
 
 ### Bug Fixes

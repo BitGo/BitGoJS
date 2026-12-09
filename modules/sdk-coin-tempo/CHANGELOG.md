@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.16.11](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tempo%401.16.10...%40bitgo%2Fsdk-coin-tempo%401.16.11) (2026-12-08)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-tempo
+
+
+
+
+
 ## [1.16.10](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tempo%401.16.9...%40bitgo%2Fsdk-coin-tempo%401.16.10) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-tempo

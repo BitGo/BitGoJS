@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-algo%403.5.3...%40bitgo%2Fsdk-coin-algo%403.5.4) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-algo:** use stellar-base for key conversion ([1af4777](https://github.com/BitGo/BitGoJS/commit/1af4777dd24b67602dbb2523ebcdeb58d9c5dd2c))
+
+
 ## [3.5.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-algo%403.5.2...%40bitgo%2Fsdk-coin-algo%403.5.3) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-algo

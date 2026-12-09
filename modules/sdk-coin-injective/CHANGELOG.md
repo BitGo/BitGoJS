@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.8.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-injective%403.8.17...%40bitgo%2Fsdk-coin-injective%403.8.18) (2026-12-08)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-injective
+
+
+
+
+
 ## [3.8.17](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-injective%403.8.16...%40bitgo%2Fsdk-coin-injective%403.8.17) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-injective

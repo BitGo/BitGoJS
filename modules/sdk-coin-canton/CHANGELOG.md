@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.41.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.40.0...%40bitgo%2Fsdk-coin-canton%401.41.0) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-coin-canton:** honor hashingSchemeVersion from the prepare response ([2719a74](https://github.com/BitGo/BitGoJS/commit/2719a74be5964909890f235f0cd350611fc192b0))
+
+### Features
+
+* **sdk-coin-canton:** parse and build Temple parked (standing) allocations ([630258d](https://github.com/BitGo/BitGoJS/commit/630258d62d81f31b251bf1732779c8107062a1d3))
+
+
 # [1.40.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.39.0...%40bitgo%2Fsdk-coin-canton%401.40.0) (2026-12-04)
 
 ### Features

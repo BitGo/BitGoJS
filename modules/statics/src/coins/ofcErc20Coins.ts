@@ -5158,6 +5158,34 @@ export const tOfcErc20Coins = [
     'hteth'
   ),
   tofcerc20(
+    '16e6ddee-a663-49c0-ae74-37f786cdb14b',
+    'ofchteth:tusdtmock',
+    'Tether USD (Mock)',
+    6,
+    UnderlyingAsset['hteth:tusdtmock'],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'hteth'
+  ),
+  tofcerc20(
+    '6e4fc666-17a3-4423-926d-9ddc80f153a3',
+    'ofchteth:cusdt',
+    'Zama USDT',
+    6,
+    UnderlyingAsset['hteth:cusdt'],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'hteth'
+  ),
+  tofcerc20(
     '680f7db5-338c-4368-b0da-4a1d7b608000',
     'ofcsepeth:stgspcxgo',
     'Test SpaceX',

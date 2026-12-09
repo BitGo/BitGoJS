@@ -148,6 +148,7 @@ import {
   TRX_FEATURES,
   TSOL_FEATURES,
   VET_FEATURES,
+  VFX_FEATURES,
   WCT_FEATURES,
   WEMIX_FEATURES,
   WFLR_FEATURES,
@@ -2479,6 +2480,28 @@ export const allCoinsAndTokens = [
     UnderlyingAsset.STARKNET,
     BaseUnit.STARKNET,
     STARKNET_FEATURES,
+    KeyCurve.Secp256k1
+  ),
+  account(
+    'c1a9438e-adb6-4810-9241-bfa4a89db159',
+    'vfx',
+    'VerifiedX',
+    Networks.main.vfx,
+    8,
+    UnderlyingAsset.VFX,
+    BaseUnit.VFX,
+    VFX_FEATURES,
+    KeyCurve.Secp256k1
+  ),
+  account(
+    'db1034f8-dd0c-4351-aa0f-c106ee7912a1',
+    'tvfx',
+    'Testnet VerifiedX',
+    Networks.test.vfx,
+    8,
+    UnderlyingAsset.VFX,
+    BaseUnit.VFX,
+    VFX_FEATURES,
     KeyCurve.Secp256k1
   ),
   account(

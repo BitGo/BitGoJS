@@ -333,6 +333,11 @@ export const SOL_TOKEN_FEATURES = [
   CoinFeature.TSS_COLD,
   CoinFeature.BULK_TRANSACTION,
 ];
+/**
+ * Token-2022 Solana tokens whose mint has the ConfidentialTransferMint extension:
+ * everything a regular SOL token supports, plus confidential transfers.
+ */
+export const SOL_CONFIDENTIAL_TOKEN_FEATURES = [...SOL_TOKEN_FEATURES, CoinFeature.CONFIDENTIAL_TRANSFER];
 export const SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE = SOL_TOKEN_FEATURES.filter(
   (feature) => feature !== CoinFeature.CUSTODY_BITGO_SINGAPORE
 );
@@ -725,6 +730,16 @@ export const STARKNET_FEATURES = [
   CoinFeature.MPCV2,
   CoinFeature.SHA256_WITH_ECDSA_TSS,
   CoinFeature.REBUILD_ON_CUSTODY_SIGNING,
+];
+
+export const VFX_FEATURES = [
+  ...ACCOUNT_COIN_DEFAULT_FEATURES,
+  CoinFeature.TSS,
+  CoinFeature.TSS_COLD,
+  CoinFeature.MPCV2,
+  CoinFeature.SHA256_WITH_ECDSA_TSS,
+  CoinFeature.REBUILD_ON_CUSTODY_SIGNING,
+  CoinFeature.TSS_VERIFY_USE_SERIALIZED_TX_HEX,
 ];
 
 export const TAO_FEATURES = [

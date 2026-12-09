@@ -1,6 +1,7 @@
 import { AccountCoin, ProgramID, SolCoin, solToken, tsolToken } from '../account';
 import { CoinFeature, UnderlyingAsset } from '../base';
 import {
+  SOL_CONFIDENTIAL_TOKEN_FEATURES,
   SOL_TOKEN_FEATURES,
   SOL_TOKEN_FEATURES_EXCLUDE_EUROPE,
   SOL_TOKEN_FEATURES_EXCLUDE_INDIA,
@@ -4614,7 +4615,7 @@ export const solTokens = [
     'Ai1kEjbXhD31NxkYfjCpDgfHNVSYqkQcfYSGAwXidoxU', // sandbox devnet mint, ConfidentialTransferMint auto-approve ON
     'Ai1kEjbXhD31NxkYfjCpDgfHNVSYqkQcfYSGAwXidoxU',
     UnderlyingAsset['tsol:cttest'],
-    SOL_TOKEN_FEATURES,
+    SOL_CONFIDENTIAL_TOKEN_FEATURES,
     ProgramID.Token2022ProgramId
   ),
 ];

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.12.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-safes%401.12.0...%40bitgo%2Fsdk-lib-safes%401.12.1) (2026-12-08)
+
+### Bug Fixes
+
+* **sdk-lib-safes:** import key derivation from secp256k1 (WCN-5239) ([044350f](https://github.com/BitGo/BitGoJS/commit/044350fae0dec20204c17ef7a4d3e7f355a353d7))
+
+
 # [1.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-safes%401.11.3...%40bitgo%2Fsdk-lib-safes%401.12.0) (2026-12-04)
 
 ### Features

@@ -1616,6 +1616,8 @@ describe('TSS Verify Use Serialized Tx Hex Feature', () => {
       'txdc',
       'icp',
       'ticp',
+      'vfx',
+      'tvfx',
       // non-EIP1559 EVM chains sign legacy type-0 envelopes
       'kavaevm',
       'tkavaevm',

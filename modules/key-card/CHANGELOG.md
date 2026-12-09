@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.40.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.39.0...%40bitgo%2Fkey-card%400.40.0) (2026-12-08)
+
+### Features
+
+* **sdk-core:** carry external backup slots on safe keycard material ([86b7885](https://github.com/BitGo/BitGoJS/commit/86b7885773dab6f94ee803ea76414c6710f0c296))
+
+
 # [0.39.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.38.3...%40bitgo%2Fkey-card%400.39.0) (2026-12-04)
 
 ### Features
