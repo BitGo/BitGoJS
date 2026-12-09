@@ -8734,6 +8734,15 @@ export const allCoinsAndTokens = [
     0,
     UnderlyingAsset['xrp:aus']
   ),
+  xrpMptToken(
+    '3c77870d-1fd8-4898-b43d-adb6beebdfb9',
+    'xrp:agb',
+    'Aviva Investors Sterling Liquidity Fund',
+    '064D94E3607A616746E4BF525F17A63A3D266090F95EA90A',
+    false,
+    0,
+    UnderlyingAsset['xrp:agb']
+  ),
   suiToken(
     'f26941b7-1110-4aa7-a2bc-29807297a51c',
     'sui:deep',
