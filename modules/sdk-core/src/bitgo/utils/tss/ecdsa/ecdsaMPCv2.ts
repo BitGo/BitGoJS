@@ -2,6 +2,7 @@ import { EncryptionVersion } from '../../../../api';
 import { bigIntToBufferBE, DklsComms, DklsDkg, DklsDsg, DklsTypes, DklsUtils } from '@bitgo/sdk-lib-mpc';
 import assert from 'assert';
 import { Buffer } from 'buffer';
+import { decode } from 'cbor-x';
 import { Hash } from 'crypto';
 import { NonEmptyString } from 'io-ts-types';
 import createKeccakHash from 'keccak';
@@ -68,6 +69,33 @@ import {
   markEncryptedSessionConsumed,
   validateDsgSessionAdata,
 } from '../encryptedSessionSingleUse';
+
+/**
+ * Explains why `prv` cannot be parsed as a full DKLS key share, for the two common
+ * wrong inputs. Only called after Dsg.init() fails; never echoes `prv`.
+ */
+function describeInvalidDklsSigningPrv(prv: string): string | undefined {
+  const fix =
+    'pass the base64 value obtained by decrypting the user keychain encryptedPrv, or omit prv and pass walletPassphrase.';
+  if (prv.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(prv);
+      if (typeof parsed?.ct === 'string' && typeof parsed?.iv === 'string') {
+        return `prv is an encrypted key envelope. signtxtss does not decrypt prv with walletPassphrase; ${fix}`;
+      }
+    } catch {
+      // not JSON; fall through to CBOR check
+    }
+  }
+  try {
+    if (DklsTypes.ReducedKeyShareType.is(decode(Buffer.from(prv, 'base64')))) {
+      return `prv is a reduced MPCv2 key card share. Key card shares are only usable for wallet recovery and cannot co-sign with BitGo; ${fix}`;
+    }
+  } catch {
+    // undecodable; caller rethrows the original error
+  }
+  return undefined;
+}
 
 export class EcdsaMPCv2Utils extends BaseEcdsaUtils {
   private static readonly DKLS23_SIGNING_USER_GPG_KEY = 'DKLS23_SIGNING_USER_GPG_KEY';
@@ -1036,7 +1064,16 @@ export class EcdsaMPCv2Utils extends BaseEcdsaUtils {
       derivationPath,
       hashBuffer
     );
-    const userSignerBroadcastMsg1 = await otherSigner.init();
+    let userSignerBroadcastMsg1;
+    try {
+      userSignerBroadcastMsg1 = await otherSigner.init();
+    } catch (e) {
+      const hint = describeInvalidDklsSigningPrv(params.prv);
+      if (hint) {
+        throw new Error(hint);
+      }
+      throw e;
+    }
     const signatureShareRound1 = await getSignatureShareRoundOne(
       userSignerBroadcastMsg1,
       userGpgKey,
@@ -1360,7 +1397,16 @@ export class EcdsaMPCv2Utils extends BaseEcdsaUtils {
     const userGpgKey = await generateGPGKeyPair('secp256k1');
 
     const userSigner = new DklsDsg.Dsg(userKeyShare, 0, derivationPath, hashBuffer);
-    const userSignerBroadcastMsg1 = await userSigner.init();
+    let userSignerBroadcastMsg1;
+    try {
+      userSignerBroadcastMsg1 = await userSigner.init();
+    } catch (e) {
+      const hint = describeInvalidDklsSigningPrv(prv);
+      if (hint) {
+        throw new Error(hint);
+      }
+      throw e;
+    }
     const signatureShareRound1 = await getSignatureShareRoundOne(userSignerBroadcastMsg1, userGpgKey);
     const sessionData = userSigner.getSession();
     const userGpgPubKey = userGpgKey.publicKey;

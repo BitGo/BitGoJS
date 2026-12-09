@@ -210,6 +210,42 @@ describe('signTxRequest:', function () {
     nockPromises[2].isDone().should.be.true();
   });
 
+  describe('invalid prv', function () {
+    beforeEach(function () {
+      sinon.stub(baseCoin, 'verifyTransaction').resolves(true);
+    });
+
+    it('rejects a reduced key card share with an actionable error', async function () {
+      const prv = DklsTypes.reduceDklsKeyShare(fs.readFileSync(shareFiles[vector.party1])).toString('base64');
+      await tssUtils.signTxRequest({ txRequest, prv, reqId }).should.be.rejectedWith(/reduced MPCv2 key card share/);
+    });
+
+    it('rejects an encrypted key envelope with an actionable error', async function () {
+      const userPrvBase64 = fs.readFileSync(shareFiles[vector.party1]).toString('base64');
+      const prv = await bitgo.encrypt({ input: userPrvBase64, password: 'test-passphrase', encryptionVersion: 2 });
+      await tssUtils.signTxRequest({ txRequest, prv, reqId }).should.be.rejectedWith(/encrypted key envelope/);
+    });
+
+    it('keeps the party-index error for a backup share used as user', async function () {
+      const prv = fs.readFileSync(shareFiles[vector.party3]).toString('base64');
+      await tssUtils
+        .signTxRequest({ txRequest, prv, reqId })
+        .should.be.rejectedWith(/Party index: 0 does not match key share partyId: 1/);
+    });
+
+    it('keeps the original error for undecodable prv', async function () {
+      const prv = Buffer.from('not a key share').toString('base64');
+      await tssUtils.signTxRequest({ txRequest, prv, reqId }).should.be.rejectedWith(/CBOR decode/);
+    });
+
+    it('rejects a reduced key card share in createOfflineRound1Share', async function () {
+      const prv = DklsTypes.reduceDklsKeyShare(fs.readFileSync(shareFiles[vector.party1])).toString('base64');
+      await tssUtils
+        .createOfflineRound1Share({ txRequest, prv, walletPassphrase: 'test' })
+        .should.be.rejectedWith(/reduced MPCv2 key card share/);
+    });
+  });
+
   it('sends attestation only with the first MPCv2 signature submission', async function () {
     sinon.stub(baseCoin, 'verifyTransaction').resolves(true);
     const requestBodies: Record<string, unknown>[] = [];
