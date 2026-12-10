@@ -131,7 +131,7 @@ export interface CantonGovernanceLockCreateParams {
   lockKind: 'sv-lock' | 'fa-lock' | 'provisional-fa-lock';
   /** SV rights owner name for `sv-lock`, or the full FA provider party ID. */
   lockSubject: string;
-  /** Amount in Canton base units (1 CC = 10^10 base units). `'0'` is only valid together with `merge: true`. */
+  /** Amount in CC as a decimal string with up to 10 fractional digits (e.g. `'10000'`). `'0'` is only valid together with `merge: true`. */
   amount: string;
   /** Explicit zero-value merge request. */
   merge?: boolean;
@@ -142,7 +142,7 @@ export interface CantonGovernanceLockUnlockParams {
   lockKind: 'sv-lock' | 'fa-lock';
   /** SV rights owner name for `sv-lock`, or the full FA provider party ID. */
   lockSubject: string;
-  /** Amount to unlock, in Canton base units (1 CC = 10^10 base units). Memo-level data; the transfer amount is zero. */
+  /** Amount to unlock, in CC as a decimal string with up to 10 fractional digits. Memo-level data; the transfer amount is zero. */
   unlockAmount: string;
   /** UTC ISO timestamp when vesting starts; must be in the future and no more than 24 hours ahead. */
   vestingStartTime: string;
@@ -153,7 +153,7 @@ export interface CantonGovernanceLockProvisionalUnlockParams {
   lockKind: 'provisional-fa-lock';
   /** Full FA provider party ID. */
   lockSubject: string;
-  /** Amount to unlock, in Canton base units (1 CC = 10^10 base units). Memo-level data; the transfer amount is zero. */
+  /** Amount to unlock, in CC as a decimal string with up to 10 fractional digits. Memo-level data; the transfer amount is zero. */
   unlockAmount: string;
 }
 
@@ -619,7 +619,7 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   lockSubject?: string;
   /** Explicit zero-value merge (cantonGovernanceLockCreate intent). */
   merge?: boolean;
-  /** CIP-0127 unlock amount in base units (unlock intents). Memo-level data; the transfer amount is zero. */
+  /** CIP-0127 unlock amount in CC (unlock intents). Memo-level data; the transfer amount is zero. */
   unlockAmount?: string;
   /** CIP-0127 vesting start timestamp (regular unlock intent). Absent for provisional unlocks. */
   vestingStartTime?: string;

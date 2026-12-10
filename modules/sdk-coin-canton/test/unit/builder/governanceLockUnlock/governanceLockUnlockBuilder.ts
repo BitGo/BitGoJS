@@ -19,6 +19,7 @@ import {
   SV_SUBJECT,
   TOKEN_ADMIN,
   TransferOverrides,
+  loadGovernanceLockV3Captures,
   txHexWith,
 } from '../governanceLockTestUtils';
 
@@ -221,6 +222,17 @@ describe('CIP-0127 GovernanceLockUnlockBuilder', function () {
     it('accepts a matching fa-lock unlock', async function () {
       const intent: UnlockIntentInput = { ...svUnlockIntent, lockKind: 'fa-lock', lockSubject: FA_SUBJECT };
       (await verify(valid(intent), intent)).should.equal(true);
+    });
+
+    it('validates the raw V3 unlock prepare response hash in validateRawTransaction', async function () {
+      const capture = loadGovernanceLockV3Captures().unlock;
+      const builder = newBuilder();
+      builder.setTransaction({
+        preparedTransaction: capture.preparedTransactionBase64,
+        preparedTransactionHash: capture.preparedTransactionHashBase64,
+        hashingSchemeVersion: capture.hashingSchemeVersion,
+      });
+      await builder.validateRawTransaction(capture.preparedTransactionBase64);
     });
 
     it('rejects a nonzero transfer amount', async function () {

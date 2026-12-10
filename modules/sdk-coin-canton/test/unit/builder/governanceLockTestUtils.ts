@@ -1,5 +1,26 @@
-import { PreparedTransaction } from '../../../resources/proto/preparedTransaction';
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { PreparedTransaction } from '../../../resources/proto/preparedTransaction.js';
 import { PreparedTransactionWithMemo } from '../../resources';
+
+export interface GovernanceLockV3Capture {
+  owner: string;
+  lockKind: string;
+  memo: string;
+  hashingSchemeVersion: string;
+  preparedTransactionBase64: string;
+  preparedTransactionHashBase64: string;
+}
+
+export type GovernanceLockV3CaptureKey = 'create-lock' | 'unlock' | 'withdraw-vested';
+
+export function loadGovernanceLockV3Captures(): Record<GovernanceLockV3CaptureKey, GovernanceLockV3Capture> {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, '../../fixtures/governanceLockV3.json'), 'utf8')) as Record<
+    GovernanceLockV3CaptureKey,
+    GovernanceLockV3Capture
+  >;
+}
 
 export const SENDER = '1220b::1220bab6ef3eec37b1b3816099befe72b43bf6c1380077d6349254c41ffb7f7753bb';
 export const FA_SUBJECT = 'fa-provider::1220ade60300cf7d0b18ffaa2ffe4f492ad1ad601cfc162b20f77ec99d16c2c2f158';

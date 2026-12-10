@@ -78,4 +78,62 @@ class GlobalKey$Type extends MessageType {
 /**
  * @generated MessageType for protobuf message com.daml.ledger.api.v2.interactive.GlobalKey
  */
-module.exports.GlobalKey = new GlobalKey$Type();
+const GlobalKey = new GlobalKey$Type();
+module.exports.GlobalKey = GlobalKey;
+// @generated message type with reflection information, may provide speed optimized methods
+class GlobalKeyWithMaintainers$Type extends MessageType {
+  constructor() {
+    super('com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers', [
+      { no: 1, name: 'key', kind: 'message', T: () => GlobalKey },
+      {
+        no: 2,
+        name: 'maintainers',
+        kind: 'scalar',
+        repeat: 2 /*RepeatType.UNPACKED*/,
+        T: 9 /*ScalarType.STRING*/,
+      },
+    ]);
+  }
+  create(value) {
+    const message = Object.create(this.messagePrototype);
+    message.maintainers = [];
+    if (value !== undefined) reflectionMergePartial(this, message, value);
+    return message;
+  }
+  internalBinaryRead(reader, length, options, target) {
+    const message = target ?? this.create(),
+      end = reader.pos + length;
+    while (reader.pos < end) {
+      const [fieldNo, wireType] = reader.tag();
+      switch (fieldNo) {
+        case /* com.daml.ledger.api.v2.interactive.GlobalKey key */ 1:
+          message.key = GlobalKey.internalBinaryRead(reader, reader.uint32(), options, message.key);
+          break;
+        case /* repeated string maintainers */ 2:
+          message.maintainers.push(reader.string());
+          break;
+        default:
+          const u = options.readUnknownField;
+          if (u === 'throw') throw new Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+          const d = reader.skip(wireType);
+          if (u !== false) (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+      }
+    }
+    return message;
+  }
+  internalBinaryWrite(message, writer, options) {
+    /* com.daml.ledger.api.v2.interactive.GlobalKey key = 1; */
+    if (message.key)
+      GlobalKey.internalBinaryWrite(message.key, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+    /* repeated string maintainers = 2; */
+    for (let i = 0; i < message.maintainers.length; i++)
+      writer.tag(2, WireType.LengthDelimited).string(message.maintainers[i]);
+    const u = options.writeUnknownFields;
+    if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+    return writer;
+  }
+}
+/**
+ * @generated MessageType for protobuf message com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers
+ */
+module.exports.GlobalKeyWithMaintainers = new GlobalKeyWithMaintainers$Type();

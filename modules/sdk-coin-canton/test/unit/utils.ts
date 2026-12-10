@@ -4,7 +4,9 @@ import should from 'should';
 import { TransactionType } from '@bitgo/sdk-core';
 
 import utils from '../../src/lib/utils';
+import { PreparedTransaction } from '../../resources/proto/preparedTransaction.js';
 import { Value } from '../../src/lib/resourcesInterface';
+import { loadGovernanceLockV3Captures } from './builder/governanceLockTestUtils';
 import {
   CANTON_ADDRESSES,
   CANTON_BLOCK_HEIGHT,
@@ -343,6 +345,53 @@ describe('Canton Util', function () {
       );
       should.exist(v3Hash);
       assert.notStrictEqual(v3Hash, v2Hash);
+    });
+
+    describe('real V3 governance lock captures', function () {
+      const captures = loadGovernanceLockV3Captures();
+
+      for (const [name, capture] of Object.entries(captures)) {
+        it(`recomputes the participant hash for the ${name} prepare response`, async function () {
+          const computedHash = await utils.computeHashFromPrepareSubmissionResponse(
+            capture.preparedTransactionBase64,
+            'HASHING_SCHEME_VERSION_V3'
+          );
+          assert.strictEqual(computedHash, capture.preparedTransactionHashBase64);
+        });
+
+        it(`decodes every node of the ${name} prepare response and round-trips the bytes`, function () {
+          const bytes = Buffer.from(capture.preparedTransactionBase64, 'base64');
+          const decoded = PreparedTransaction.fromBinary(bytes);
+          const kinds = (decoded.transaction?.nodes ?? []).map((node) =>
+            node.versionedNode.oneofKind === 'v1' ? node.versionedNode.v1.nodeType.oneofKind : undefined
+          );
+          assert.ok(
+            kinds.every((kind) => kind !== undefined),
+            'a node decoded without a node type'
+          );
+          assert.ok(kinds.includes('queryByKey'), 'expected a QueryByKey node');
+          assert.ok(Buffer.from(PreparedTransaction.toBinary(decoded)).equals(bytes));
+        });
+      }
+
+      it('does not hash the V3 capture as V2', async function () {
+        const capture = captures['create-lock'];
+        const v2Hash = await utils
+          .computeHashFromPrepareSubmissionResponse(capture.preparedTransactionBase64)
+          .catch((e: Error) => e.message);
+        assert.notStrictEqual(v2Hash, capture.preparedTransactionHashBase64);
+      });
+
+      it('rejects an unsupported hashing scheme version before encoding V3 nodes', async function () {
+        const capture = captures['create-lock'];
+        await assert.rejects(
+          utils.computeHashFromPrepareSubmissionResponse(
+            capture.preparedTransactionBase64,
+            'HASHING_SCHEME_VERSION_V4'
+          ),
+          /unsupported hashing scheme version/
+        );
+      });
     });
 
     it('should reject an unsupported hashing scheme version', async function () {

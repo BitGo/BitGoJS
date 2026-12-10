@@ -2,6 +2,12 @@
 // TODO: https://bitgoinc.atlassian.net/browse/COIN-6016
 const PREPARED_TRANSACTION_HASH_PURPOSE = Uint8Array.from([0x00, 0x00, 0x00, 0x30]);
 const NODE_ENCODING_VERSION = Uint8Array.from([0x01]);
+const METADATA_ENCODING_VERSION = Uint8Array.from([0x01]);
+const NO_VERSION_PREFIX = new Uint8Array(0);
+const HASHING_SCHEME_VERSION_V3 = 'HASHING_SCHEME_VERSION_V3';
+// V3 drops the node and metadata encoding version prefixes that V2 puts in front of each encoding.
+const nodeEncodingVersion = (v3) => (v3 ? NO_VERSION_PREFIX : NODE_ENCODING_VERSION);
+const metadataEncodingVersion = (v3) => (v3 ? NO_VERSION_PREFIX : METADATA_ENCODING_VERSION);
 async function sha256(message) {
   const msg = typeof message === 'string' ? new TextEncoder().encode(message) : message;
   return crypto.subtle.digest('SHA-256', new Uint8Array(msg)).then((hash) => new Uint8Array(hash));
@@ -94,9 +100,9 @@ async function encodeIdentifier(identifier) {
     await encodeRepeated(identifier.entityName.split('.'), encodeString)
   );
 }
-async function encodeMetadata(metadata) {
+async function encodeMetadata(metadata, v3) {
   return mkByteArray(
-    Uint8Array.from([0x01]),
+    metadataEncodingVersion(v3),
     await encodeRepeated(metadata.submitterInfo?.actAs, encodeString),
     await encodeString(metadata.submitterInfo?.commandId),
     await encodeString(metadata.transactionUuid),
@@ -105,13 +111,14 @@ async function encodeMetadata(metadata) {
     await encodeProtoOptional(metadata, 'minLedgerEffectiveTime', metadata.minLedgerEffectiveTime, encodeInt64),
     await encodeProtoOptional(metadata, 'maxLedgerEffectiveTime', metadata.maxLedgerEffectiveTime, encodeInt64),
     await encodeInt64(metadata.preparationTime),
-    await encodeRepeated(metadata.inputContracts, encodeInputContract)
+    await encodeRepeated(metadata.inputContracts, (contract) => encodeInputContract(contract, v3)),
+    ...(v3 ? [await encodeProtoOptional(metadata, 'maxRecordTime', metadata.maxRecordTime, encodeInt64)] : [])
   );
 }
-async function encodeCreateNode(create, nodeId, nodeSeeds) {
+async function encodeCreateNode(create, nodeId, nodeSeeds, v3) {
   return create
     ? mkByteArray(
-        NODE_ENCODING_VERSION,
+        nodeEncodingVersion(v3),
         await encodeString(create.lfVersion),
         0 /** Create node tag */,
         await encodeOptional(findSeed(nodeId, nodeSeeds), encodeHash),
@@ -120,13 +127,14 @@ async function encodeCreateNode(create, nodeId, nodeSeeds) {
         await encodeIdentifier(create.templateId),
         await encodeValue(create.argument),
         await encodeRepeated(create.signatories, encodeString),
-        await encodeRepeated(create.stakeholders, encodeString)
+        await encodeRepeated(create.stakeholders, encodeString),
+        ...(v3 ? [await encodeProtoOptional(create, 'key', create.key, encodeKeyWithMaintainers)] : [])
       )
     : mkByteArray();
 }
-async function encodeExerciseNode(exercise, nodeId, nodesDict, nodeSeeds) {
+async function encodeExerciseNode(exercise, nodeId, nodesDict, nodeSeeds, v3) {
   return mkByteArray(
-    NODE_ENCODING_VERSION,
+    nodeEncodingVersion(v3),
     await encodeString(exercise.lfVersion),
     1 /** Exercise node tag */,
     await encodeHash(findSeed(nodeId, nodeSeeds)),
@@ -142,12 +150,13 @@ async function encodeExerciseNode(exercise, nodeId, nodesDict, nodeSeeds) {
     await encodeBool(exercise.consuming),
     await encodeProtoOptional(exercise, 'exerciseResult', exercise.exerciseResult, encodeValue),
     await encodeRepeated(exercise.choiceObservers, encodeString),
-    await encodeRepeated(exercise.children, encodeNodeId(nodesDict, nodeSeeds))
+    ...(v3 ? await encodeV3KeyFields(exercise) : []),
+    await encodeRepeated(exercise.children, encodeNodeId(nodesDict, nodeSeeds, v3))
   );
 }
-async function encodeFetchNode(fetch) {
+async function encodeFetchNode(fetch, v3) {
   return mkByteArray(
-    NODE_ENCODING_VERSION,
+    nodeEncodingVersion(v3),
     await encodeString(fetch.lfVersion),
     2 /** Fetch node tag */,
     await encodeHexString(fetch.contractId),
@@ -156,21 +165,49 @@ async function encodeFetchNode(fetch) {
     await encodeRepeated(fetch.signatories, encodeString),
     await encodeRepeated(fetch.stakeholders, encodeString),
     await encodeProtoOptional(fetch, 'interfaceId', fetch.interfaceId, encodeIdentifier),
-    await encodeRepeated(fetch.actingParties, encodeString)
+    await encodeRepeated(fetch.actingParties, encodeString),
+    ...(v3 ? await encodeV3KeyFields(fetch) : [])
   );
 }
-async function encodeRollbackNode(rollback, nodesDict, nodeSeeds) {
+async function encodeRollbackNode(rollback, nodesDict, nodeSeeds, v3) {
   return mkByteArray(
-    NODE_ENCODING_VERSION,
+    nodeEncodingVersion(v3),
     3 /** Rollback node tag */,
-    await encodeRepeated(rollback.children, encodeNodeId(nodesDict, nodeSeeds))
+    await encodeRepeated(rollback.children, encodeNodeId(nodesDict, nodeSeeds, v3))
   );
 }
-async function encodeInputContract(contract) {
+async function encodeV3KeyFields(node) {
+  return [await encodeBool(node.byKey), await encodeProtoOptional(node, 'key', node.key, encodeKeyWithMaintainers)];
+}
+async function encodeKeyWithMaintainers(keyWithMaintainers) {
+  if (!keyWithMaintainers?.key) {
+    throw new Error('Missing GlobalKey in GlobalKeyWithMaintainers');
+  }
+  return mkByteArray(
+    await encodeString(keyWithMaintainers.key.packageName),
+    await encodeIdentifier(keyWithMaintainers.key.templateId),
+    await encodeValue(keyWithMaintainers.key.key),
+    await encodeHash(keyWithMaintainers.key.hash),
+    await encodeRepeated(keyWithMaintainers.maintainers, encodeString)
+  );
+}
+// QueryByKey nodes only exist from hashing scheme V3, so the node encoding has no version prefix.
+async function encodeQueryByKeyNode(queryByKey) {
+  return mkByteArray(
+    await encodeString(queryByKey.lfVersion),
+    4 /** QueryByKey node tag */,
+    await encodeString(queryByKey.packageName),
+    await encodeIdentifier(queryByKey.templateId),
+    await encodeBool(queryByKey.exhaustive),
+    await encodeKeyWithMaintainers(queryByKey.key),
+    await encodeRepeated(queryByKey.result, encodeHexString)
+  );
+}
+async function encodeInputContract(contract, v3) {
   if (contract.contract.oneofKind === 'v1')
     return mkByteArray(
       await encodeInt64(contract.createdAt),
-      await sha256(await encodeCreateNode(contract.contract.v1, 'unused_node_id', []))
+      await sha256(await encodeCreateNode(contract.contract.v1, 'unused_node_id', [], v3))
     );
   else throw new Error('Unsupported contract version');
 }
@@ -236,26 +273,28 @@ async function encodeRecordField(field) {
 async function encodeGenMapEntry(entry) {
   return mkByteArray(await encodeValue(entry.key), await encodeValue(entry.value));
 }
-function encodeNodeId(nodesDict, nodeSeeds) {
+function encodeNodeId(nodesDict, nodeSeeds, v3) {
   return async (nodeId) => {
     const node = nodesDict[nodeId];
     if (!node) {
       throw new Error(`Node with ID ${nodeId} not found in transaction`);
     }
-    const encodedNode = await encodeNode(node, nodesDict, nodeSeeds);
+    const encodedNode = await encodeNode(node, nodesDict, nodeSeeds, v3);
     return sha256(encodedNode);
   };
 }
-async function encodeNode(node, nodesDict, nodeSeeds) {
+async function encodeNode(node, nodesDict, nodeSeeds, v3) {
   if (node.versionedNode.oneofKind === 'v1') {
     if (node.versionedNode.v1.nodeType.oneofKind === 'create') {
-      return encodeCreateNode(node.versionedNode.v1.nodeType.create, node.nodeId, nodeSeeds);
+      return encodeCreateNode(node.versionedNode.v1.nodeType.create, node.nodeId, nodeSeeds, v3);
     } else if (node.versionedNode.v1.nodeType.oneofKind === 'exercise') {
-      return encodeExerciseNode(node.versionedNode.v1.nodeType.exercise, node.nodeId, nodesDict, nodeSeeds);
+      return encodeExerciseNode(node.versionedNode.v1.nodeType.exercise, node.nodeId, nodesDict, nodeSeeds, v3);
     } else if (node.versionedNode.v1.nodeType.oneofKind === 'fetch') {
-      return encodeFetchNode(node.versionedNode.v1.nodeType.fetch);
+      return encodeFetchNode(node.versionedNode.v1.nodeType.fetch, v3);
     } else if (node.versionedNode.v1.nodeType.oneofKind === 'rollback') {
-      return encodeRollbackNode(node.versionedNode.v1.nodeType.rollback, nodesDict, nodeSeeds);
+      return encodeRollbackNode(node.versionedNode.v1.nodeType.rollback, nodesDict, nodeSeeds, v3);
+    } else if (v3 && node.versionedNode.v1.nodeType.oneofKind === 'queryByKey') {
+      return encodeQueryByKeyNode(node.versionedNode.v1.nodeType.queryByKey);
     }
     throw new Error('Unsupported node type');
   } else {
@@ -270,19 +309,19 @@ function createNodesDict(preparedTransaction) {
   }
   return nodesDict;
 }
-async function encodeTransaction(transaction, nodesDict, nodeSeeds) {
+async function encodeTransaction(transaction, nodesDict, nodeSeeds, v3) {
   return mkByteArray(
     await encodeString(transaction.version),
-    await encodeRepeated(transaction.roots, encodeNodeId(nodesDict, nodeSeeds))
+    await encodeRepeated(transaction.roots, encodeNodeId(nodesDict, nodeSeeds, v3))
   );
 }
-async function hashTransaction(transaction, nodesDict) {
-  const encodedTransaction = await encodeTransaction(transaction, nodesDict, transaction.nodeSeeds);
+async function hashTransaction(transaction, nodesDict, v3) {
+  const encodedTransaction = await encodeTransaction(transaction, nodesDict, transaction.nodeSeeds, v3);
   const hash = await sha256(await mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, encodedTransaction));
   return hash;
 }
-async function hashMetadata(metadata) {
-  const hash = await sha256(await mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, await encodeMetadata(metadata)));
+async function hashMetadata(metadata, v3) {
+  const hash = await sha256(await mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, await encodeMetadata(metadata, v3)));
   return hash;
 }
 /**
@@ -304,15 +343,12 @@ function schemeVersionByte(hashingSchemeVersion) {
   }
 }
 async function encodePreparedTransaction(preparedTransaction, hashingSchemeVersion) {
+  const versionByte = schemeVersionByte(hashingSchemeVersion);
+  const v3 = hashingSchemeVersion === HASHING_SCHEME_VERSION_V3;
   const nodesDict = createNodesDict(preparedTransaction);
-  const transactionHash = await hashTransaction(preparedTransaction.transaction, nodesDict);
-  const metadataHash = await hashMetadata(preparedTransaction.metadata);
-  return mkByteArray(
-    PREPARED_TRANSACTION_HASH_PURPOSE,
-    schemeVersionByte(hashingSchemeVersion),
-    transactionHash,
-    metadataHash
-  );
+  const transactionHash = await hashTransaction(preparedTransaction.transaction, nodesDict, v3);
+  const metadataHash = await hashMetadata(preparedTransaction.metadata, v3);
+  return mkByteArray(PREPARED_TRANSACTION_HASH_PURPOSE, versionByte, transactionHash, metadataHash);
 }
 async function computePreparedTransaction(preparedTransaction, hashingSchemeVersion) {
   return sha256(await encodePreparedTransaction(preparedTransaction, hashingSchemeVersion));

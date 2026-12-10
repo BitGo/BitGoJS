@@ -38,7 +38,7 @@ describe('Canton CIP-0127 create-lock intent population', function () {
   });
 
   it('omits merge when it is not set', function () {
-    const intent = populate({ lockKind: 'fa-lock', lockSubject: 'fa::1220', amount: '100000000000' });
+    const intent = populate({ lockKind: 'fa-lock', lockSubject: 'fa::1220', amount: '10000' });
     assert.strictEqual('merge' in intent, false);
   });
 
@@ -50,13 +50,13 @@ describe('Canton CIP-0127 create-lock intent population', function () {
       cantonGovernanceLockUnlockParams: {
         lockKind: 'sv-lock',
         lockSubject: 'Example-SV-1',
-        unlockAmount: '50000000000',
+        unlockAmount: '5000',
         vestingStartTime: '2026-12-02T00:00:00.000Z',
       },
     } as unknown as PrebuildTransactionWithIntentOptions);
     assert.strictEqual(intent.lockKind, 'sv-lock');
     assert.strictEqual(intent.lockSubject, 'Example-SV-1');
-    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual(intent.unlockAmount, '5000');
     assert.strictEqual(intent.vestingStartTime, '2026-12-02T00:00:00.000Z');
     assert.strictEqual('amount' in intent, false);
     assert.strictEqual('merge' in intent, false);
@@ -70,11 +70,11 @@ describe('Canton CIP-0127 create-lock intent population', function () {
       cantonGovernanceLockProvisionalUnlockParams: {
         lockKind: 'provisional-fa-lock',
         lockSubject: 'fa::1220',
-        unlockAmount: '50000000000',
+        unlockAmount: '5000',
       },
     } as unknown as PrebuildTransactionWithIntentOptions);
     assert.strictEqual(intent.lockKind, 'provisional-fa-lock');
-    assert.strictEqual(intent.unlockAmount, '50000000000');
+    assert.strictEqual(intent.unlockAmount, '5000');
     assert.strictEqual('vestingStartTime' in intent, false);
     assert.strictEqual('amount' in intent, false);
   });
