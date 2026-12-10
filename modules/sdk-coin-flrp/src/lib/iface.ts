@@ -101,7 +101,13 @@ export interface FlrpStakingOptions {
   nodeID: string;
   amount: string | number;
   durationSeconds: string | number;
-  rewardAddress: string;
+  /**
+   * Reward owner; optional. Wallet Platform accepts stake builds without one (the SDK
+   * builder then defaults the rewards owner), and the persisted staking intent carries
+   * one only when the staking request declared it. verifyTransaction binds the on-chain
+   * rewards owner exactly when this is present.
+   */
+  rewardAddress?: string;
 }
 
 export interface FlrpTransactionParams extends TransactionParams {

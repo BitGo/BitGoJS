@@ -4,6 +4,7 @@ import {
   type ITransactionRecipient,
   KeychainsTriplet,
   ParsedTransaction,
+  StakingOptions,
   TransactionParams,
   type UnifiedRecipientPreference,
 } from '../../baseCoin';
@@ -537,6 +538,13 @@ export interface PopulatedIntentForTypedDataSigning extends PopulatedIntentBase 
 
 export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   stakingRequestId?: string;
+  /**
+   * Staking parameters persisted by Wallet Platform under the intent for staking
+   * transactions (FLRP stake intents: nodeID/amount/durationSeconds, optional
+   * rewardAddress). Surfaced into txParams.stakingOptions by resolveEffectiveTxParams
+   * on signing paths that carry no caller txParams (CECHO-2904).
+   */
+  stakingOptions?: StakingOptions;
   recipients?: IntentRecipient[];
   /**
    * How a Zcash Unified Address recipient resolves ('shielded' or 'transparent').

@@ -39,7 +39,9 @@ import {
 } from './lib/iface';
 import utils from './lib/utils';
 import BigNumber from 'bignumber.js';
-import { isValidAddress as isValidEthAddress } from 'ethereumjs-util';
+import { isValidAddress as isValidEthAddress, keccak256 } from 'ethereumjs-util';
+import { createHash } from 'crypto';
+import { ecc } from '@bitgo/secp256k1';
 import { pvm as FlarePvm, Common as FlareCommon, pvmSerial, UnsignedTx, TransferOutput } from '@flarenetwork/flarejs';
 
 // P-chain dynamic-fee protocol constants (Flare fee weights, order: bandwidth, dbRead,
@@ -208,16 +210,19 @@ export class Flrp extends BaseCoin {
         break;
       case TransactionType.AddPermissionlessDelegator:
         if (params.txParams.stakingOptions) {
-          this.validateDelegationTx(params.txParams, explainedTx);
-          this.validateDelegationOwners(tx, params);
+          this.validateDelegationTx(params.txParams, explainedTx, tx);
+          await this.validateDelegationOwners(tx, params);
         } else {
           // MPC staking-service flow (CECHO-2715): txRequests are created by
-          // staking-service with no buildParams, so the nodeID/amount/reward intent
-          // never reaches the client — previously this skipped validation entirely.
-          // The wallet-anchored ownership checks (stake and change owners) MUST still
-          // run, failing closed when no wallet anchor is available. Residual: with no
-          // staking intent, nodeID/rewards/amount remain unbound — tracked as
-          // CECHO-2904 (supply staking intent through the signing path).
+          // staking-service with no buildParams, so txParams arrives via
+          // resolveEffectiveTxParams from the persisted intent. Since CECHO-2904 that
+          // resolver surfaces intent.stakingOptions (nodeID/amount/durationSeconds,
+          // rewardAddress when declared) into txParams, so the intent branch above binds
+          // them. This wallet-anchored fallback remains only for txRequests whose
+          // persisted intent carries no usable stakingOptions (legacy requests) and for
+          // direct callers: the stake/change ownership checks still run, failing closed
+          // when no wallet anchor is available. Residual: nodeID/rewards/amount stay
+          // unbound on this path.
           const walletAnchor = params.wallet?.coinSpecific()?.rootAddress || params.wallet?.receiveAddress();
           this.validateDelegationWalletOwnership(tx, walletAnchor);
         }
@@ -635,17 +640,32 @@ export class Flrp extends BaseCoin {
 
   /**
    * Validate AddPermissionlessDelegator transaction parameters.
-   * Validates both expected txParams and the parsed explainedTx for consistency.
+   * Binds the requested nodeID, stake amount, and lock period to the parsed
+   * transaction: the validator nodeId must equal the requested nodeID, the staked
+   * weight (exposed as explainedTx.outputAmount) must equal the requested amount,
+   * and the on-chain staking window (endTime − startTime) must equal the requested
+   * durationSeconds exactly — Wallet Platform builds delegations with
+   * endTime = startTime + durationSeconds (the +1h start buffer shifts the window
+   * but cancels in the difference), so no tolerance is needed. Every binding fails
+   * closed when the parsed tx exposes nothing to compare against. The rewards-owner
+   * binding lives in validateDelegationOwners (rewardAddress is an optional field of
+   * the persisted staking intent — Wallet Platform accepts stake builds without one
+   * — so its presence is checked there, not here).
    *
    * @param {FlrpTransactionParams} txParams - Expected transaction parameters
    * @param {FlrpLib.TransactionExplanation} explainedTx - Parsed transaction explanation
+   * @param {FlrpLib.Transaction} tx - Parsed delegation transaction (start/end window source)
    */
-  validateDelegationTx(txParams: FlrpTransactionParams, explainedTx: FlrpLib.TransactionExplanation): void {
+  validateDelegationTx(
+    txParams: FlrpTransactionParams,
+    explainedTx: FlrpLib.TransactionExplanation,
+    tx: FlrpLib.Transaction
+  ): void {
     if (!txParams.stakingOptions) {
       throw new Error('Delegation transaction requires stakingOptions');
     }
 
-    const { nodeID, amount, durationSeconds, rewardAddress } = txParams.stakingOptions;
+    const { nodeID, amount, durationSeconds } = txParams.stakingOptions;
 
     if (!nodeID) {
       throw new Error('Delegation transaction requires nodeID');
@@ -659,8 +679,11 @@ export class Flrp extends BaseCoin {
       throw new Error('Delegation transaction requires durationSeconds');
     }
 
-    if (!rewardAddress) {
-      throw new Error('Delegation transaction requires rewardAddress');
+    let declaredDuration: bigint;
+    try {
+      declaredDuration = BigInt(durationSeconds);
+    } catch {
+      throw new Error(`Invalid stakingOptions.durationSeconds '${durationSeconds}': not an integer second count`);
     }
 
     // Validate nodeID format using utility method
@@ -679,14 +702,32 @@ export class Flrp extends BaseCoin {
       throw new Error(`Delegation nodeID mismatch: expected ${nodeID}, transaction delegates to ${txNodeId}`);
     }
 
-    // Validate that the parsed transaction's output amount matches the expected staking amount
-    // The outputAmount in explainedTx represents the total stake amount in the transaction
-    if (explainedTx.outputAmount) {
-      const expectedAmount = new BigNumber(amount);
-      const actualAmount = new BigNumber(explainedTx.outputAmount);
-      if (!expectedAmount.isEqualTo(actualAmount)) {
-        throw new Error(`Delegation amount mismatch: expected ${amount}, transaction has ${explainedTx.outputAmount}`);
-      }
+    // Bind the stake amount: the parsed transaction's total output amount is the
+    // validator weight for a delegation (transaction.ts outputs getter), so it must
+    // equal the requested amount. Fail closed when the parsed tx exposes no amount,
+    // mirroring the nodeId guard — an absent amount must skip nothing (CECHO-2904 review).
+    if (!explainedTx.outputAmount) {
+      throw new Error('Delegation transaction does not expose an output amount; refusing to verify');
+    }
+    const expectedAmount = new BigNumber(amount);
+    const actualAmount = new BigNumber(explainedTx.outputAmount);
+    if (!expectedAmount.isEqualTo(actualAmount)) {
+      throw new Error(`Delegation amount mismatch: expected ${amount}, transaction has ${explainedTx.outputAmount}`);
+    }
+
+    // Bind the lock period: the parsed transaction's on-chain staking window
+    // (endTime − startTime) must equal the requested durationSeconds exactly. A
+    // compromised platform keeping the nodeID and amount while changing the lock
+    // period must fail (CECHO-2904 review). Wallet Platform computes
+    // endTime = startTime + durationSeconds (the +DELEGATOR_PERIOD_BUFFER_SEC start
+    // buffer shifts the window but cancels in the difference) and the SDK builder
+    // passes the times through verbatim, so an exact comparison needs no tolerance.
+    const validator = this.getDelegatorTx(tx).subnetValidator.validator;
+    const onChainDuration = validator.endTime.value() - validator.startTime.value();
+    if (onChainDuration !== declaredDuration) {
+      throw new Error(
+        `Delegation duration mismatch: expected ${durationSeconds}s, transaction locks for ${onChainDuration}s`
+      );
     }
   }
 
@@ -797,30 +838,31 @@ export class Flrp extends BaseCoin {
   }
 
   /**
-   * Bind the delegation's stake and reward ownership (review hardening for CECHO-2717):
-   * a compromised platform can serve a delegation to the right node for the right
-   * amount while returning the stake to an attacker owner set or paying rewards to an
-   * attacker address. The stake owner set is bound to the wallet's own addresses when
-   * an anchor is available, and the delegator rewards owner must equal the requested
-   * stakingOptions.rewardAddress (P-/C- prefix-insensitive). Fails closed when the
-   * parsed transaction exposes no stake outputs or no rewards owner.
+   * Bind the delegation's stake and reward ownership (review hardening for CECHO-2717,
+   * intent surfacing for CECHO-2904): a compromised platform can serve a delegation to
+   * the right node for the right amount while returning the stake to an attacker owner
+   * set or paying rewards to an attacker address. The stake owner set is bound to the
+   * wallet's own addresses (subset containment; see validateDelegationWalletOwnership),
+   * and the delegator rewards owner is bound as follows:
+   *   - a declared stakingOptions.rewardAddress must match the on-chain rewards owner
+   *     by decoded address bytes (P-/C-bech32, 0x-hex and raw-hex forms all match);
+   *   - with NO declared rewardAddress, the on-chain rewards owner must be derived from
+   *     the wallet's own key material (see deriveWalletRewardOwnersFromKeychains) —
+   *     the platform decides whether rewardAddress reaches the intent, so leaving the
+   *     rewards owner unbound would let a compromised platform pay rewards anywhere.
+   *     Fails closed when the keychain-derived set is unavailable.
+   * Fails closed when the parsed transaction exposes no stake outputs or no single
+   * rewards owner.
    *
    * @param {FlrpLib.Transaction} tx parsed delegation transaction
    * @param {FlrpVerifyTransactionOptions} params verification params carrying intent and wallet
    */
-  validateDelegationOwners(tx: FlrpLib.Transaction, params: FlrpVerifyTransactionOptions): void {
+  async validateDelegationOwners(tx: FlrpLib.Transaction, params: FlrpVerifyTransactionOptions): Promise<void> {
     const rewardAddress = params.txParams.stakingOptions?.rewardAddress;
-    if (!rewardAddress) {
-      throw new Error('Delegation transaction requires stakingOptions.rewardAddress');
-    }
     const walletAnchor = params.wallet?.coinSpecific()?.rootAddress || params.wallet?.receiveAddress();
     this.validateDelegationWalletOwnership(tx, walletAnchor);
 
     const pvmDelegatorTx = this.getDelegatorTx(tx);
-
-    // Compare rewards owners by decoded address bytes so every accepted form of
-    // stakingOptions.rewardAddress matches: bech32 P-/C- prefixed forms and 0x-prefixed
-    // or raw hex (parseAddress decodes all of them).
     const rewardsOwner = pvmDelegatorTx.getDelegatorRewardsOwner();
     if (rewardsOwner.addrs.length !== 1) {
       throw new Error(
@@ -828,19 +870,108 @@ export class Flrp extends BaseCoin {
       );
     }
     const onChainRewardBytes = Buffer.from(rewardsOwner.addrs[0].toBytes());
-    let expectedRewardBytes: Buffer;
-    try {
-      expectedRewardBytes = utils.parseAddress(rewardAddress);
-    } catch (error) {
-      throw new Error(`Invalid stakingOptions.rewardAddress '${rewardAddress}': ${(error as Error).message}`);
+
+    if (rewardAddress) {
+      // Compare rewards owners by decoded address bytes so every accepted form of
+      // stakingOptions.rewardAddress matches: bech32 P-/C- prefixed forms and 0x-prefixed
+      // or raw hex (parseAddress decodes all of them).
+      let expectedRewardBytes: Buffer;
+      try {
+        expectedRewardBytes = utils.parseAddress(rewardAddress);
+      } catch (error) {
+        throw new Error(`Invalid stakingOptions.rewardAddress '${rewardAddress}': ${(error as Error).message}`);
+      }
+      if (!onChainRewardBytes.equals(expectedRewardBytes)) {
+        throw new Error(
+          `Delegation rewards owner 0x${onChainRewardBytes.toString(
+            'hex'
+          )} does not match the requested rewardAddress ${rewardAddress}`
+        );
+      }
+      return;
     }
-    if (!onChainRewardBytes.equals(expectedRewardBytes)) {
+
+    // CECHO-2904 review: no rewardAddress declared. The rewards owner must still be
+    // provably derived from the wallet's USER key: Wallet Platform's undeclared fallback
+    // pays keccak-derived rewards to the user key (coinSpecific.rewardAddress, bgms
+    // coins/flrp/flrp.ts:895/:1142) and the SDK builder's default pays the user's
+    // P-chain address (_fromAddresses[0], permissionlessDelegatorTxBuilder.ts:364-367),
+    // so only the user key's derivations are honest undeclared recipients. Fail closed
+    // when they cannot be derived: an undeclared rewards owner that is not provably
+    // user-key-derived must not verify.
+    const walletRewardOwners = await this.deriveWalletRewardOwnersFromKeychains(params.wallet);
+    if (walletRewardOwners.size === 0) {
       throw new Error(
-        `Delegation rewards owner 0x${onChainRewardBytes.toString(
-          'hex'
-        )} does not match the requested rewardAddress ${rewardAddress}`
+        'Unable to verify delegation rewards: no stakingOptions.rewardAddress declared and the wallet owner set could not be derived from keychains'
       );
     }
+    const onChainRewardHex = onChainRewardBytes.toString('hex');
+    if (!walletRewardOwners.has(onChainRewardHex)) {
+      throw new Error(
+        `Delegation rewards owner 0x${onChainRewardHex} is not derived from the wallet's keys (no stakingOptions.rewardAddress declared)`
+      );
+    }
+  }
+
+  /**
+   * Derive the addresses the wallet's USER key can legitimately receive delegation
+   * rewards at, as lowercase 20-byte hex: the user keychain's P-chain address hash
+   * (ripemd160(sha256(pub)), the bech32 payload of KeyPair.getAddress — the SDK
+   * builder's default rewards-owner form) and its keccak-derived EVM reward-address
+   * hash (keccak256(uncompressed pub)[12:], the derivation Wallet Platform uses for
+   * coinSpecific.rewardAddress via deriveEvmRewardAddress, bgms coins/flrp/flrp.ts:130
+   * — the fallback the staking flow passes to the builder when the intent declares no
+   * rewardAddress).
+   *
+   * Only the USER keychain (keyIds()[0] — wallet.keys is [user, backup, bitgo] by
+   * construction, wallets.ts createWallet order) is derived: the backup and BitGo
+   * from the user key, and the platform controls the BitGo key alone — deriving their
+   * addresses too would let a compromised platform pay undeclared rewards to an
+   * address it controls (CECHO-2904 review #5). TSS wallets are unaffected: their
+   * single common key IS the leading keychain. The keychain public key comes from the
+   * same client-trusted source as deriveWalletOwnerSetFromKeychains — plain `pub`, or
+   * `commonKeychain` for TSS keychains. Empty — callers must fail closed — when the
+   * user keychain is missing, exposes no public key, or is not actually the user's
+   * (a keychain record whose source marks it as the backup or BitGo key means the
+   * wallet's key list is misconfigured; nothing is accepted).
+   *
+   * @param {IWallet} wallet the wallet whose user keychain defines the reward owners
+   * @returns the set of acceptable reward-owner 20-byte hex strings
+   */
+  private async deriveWalletRewardOwnersFromKeychains(wallet: IWallet | undefined): Promise<Set<string>> {
+    if (!wallet) {
+      return new Set();
+    }
+    const keyIds = wallet.keyIds();
+    const userKeyId = keyIds[0];
+    if (!userKeyId) {
+      return new Set();
+    }
+    const keychain = await wallet.baseCoin.keychains().get({ id: userKeyId });
+    if (keychain.source === 'backup' || keychain.source === 'bitgo') {
+      return new Set();
+    }
+    const pub =
+      typeof keychain.pub === 'string'
+        ? keychain.pub
+        : typeof keychain.commonKeychain === 'string'
+        ? // A TSS commonKeychain is the 33-byte compressed public key followed by the
+          // 32-byte chain code (130 hex chars) — NOT a bare public key. Extract the
+          // public key exactly as sdk-core's EcdsaUtils does (same extraction as
+          // deriveWalletOwnerSetFromKeychains).
+          EcdsaUtils.getPublicKeyFromCommonKeychain(keychain.commonKeychain)
+        : undefined;
+    if (typeof pub !== 'string') {
+      return new Set();
+    }
+    const pubBytes = Buffer.from(pub, 'hex');
+    const rewardOwners = new Set<string>();
+    const pChainHash = createHash('ripemd160').update(createHash('sha256').update(pubBytes).digest()).digest();
+    rewardOwners.add(pChainHash.toString('hex'));
+    const uncompressed = Buffer.from(ecc.pointCompress(pubBytes, false));
+    const evmRewardHash = keccak256(uncompressed.subarray(1)).subarray(12);
+    rewardOwners.add(evmRewardHash.toString('hex'));
+    return rewardOwners;
   }
 
   private getBuilder(): FlrpLib.TransactionBuilderFactory {

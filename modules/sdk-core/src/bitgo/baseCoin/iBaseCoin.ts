@@ -323,6 +323,29 @@ export interface TransactionParams {
    * still sends to a wallet address (e.g. the `fillNonce` self-send). The signed `to` must match it.
    */
   receiveAddress?: string;
+  /**
+   * Staking parameters the caller — or the persisted staking intent — declared for the transaction.
+   * Surfaced from `intent.stakingOptions` on no-txParams signing paths by resolveEffectiveTxParams
+   * (CECHO-2904) so staking-capable coin verifiers can bind the declared stake: Flrp.verifyTransaction
+   * binds nodeID, amount and durationSeconds, and the rewards owner when rewardAddress is declared,
+   * for AddPermissionlessDelegator. `rewardAddress` is optional — Wallet Platform accepts staking
+   * builds without one (the coin builder then defaults rewards), so verifiers must not assume it.
+   */
+  stakingOptions?: StakingOptions;
+}
+
+/**
+ * Declared staking parameters for a staking-type transaction. Shape of the FLRP persisted
+ * staking intent today (`intent.stakingOptions`); other coins must read it defensively.
+ */
+export interface StakingOptions {
+  /** Validator node the stake is delegated to (FLRP: `NodeID-...`). */
+  nodeID: string;
+  /** Stake amount in base units. */
+  amount: string | number;
+  /** Delegation duration in seconds (FLRP; absent on other coins' staking shapes). */
+  durationSeconds?: string | number;
+  rewardAddress?: string;
 }
 
 export interface AddressVerificationData {
