@@ -1560,6 +1560,14 @@ describe('Bulk Transaction Features', () => {
       }
     });
   });
+
+  it('pearl and tpearl should have cold bulk transaction feature', () => {
+    const targetCoins = ['pearl', 'tpearl'];
+    targetCoins.forEach((coinName) => {
+      const coin = coins.get(coinName);
+      coin.features.includes(CoinFeature.COLD_BULK_TRANSACTION).should.eql(true);
+    });
+  });
 });
 
 describe('ERC20 Bulk Transaction Feature', () => {
