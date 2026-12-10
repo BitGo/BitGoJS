@@ -2482,6 +2482,13 @@ export const ofcCoins = [
     0,
     UnderlyingAsset['xrp:aus']
   ), // CSHLD-2301
+  ofcXrpToken(
+    '07d84a39-b714-43a5-b8ee-e7520de4a376',
+    'ofcxrp:agb',
+    'Aviva Investors Sterling Liquidity Fund',
+    0,
+    UnderlyingAsset['xrp:agb']
+  ), // CHALO-2401
   tofcXrpToken('0c22d8ef-4c27-4088-bd3d-eb76484d5edf', 'ofctxrp:xsgd', 'XSGB', 15, UnderlyingAsset['txrp:xsgd']),
   ofcArbethErc20(
     'df2296e6-366e-4707-bab0-bf16ce592601',
