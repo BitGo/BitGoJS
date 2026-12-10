@@ -2,7 +2,7 @@
  * @prettier
  */
 
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import {
   AccountInfo,
   Connection,
@@ -1086,6 +1086,78 @@ export class Sol extends BaseCoin {
     }
   }
 
+  /**
+   * For a confidential-transfer token enablement, returns the address that owns the token accounts being created, or
+   * undefined when it cannot be bound to the intent. Undefined never fails verification by itself: the caller then
+   * applies the usual wallet-root fee payer rule.
+   *
+   * The owner is the single address named by the intent (`enableTokens[].address`, or the intent recipients that the
+   * signing step passes when `enableTokens` is absent). It is returned only when every ATA creation in the
+   * transaction is owned by that address, creates exactly the ATA derived for it, and names the token the intent
+   * asked for.
+   *
+   * Who pays is deliberately not tied to one party, so the check holds whichever way wallet-platform funds the setup:
+   * every ATA creation must be paid by the transaction's own fee payer, and that fee payer must be the owner (the
+   * owner funds its own setup), the wallet root (the root funds it, as for a regular token enablement) or the wallet's
+   * enterprise fee address (a sponsored setup). A fee payer outside that set makes the owner unverified.
+   */
+  private async getVerifiedCtEnablementOwner(
+    transaction: Transaction,
+    explainedTx: TransactionExplanation,
+    txParams: SolVerifyTransactionOptions['txParams'],
+    walletRootAddress: string | undefined,
+    walletFeeAddress: string | undefined
+  ): Promise<string | undefined> {
+    const enableTokens = txParams.enableTokens ?? [];
+    const intentEntries = enableTokens.length
+      ? enableTokens.map((t) => ({ address: t.address, tokenName: t.name }))
+      : (txParams.recipients ?? []).map((r) => ({ address: r.address, tokenName: r.tokenName }));
+    const owners = new Set(intentEntries.map((entry) => entry.address));
+    if (owners.size !== 1) {
+      return undefined;
+    }
+    const [owner] = [...owners];
+    if (!owner) {
+      return undefined;
+    }
+    const expectedTokenNames = new Set(intentEntries.map((entry) => entry.tokenName).filter(Boolean));
+
+    // Read the ATA creations from the raw instructions: when a transaction is parsed from bytes (as at signing) the
+    // decoded instructionsData carries no ATA details, because those only survive from the builder's metadata.
+    const ataInstructions = transaction.solTransaction.instructions.filter(
+      (ix) => ix.programId.toString() === ASSOCIATED_TOKEN_PROGRAM_ID.toString()
+    );
+    if (ataInstructions.length === 0) {
+      return undefined;
+    }
+    if (expectedTokenNames.size > 0) {
+      const enabledTokenNames = (explainedTx.tokenEnablements ?? []).map((t) => t.tokenName);
+      if (enabledTokenNames.length === 0 || enabledTokenNames.some((name) => !name || !expectedTokenNames.has(name))) {
+        return undefined;
+      }
+    }
+    const feePayer = transaction.toJson().feePayer;
+    if (!feePayer || (feePayer !== owner && feePayer !== walletRootAddress && feePayer !== walletFeeAddress)) {
+      return undefined;
+    }
+    // Create ATA account order: payer, ata, owner, mint, system program, token program.
+    for (const ix of ataInstructions) {
+      const [payer, ata, ataOwner, mint, , tokenProgram] = ix.keys.map((key) => key.pubkey.toString());
+      if (!tokenProgram || payer !== feePayer || ataOwner !== owner) {
+        return undefined;
+      }
+      try {
+        const expectedAta = await getAssociatedTokenAccountAddress(mint, owner, true, tokenProgram);
+        if (expectedAta !== ata) {
+          return undefined;
+        }
+      } catch {
+        return undefined;
+      }
+    }
+    return owner;
+  }
+
   async verifyTransaction(params: SolVerifyTransactionOptions): Promise<boolean> {
     // asset name to transfer amount map
     const totalAmount: Record<string, BigNumber> = {};
@@ -1221,7 +1293,16 @@ export class Sol extends BaseCoin {
       }
     }
 
-    const isTokenEnablementTx = txParams.type === 'enabletoken';
+    // Confidential-transfer (CT) token enablement is verified as its own case so the rules of every other intent and
+    // transaction type stay untouched. At signing, txParams.type is the persisted intentType ('enableToken') and the
+    // recipients are the intent's zero-amount recipient, neither of which the generic checks below can explain.
+    const isCtEnablementTx =
+      (txParams.type === 'enabletoken' || txParams.type === 'enableToken') &&
+      explainedTx.type === TransactionType[TransactionType.ConfidentialTransfer];
+    const ctEnablementOwner = isCtEnablementTx
+      ? await this.getVerifiedCtEnablementOwner(transaction, explainedTx, txParams, walletRootAddress, walletFeeAddress)
+      : undefined;
+    const isTokenEnablementTx = txParams.type === 'enabletoken' || isCtEnablementTx;
     // users do not input recipients for consolidation requests as they are generated by the server
     // Close-ATA txs do not populate explainedTx.outputs; recipients carry ATA addresses for intent only.
     if (
@@ -1398,6 +1479,9 @@ export class Sol extends BaseCoin {
       } else if (
         !isConsolidationByTxParamsType &&
         transactionJson.feePayer !== walletRootAddress &&
+        // CT enablement: getVerifiedCtEnablementOwner has already bound the fee payer to the owner, the wallet root or
+        // the wallet's enterprise fee address, so a verified CT enablement needs no further fee payer check.
+        ctEnablementOwner === undefined &&
         !(
           walletFeeAddress !== undefined &&
           transactionJson.feePayer === walletFeeAddress &&
