@@ -126,6 +126,35 @@ function prepareExternalBackupPub(
 }
 
 /**
+ * Validates `backupKeyProvider` and returns the slots it names, in canonical order; [] without it.
+ * Unset `slots` names both multisig slots: initialize needs them before the enabled slots are known,
+ * and the server rejects a slot the safe does not enable.
+ */
+function backupKeyProviderSlots(params: CreateSafeOptions): MultisigRootKeyType[] {
+  const { backupKeyProvider, multisigRoots } = params;
+  if (backupKeyProvider === undefined) {
+    return [];
+  }
+  if (multisigRoots !== undefined) {
+    throw new Error(
+      'backupKeyProvider and multisigRoots are mutually exclusive: the backup roots are either KRS-held or caller-supplied, not both'
+    );
+  }
+  if (backupKeyProvider.provider !== 'coincover') {
+    throw new Error(`backupKeyProvider.provider must be coincover; got: ${backupKeyProvider.provider}`);
+  }
+  const slots: readonly string[] = backupKeyProvider.slots ?? MULTISIG_ROOT_SLOTS;
+  if (slots.length === 0 || slots.some((slot) => !MULTISIG_ROOT_SLOTS.some((multisigSlot) => multisigSlot === slot))) {
+    throw new Error(
+      `backupKeyProvider.slots must be a non-empty list of multisig slots (${MULTISIG_ROOT_SLOTS.join(', ')}); got: ${
+        slots.join(', ') || 'none'
+      }`
+    );
+  }
+  return MULTISIG_ROOT_SLOTS.filter((slot) => slots.includes(slot));
+}
+
+/**
  * Collection accessor for a single enterprise's safes, mirroring Wallets / Enterprises.
  * Safe routes are enterprise-scoped (/api/v2/enterprise/:eId/safes), so the accessor is
  * constructed with the enterprise id (see Enterprise.safes()).
@@ -157,6 +186,8 @@ export class Safes implements ISafes {
    *
    * With `multisigRoots`, the listed multisig slots take a caller-supplied backup root public key
    * (BYOK) instead of a locally generated backup key; they are declared to the server at initialize.
+   * With `backupKeyProvider`, the provider issues those slots' backup roots instead; unset `slots`
+   * names both multisig slots.
    *
    * If a key ceremony fails, `createSafeKeys` archives the safe before throwing, so a failed run
    * leaves no half-created safe behind — create a new safe and retry.
@@ -164,15 +195,19 @@ export class Safes implements ISafes {
    */
   async generateSafe(params: CreateSafeOptions): Promise<SafeCreationResult> {
     // Validate before initialize so a bad option never leaves a half-created safe behind.
+    const providerSlots = backupKeyProviderSlots(params);
     const externalBackupSlots = externalBackupSlotsOf(params.multisigRoots);
     for (const slot of externalBackupSlots) {
       // A malformed key must fail before the safe exists: nothing is registered yet, so the caller's
       // keys are not burned and the same ones work on the replacement safe.
       prepareExternalBackupPub(slot, coinForRoot(this.bitgo, slot), params.multisigRoots![slot]!);
     }
+    // The two options are mutually exclusive, so at most one of these is non-empty.
+    const declaredSlots = [...providerSlots, ...externalBackupSlots];
     const safe = await this.initializeSafe({
       label: params.label,
-      ...(externalBackupSlots.length > 0 ? { externalBackupSlots } : {}),
+      ...(declaredSlots.length > 0 ? { externalBackupSlots: declaredSlots } : {}),
+      ...(params.backupKeyProvider ? { backupKeyProvider: params.backupKeyProvider.provider } : {}),
     });
     const created = await this.createSafeKeys({
       ...params,
@@ -186,9 +221,9 @@ export class Safes implements ISafes {
 
   /**
    * Phase 1 — initialize a safe (metadata only, no key material).
-   * POST /api/v2/enterprise/:eId/safes { label, externalBackupSlots? }
+   * POST /api/v2/enterprise/:eId/safes { label, externalBackupSlots?, backupKeyProvider? }
    * Response is `{ id, status }` plus optional `enabledRootSlots` and `externalBackupSlots`
-   * (absent on older WP).
+   * (absent on older servers).
    * @experimental
    */
   async initializeSafe(params: InitializeSafeOptions): Promise<InitializeSafeResponse> {
@@ -219,33 +254,47 @@ export class Safes implements ISafes {
    * `multisigRoots` must agree with the `externalBackupSlots` the server recorded at initialize (a
    * slot with a supplied backup key that was not declared, or the reverse, throws before any key is
    * created, and the safe is archived).
+   *
+   * `backupKeyProvider` follows the same rule: its slots must equal the recorded
+   * `externalBackupSlots`. No local backup is generated for them; each provider root is requested
+   * through `keychains.createBackup` after the other ceremonies succeed. Until the provider root's
+   * issuance proof can be verified, the safe is then archived and this throws, so it never activates.
+   *
+   * Invalid options throw before any key is created and leave the safe initializing, so the same
+   * safe can be retried with corrected options.
    * @experimental
    */
   async createSafeKeys(params: CreateSafeOptions & SafeCreationHandle): Promise<SafeKeys> {
-    const { safeId, passphrase, passcodeEncryptionCode, enabledRootSlots, multisigRoots } = params;
+    const { safeId, passphrase, passcodeEncryptionCode, enabledRootSlots, multisigRoots, backupKeyProvider } = params;
     const enterprise = this.enterpriseId;
+    const provider = backupKeyProvider?.provider;
+    const providerSlots = backupKeyProviderSlots(params);
 
     const suppliedSlots = externalBackupSlotsOf(multisigRoots);
+    // The two options are mutually exclusive, so at most one of these is non-empty.
+    const externalSlots = [...providerSlots, ...suppliedSlots];
     const declaredSlots = new Set(params.externalBackupSlots ?? []);
-    const notDeclared = suppliedSlots.filter((slot) => !declaredSlots.has(slot));
-    const notSupplied = [...declaredSlots].filter((slot) => !suppliedSlots.includes(slot));
+    const notDeclared = externalSlots.filter((slot) => !declaredSlots.has(slot));
+    const notSupplied = [...declaredSlots].filter((slot) => !externalSlots.includes(slot));
     const notEnabled =
-      enabledRootSlots === undefined ? [] : suppliedSlots.filter((slot) => !enabledRootSlots.includes(slot));
+      enabledRootSlots === undefined ? [] : externalSlots.filter((slot) => !enabledRootSlots.includes(slot));
     if (notDeclared.length > 0 || notSupplied.length > 0 || notEnabled.length > 0) {
+      const added = provider === undefined ? 'backup key supplied' : 'backup root requested';
       const problems = [
-        notDeclared.length > 0 ? `backup key supplied but not declared at initialize: ${notDeclared.join(', ')}` : '',
+        notDeclared.length > 0 ? `${added} but not declared at initialize: ${notDeclared.join(', ')}` : '',
         notSupplied.length > 0
           ? `declared at initialize but no backup key supplied: ${notSupplied.join(', ')}` +
             ' (if the safe was created against a wallet platform deployment that does not support external backup roots, it will not echo them at initialize)'
           : '',
-        notEnabled.length > 0 ? `backup key supplied for a slot that is not enabled: ${notEnabled.join(', ')}` : '',
+        notEnabled.length > 0 ? `${added} for a slot that is not enabled: ${notEnabled.join(', ')}` : '',
       ].filter((problem) => problem !== '');
-      let message = `multisigRoots does not match the safe's external backup slots (${problems.join('; ')}).`;
+      const optionName = provider === undefined ? 'multisigRoots' : 'backupKeyProvider';
+      let message = `${optionName} does not match the safe's external backup slots (${problems.join('; ')}).`;
       // No key exists yet, but leave no initializing safe behind.
       try {
         await this.archiveSafe(safeId);
         message += ` The safe (${safeId}) has been archived; create a new safe and retry.`;
-        if (notDeclared.length > 0) {
+        if (notDeclared.length > 0 && provider === undefined) {
           // No ceremony ran, so no caller-supplied pub could have been bound to the safe.
           message += ' No backup xpub was registered, so the same keys work on the new safe.';
         }
@@ -277,7 +326,8 @@ export class Safes implements ISafes {
           passphrase,
           enterprise,
           passcodeEncryptionCode,
-          preparedExternal.secp256k1Multisig
+          preparedExternal.secp256k1Multisig,
+          providerSlots.includes('secp256k1Multisig')
         ),
       ed25519Multisig: () =>
         this.createMultisigRoot(
@@ -286,7 +336,8 @@ export class Safes implements ISafes {
           passphrase,
           enterprise,
           passcodeEncryptionCode,
-          preparedExternal.ed25519Multisig
+          preparedExternal.ed25519Multisig,
+          providerSlots.includes('ed25519Multisig')
         ),
       // Phase 2.2 — MPC roots (②③): the existing DKLS (②) and EdDSA (③) ceremonies, safeId threaded.
       ecdsaMpc: async () => ({
@@ -340,10 +391,31 @@ export class Safes implements ISafes {
       throw new Error(message);
     }
 
-    // Phase 2 — the caller's backup pub binds only after every other ceremony succeeded: any
-    // failure above archives the safe with no pub bound, so the same xpubs work on the replacement
-    // safe. Registrations run sequentially so a failure names exactly which pubs are consumed.
+    // Phase 2 — an external backup root (a caller pub or a provider-held root) binds only after
+    // every other ceremony succeeded: any failure above archives the safe with nothing bound, so the
+    // same keys work on the replacement safe. Registrations run sequentially so a failure names
+    // exactly which roots are consumed.
     for (const registration of settledTriplets) {
+      if (providerSlots.some((slot) => slot === registration.slot)) {
+        // Request and verification fail separately so the error says which step failed.
+        try {
+          await coinForRoot(this.bitgo, registration.slot).keychains().createBackup({ provider, safeId, enterprise });
+        } catch (e) {
+          const requestId = e instanceof ApiResponseError ? e.requestId : undefined;
+          await this.archiveProviderSafe(
+            safeId,
+            `unable to request the ${provider} backup root for ${registration.slot}: ${
+              e instanceof Error ? e.message : String(e)
+            }${requestId ? ` (requestId: ${requestId})` : ''}`
+          );
+        }
+        // The provider root's issuance proof must be verified here, before finalizeSafe. Until that
+        // check exists, fail closed so an unverified root never backs an active safe.
+        await this.archiveProviderSafe(
+          safeId,
+          `the ${provider} backup root for ${registration.slot} was not accepted: its issuance proof cannot be verified yet`
+        );
+      }
       if (registration.externalBackupPub === undefined) {
         continue;
       }
@@ -400,6 +472,19 @@ export class Safes implements ISafes {
     return new Safe(this.bitgo, safeData);
   }
 
+  /** Archives a safe after a provider backup root failure and throws `reason`, noting consumed roots. */
+  private async archiveProviderSafe(safeId: string, reason: string): Promise<never> {
+    let message = `${reason}. The safe (${safeId}) has been archived; provider roots already issued for it are consumed`;
+    try {
+      await this.archiveSafe(safeId);
+    } catch (e) {
+      message += `. NOTE: archiving the safe also failed (${
+        e instanceof Error ? e.message : String(e)
+      }); archive it manually before retrying`;
+    }
+    throw new Error(message);
+  }
+
   /**
    * Phase 3 — finalize a safe with the minted root key ids as ordered [user, backup, bitgo] triplets.
    * POST /api/v2/enterprise/:eId/safes/:safeId/finalize { rootKeys }.
@@ -421,8 +506,9 @@ export class Safes implements ISafes {
    * Phase 2.1 helper — mint one onchain-multisig root (cold model, as wallet creation does today):
    * generate user/backup keypairs locally, encrypt with `passphrase`, register via POST /:coin/key
    * with `safeId`; the BitGo key is created through the same route's `source:'bitgo'` path.
-   * With `external`, the backup is the caller-supplied public key (BYOK) added as a pub-only
-   * `source: 'backup'` key, and no backup private key is generated or encrypted.
+   * With `externalBackupPub`, the backup is the caller-supplied public key (BYOK) added as a
+   * pub-only `source: 'backup'` key in phase 2. With `providerBackup`, the provider issues the backup
+   * root in phase 2. Either way no backup private key is generated or encrypted here.
    * Returns the [user, backup, bitgo] keychain triplet.
    * @experimental
    */
@@ -432,7 +518,8 @@ export class Safes implements ISafes {
     passphrase: string,
     enterprise: string,
     passcodeEncryptionCode?: string,
-    externalBackupPub?: string
+    externalBackupPub?: string,
+    providerBackup = false
   ): Promise<MultisigRootCeremonyResult> {
     const coin = coinForRoot(this.bitgo, slot);
     const keychains = coin.keychains();
@@ -445,11 +532,11 @@ export class Safes implements ISafes {
       safeId,
       originalPasscodeEncryptionCode: passcodeEncryptionCode,
     });
-    // The caller's backup pub binds only after every other ceremony succeeded, so the registration
-    // is deferred to createSafeKeys phase 2 — any earlier failure archives the safe with the pub
-    // still unbound and usable on a replacement safe.
+    // The caller's backup pub (or a provider root) binds only after every other ceremony succeeded,
+    // so the registration is deferred to createSafeKeys phase 2 — any earlier failure archives the
+    // safe with the root still unbound.
     const backupKeychainPromise: Promise<Keychain | undefined> =
-      externalBackupPub === undefined
+      externalBackupPub === undefined && !providerBackup
         ? keychains.createBackup({ passphrase, safeId, originalPasscodeEncryptionCode: passcodeEncryptionCode })
         : Promise.resolve(undefined);
     const bitgoKeychainPromise = keychains.createBitGo({ enterprise, safeId });

@@ -34,6 +34,29 @@ export interface CreateSafeOptions {
    * through it. Supply a caller-generated composite pub to control the chain code yourself.
    */
   multisigRoots?: SafeMultisigRootKeys;
+  /**
+   * Backup roots issued and held by a key recovery service (KRS), for the multisig slots in
+   * `slots`. Mutually exclusive with `multisigRoots`.
+   *
+   * When `slots` is unset, both multisig slots are declared at initialize, before the safe's
+   * enabled slots are known: a safe that enables only one multisig slot must name it in `slots`, or
+   * the server rejects initialize.
+   *
+   * Safe creation with this option does not complete yet: once the provider roots are requested,
+   * the safe is archived and creation throws, because the roots' issuance proofs cannot be verified
+   * yet. Provider roots requested for an archived safe are consumed.
+   */
+  backupKeyProvider?: BackupKeyProviderOptions;
+}
+
+/**
+ * Options for KRS-held multisig backup roots.
+ * @experimental
+ */
+export interface BackupKeyProviderOptions {
+  provider: 'coincover';
+  /** Multisig slots whose backup root the provider holds; defaults to both multisig slots. */
+  slots?: MultisigRootKeyType[];
 }
 
 /**

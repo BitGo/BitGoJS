@@ -21,6 +21,7 @@ import type { EncryptionVersion } from '../../api/types';
 import type { Wallet, WalletShare } from '../wallet';
 import type { WebAuthnProvider } from '../webauthn';
 import type { RequestKeycardAccessResult, SafeKeycardMaterial } from './keycard';
+import type { BackupKeyProviderOptions } from './iSafes';
 
 /** @experimental */
 export interface InitializeSafeOptions {
@@ -30,6 +31,8 @@ export interface InitializeSafeOptions {
    * Omit when every backup root is local.
    */
   externalBackupSlots?: MultisigRootKeyType[];
+  /** KRS provider holding the declared slots' backup roots. Omit for BYOK or local backup roots. */
+  backupKeyProvider?: BackupKeyProviderOptions['provider'];
 }
 
 /** @experimental */

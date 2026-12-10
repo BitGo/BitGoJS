@@ -3,7 +3,16 @@ import 'should';
 import { InitializeSafeResponse } from '@bitgo/public-types';
 import { bip32 } from '@bitgo/utxo-lib';
 import type { IBaseCoin } from '../../../../src/bitgo/baseCoin';
-import { Enterprise, Safe, SafeKeys, Safes, SafeMultisigRootKeys, encodeEd25519StrKeyPublicKey } from '../../../../src';
+import {
+  ApiResponseError,
+  CreateSafeOptions,
+  Enterprise,
+  Safe,
+  SafeKeys,
+  Safes,
+  SafeMultisigRootKeys,
+  encodeEd25519StrKeyPublicKey,
+} from '../../../../src';
 
 /** A derivable slot-④ root: raw 32-byte public key plus raw 32-byte chain code in base32. */
 const COMPOSITE_BACKUP_PUB =
@@ -57,6 +66,24 @@ describe('Safes', function () {
 
       sinon.assert.calledWith(send, { label: 'my safe', externalBackupSlots: ['secp256k1Multisig'] });
       result.externalBackupSlots?.should.deepEqual(['secp256k1Multisig']);
+    });
+
+    it('sends backupKeyProvider with the declared external slots', async function () {
+      const wire = { id: 'test-safe-id', status: 'initializing', externalBackupSlots: ['secp256k1Multisig'] };
+      const send = sinon.stub().returns({ result: sinon.stub().resolves(wire) });
+      mockBitGo.post.returns({ send });
+
+      await safes.initializeSafe({
+        label: 'my safe',
+        externalBackupSlots: ['secp256k1Multisig'],
+        backupKeyProvider: 'coincover',
+      });
+
+      sinon.assert.calledWithExactly(send, {
+        label: 'my safe',
+        externalBackupSlots: ['secp256k1Multisig'],
+        backupKeyProvider: 'coincover',
+      });
     });
 
     it('rejects an MPC slot in externalBackupSlots before sending anything', async function () {
@@ -569,6 +596,118 @@ describe('Safes', function () {
       });
     });
 
+    describe('provider-held (KRS) backup roots', function () {
+      const providerParams = {
+        label: 'my safe',
+        passphrase: 'pw',
+        safeId: 'safe-1',
+        backupKeyProvider: { provider: 'coincover' as const, slots: ['secp256k1Multisig' as const] },
+        externalBackupSlots: ['secp256k1Multisig' as const],
+        enabledRootSlots: ['secp256k1Multisig' as const],
+      };
+      const archiveOk = () =>
+        mockBitGo.post.returns({
+          send: sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) }),
+        });
+      const unverifiedRoot =
+        /the coincover backup root for secp256k1Multisig was not accepted: its issuance proof cannot be verified yet.*has been archived/;
+
+      it('requests the provider root with no pub or local backup, then archives because it is unverified', async function () {
+        archiveOk();
+
+        await safes.createSafeKeys(providerParams).should.be.rejectedWith(unverifiedRoot);
+
+        const btc = keychainsByCoin['tbtc'];
+        sinon.assert.calledOnce(btc.createBackup);
+        sinon.assert.calledWithExactly(btc.createBackup, {
+          provider: 'coincover',
+          safeId: 'safe-1',
+          enterprise: 'test-enterprise-id',
+        });
+        // no caller pub is registered either — the provider holds the backup root
+        sinon.assert.neverCalledWith(btc.add, sinon.match({ source: 'backup' }));
+        sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+      });
+
+      it('archives before any key when the declared slots do not match backupKeyProvider.slots', async function () {
+        const send = sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) });
+        mockBitGo.post.returns({ send });
+
+        // No echo (older server) or a different set both fail closed instead of using local backups.
+        for (const externalBackupSlots of [undefined, ['ed25519Multisig' as const]]) {
+          await safes
+            .createSafeKeys({ ...providerParams, externalBackupSlots, enabledRootSlots: undefined })
+            .should.be.rejectedWith(
+              /backupKeyProvider does not match the safe's external backup slots \(backup root requested but not declared at initialize: secp256k1Multisig.*has been archived/
+            );
+        }
+        keychainsByCoin.should.be.empty();
+      });
+
+      it('archives on a 5xx provider registration without retrying', async function () {
+        archiveOk();
+        keychainsByCoin['tbtc'] = makeKeychains('tbtc');
+        keychainsByCoin['tbtc'].createBackup = sinon.stub().rejects(new ApiResponseError('krs unavailable', 503));
+
+        await safes
+          .createSafeKeys(providerParams)
+          .should.be.rejectedWith(/secp256k1Multisig: krs unavailable.*has been archived/);
+        // The server retries the provider; the SDK makes a single request.
+        sinon.assert.calledOnce(keychainsByCoin['tbtc'].createBackup);
+        sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+      });
+
+      it('archives the safe when the provider registration fails', async function () {
+        keychainsByCoin['tbtc'] = makeKeychains('tbtc');
+        keychainsByCoin['tbtc'].createBackup = sinon.stub().rejects(new Error('krs rejected the request'));
+        const send = sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) });
+        mockBitGo.post.returns({ send });
+
+        await safes
+          .createSafeKeys(providerParams)
+          .should.be.rejectedWith(
+            /unable to request the coincover backup root for secp256k1Multisig: krs rejected the request.*has been archived/
+          );
+        sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+      });
+
+      it('notes when archiving also fails after a provider registration failure', async function () {
+        keychainsByCoin['tbtc'] = makeKeychains('tbtc');
+        keychainsByCoin['tbtc'].createBackup = sinon.stub().rejects(new Error('krs rejected the request'));
+        mockBitGo.post.returns({
+          send: sinon.stub().returns({ result: sinon.stub().rejects(new Error('archive down')) }),
+        });
+
+        await safes
+          .createSafeKeys(providerParams)
+          .should.be.rejectedWith(
+            /krs rejected the request.*NOTE: archiving the safe also failed \(archive down\); archive it manually/
+          );
+      });
+
+      it('rejects a KRS-held slot that is not an enabled slot', async function () {
+        const send = sinon.stub().returns({ result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }) });
+        mockBitGo.post.returns({ send });
+
+        await safes
+          .createSafeKeys({
+            ...providerParams,
+            enabledRootSlots: ['ed25519Multisig'],
+          })
+          .should.be.rejectedWith(/backup root requested for a slot that is not enabled: secp256k1Multisig/);
+      });
+
+      it('rejects backupKeyProvider together with multisigRoots', async function () {
+        await safes
+          .createSafeKeys({
+            ...providerParams,
+            multisigRoots: { secp256k1Multisig: { backupXpub: EXTERNAL_XPUB } },
+          })
+          .should.be.rejectedWith(/backupKeyProvider and multisigRoots are mutually exclusive/);
+        keychainsByCoin.should.be.empty();
+      });
+    });
+
     it('archives the safe and throws listing every failed ceremony', async function () {
       // Two ceremonies fail (an MPC and a multisig root).
       keychainsByCoin['hteth'] = makeKeychains('hteth');
@@ -709,6 +848,90 @@ describe('Safes', function () {
         multisigRoots,
         externalBackupSlots: ['ed25519Multisig', 'secp256k1Multisig'],
       });
+    });
+
+    it('forwards backupKeyProvider to initialize and threads the server echo into the ceremonies', async function () {
+      const initializing: InitializeSafeResponse = {
+        id: 'test-safe-id',
+        status: 'initializing',
+        enabledRootSlots: ['secp256k1Multisig', 'ed25519Multisig', 'ecdsaMpc'],
+        externalBackupSlots: ['secp256k1Multisig', 'ed25519Multisig'],
+      };
+      const initStub = sinon.stub(safes, 'initializeSafe').resolves(initializing);
+      const keysStub = sinon.stub(safes, 'createSafeKeys').resolves({ rootKeys: { hot: {} }, rootKeychains: {} });
+      sinon.stub(safes, 'finalizeSafe').resolves({} as Safe);
+
+      await safes.generateSafe({ label: 'my safe', passphrase: 'pw', backupKeyProvider: { provider: 'coincover' } });
+
+      // The wire contract needs a non-empty externalBackupSlots alongside backupKeyProvider, so an
+      // omitted `slots` is sent as both multisig slots; the server rejects one it did not enable.
+      sinon.assert.calledWith(initStub, {
+        label: 'my safe',
+        backupKeyProvider: 'coincover',
+        externalBackupSlots: ['secp256k1Multisig', 'ed25519Multisig'],
+      });
+      sinon.assert.calledWithMatch(keysStub, {
+        label: 'my safe',
+        passphrase: 'pw',
+        safeId: 'test-safe-id',
+        backupKeyProvider: { provider: 'coincover' },
+        externalBackupSlots: ['secp256k1Multisig', 'ed25519Multisig'],
+      });
+    });
+
+    it('sends each provider slot once, in canonical order, when slots repeats or is unordered', async function () {
+      const initStub = sinon
+        .stub(safes, 'initializeSafe')
+        .resolves({ id: 'test-safe-id', status: 'initializing', externalBackupSlots: [] });
+      sinon.stub(safes, 'createSafeKeys').resolves({ rootKeys: { hot: {} }, rootKeychains: {} });
+      sinon.stub(safes, 'finalizeSafe').resolves({} as Safe);
+
+      await safes.generateSafe({
+        label: 'my safe',
+        passphrase: 'pw',
+        backupKeyProvider: {
+          provider: 'coincover',
+          slots: ['ed25519Multisig', 'secp256k1Multisig', 'ed25519Multisig'],
+        },
+      });
+
+      sinon.assert.calledWith(initStub, {
+        label: 'my safe',
+        backupKeyProvider: 'coincover',
+        externalBackupSlots: ['secp256k1Multisig', 'ed25519Multisig'],
+      });
+    });
+
+    it('rejects an invalid backupKeyProvider before initializing', async function () {
+      const initStub = sinon.stub(safes, 'initializeSafe');
+      // Negative cases the type forbids, to pin the runtime guard (Express and untyped callers).
+      const cases: [unknown, RegExp][] = [
+        [{ provider: 'not-a-krs' }, /backupKeyProvider.provider must be coincover/],
+        [{ provider: 'constructor' }, /backupKeyProvider.provider must be coincover/],
+        [{ provider: 'coincover', slots: [] }, /backupKeyProvider.slots must be a non-empty list.*got: none/],
+        [
+          { provider: 'coincover', slots: ['ecdsaMpc'] },
+          /backupKeyProvider.slots must be a non-empty list.*got: ecdsaMpc/,
+        ],
+      ];
+      for (const [backupKeyProvider, error] of cases) {
+        await safes
+          .generateSafe({
+            label: 'my safe',
+            passphrase: 'pw',
+            backupKeyProvider: backupKeyProvider as CreateSafeOptions['backupKeyProvider'],
+          })
+          .should.be.rejectedWith(error);
+      }
+      await safes
+        .generateSafe({
+          label: 'my safe',
+          passphrase: 'pw',
+          multisigRoots: { secp256k1Multisig: { backupXpub: EXTERNAL_XPUB } },
+          backupKeyProvider: { provider: 'coincover' },
+        })
+        .should.be.rejectedWith(/backupKeyProvider and multisigRoots are mutually exclusive/);
+      sinon.assert.notCalled(initStub);
     });
 
     it('rejects an invalid multisigRoots before initializing, so no safe is created', async function () {

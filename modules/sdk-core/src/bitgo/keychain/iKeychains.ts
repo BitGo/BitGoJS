@@ -318,6 +318,8 @@ export interface CreateBackupOptions {
   originalPasscodeEncryptionCode?: string;
   /** Public id of the safe this backup key is a root of (Wallet Safes v1). @experimental */
   safeId?: string;
+  /** Enterprise the backup key is created for; forwarded by `add` on the wire. */
+  enterprise?: string;
 }
 
 export interface CreateBitGoOptions {
