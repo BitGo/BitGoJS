@@ -322,6 +322,15 @@ export interface ChangePasswordOptions {
   encryptionVersion?: EncryptionVersion;
   /** Optional observer invoked as the password rotation progresses through keychains and finalization. */
   progressCallback?: PasswordRotationProgressCallback;
+  /**
+   * Opt-in cooperative-yielding boundary: after every N listed keychain records handled by a
+   * rotation loop, yield to a new macrotask so the host event loop can process I/O, worker
+   * messages, or repaints between bounded stretches of keychain crypto. The macrotask is chosen
+   * per host environment by sdk-core's shared `yieldToEventLoop` helper: `setTimeout(0)` on Node,
+   * `MessageChannel` in browser and web-worker user agents. Must be a positive safe
+   * integer. When omitted, the existing behavior is preserved exactly.
+   */
+  yieldEvery?: number;
 }
 
 /**
