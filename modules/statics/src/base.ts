@@ -4397,6 +4397,7 @@ export enum UnderlyingAsset {
   'xrp:kld' = 'xrp:kld',
   'xrp:key' = 'xrp:key',
   'xrp:aus' = 'xrp:aus', // CSHLD-2301
+  'xrp:agb' = 'xrp:agb', // CHALO-2401
   // XRP testnet tokens
   'txrp:xsgd' = 'txrp:xsgd',
   'txrp:usdc' = 'txrp:usdc',
