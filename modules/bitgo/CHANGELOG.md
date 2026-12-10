@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [54.7.1](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.7.0...bitgo%4054.7.1) (2026-12-10)
+
+### Bug Fixes
+
+* **sdk-core:** explain invalid MPCv2 prv in signtxtss ([416f3a9](https://github.com/BitGo/BitGoJS/commit/416f3a952ec0c5f81a211b3788377700896507e7))
+
+
 # [54.7.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.6.0...bitgo%4054.7.0) (2026-12-08)
 
 ### Features

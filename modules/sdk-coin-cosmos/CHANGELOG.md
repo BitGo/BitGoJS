@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.9.69](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-cosmos%401.9.68...%40bitgo%2Fsdk-coin-cosmos%401.9.69) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-cosmos:** drop @cosmjs/stargate to eliminate transitive axios 0.21.4 ([9098c36](https://github.com/BitGo/BitGoJS/commit/9098c36bc1383f7e161a83ffb12d790c2c34cf1d))
+* **sdk-coin-cosmos:** move test-only API client to dev dependencies (WCN-5235) ([f1c1e01](https://github.com/BitGo/BitGoJS/commit/f1c1e01e2c9257576beb419d9a893655a2309b84))
+
+
 ## [1.9.68](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-cosmos%401.9.67...%40bitgo%2Fsdk-coin-cosmos%401.9.68) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-cosmos

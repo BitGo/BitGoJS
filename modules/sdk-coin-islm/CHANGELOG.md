@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.8.12](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-islm%402.8.11...%40bitgo%2Fsdk-coin-islm%402.8.12) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-cosmos:** drop @cosmjs/stargate to eliminate transitive axios 0.21.4 ([9098c36](https://github.com/BitGo/BitGoJS/commit/9098c36bc1383f7e161a83ffb12d790c2c34cf1d))
+* **sdk-coin-islm:** narrow address derivation dependency ([4004c98](https://github.com/BitGo/BitGoJS/commit/4004c9874f3e9bab145ed727365758920ae80bee))
+
+
 ## [2.8.11](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-islm%402.8.10...%40bitgo%2Fsdk-coin-islm%402.8.11) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-islm

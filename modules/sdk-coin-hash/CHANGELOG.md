@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.10.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hash%403.10.18...%40bitgo%2Fsdk-coin-hash%403.10.19) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-cosmos:** drop @cosmjs/stargate to eliminate transitive axios 0.21.4 ([9098c36](https://github.com/BitGo/BitGoJS/commit/9098c36bc1383f7e161a83ffb12d790c2c34cf1d))
+
+
 ## [3.10.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hash%403.10.17...%40bitgo%2Fsdk-coin-hash%403.10.18) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-hash

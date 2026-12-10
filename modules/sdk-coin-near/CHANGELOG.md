@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.3.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-near%403.3.18...%40bitgo%2Fsdk-coin-near%403.3.19) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-substrate:** skip destination check for staking txs ([4400fbe](https://github.com/BitGo/BitGoJS/commit/4400fbe5413b94ef1da3ec989a92821a286034a2)), closes [#10308](https://github.com/BitGo/BitGoJS/issues/10308)
+* **sdk-coin-near:** drop the 2.2.6 package aliases ([010717c](https://github.com/BitGo/BitGoJS/commit/010717ca542baa2a55015c1bf0c74be4a05cff1c))
+* **sdk-coin-near:** replace umbrella dependency (WCN-5242) ([3f0dd5e](https://github.com/BitGo/BitGoJS/commit/3f0dd5e448c65ab0c221bc7fcb5ffc1f7dda4e87))
+
+
 ## [3.3.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-near%403.3.17...%40bitgo%2Fsdk-coin-near%403.3.18) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-near
