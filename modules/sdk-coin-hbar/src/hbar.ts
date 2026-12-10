@@ -42,7 +42,6 @@ import * as request from 'superagent';
 import {
   Client,
   Transaction as HbarTransaction,
-  AccountBalanceQuery,
   AccountBalanceJson,
   Hbar as HbarUnit,
   PublicKey,
@@ -74,6 +73,27 @@ interface HederaRawTransactionData {
     };
   };
 }
+
+// Response shapes of the mirror-node REST API. Balances are numbers in the raw JSON text, but are
+// re-quoted as strings before parsing (see fetchFromMirrorNode) so amounts above
+// Number.MAX_SAFE_INTEGER keep their exact value.
+interface MirrorNodeAccountResponse {
+  balance: { balance: string };
+}
+
+interface MirrorNodeTokenRelationship {
+  token_id: string;
+  balance: string;
+  decimals: number;
+}
+
+interface MirrorNodeTokenRelationshipsResponse {
+  tokens: MirrorNodeTokenRelationship[];
+  links?: { next?: string | null };
+}
+
+const MAX_TOKEN_PAGES = 25;
+
 export interface HbarSignTransactionOptions extends SignTransactionOptions {
   txPrebuild: TransactionPrebuild;
   prv: string;
@@ -672,7 +692,6 @@ export class Hbar extends BaseCoin {
 
     const { address: destinationAddress, memoId } = Utils.getAddressDetails(params.recoveryDestination);
     const nodeId = params.nodeId ? params.nodeId : '0.0.3';
-    const client = this.getHbarClient();
     const onChainSigners = new Set(await this.getAccountKeys(params.rootAddress));
     const userRaw = PublicKey.fromString(userPub ?? params.userKey)
       .toStringRaw()
@@ -687,7 +706,7 @@ export class Hbar extends BaseCoin {
         } is not in the key list of account ${params.rootAddress}`
       );
     }
-    const balance = await this.getAccountBalance(params.rootAddress, client);
+    const balance = await this.getAccountBalance(params.rootAddress);
     const fee = params.maxFee ? params.maxFee : '10000000'; // default fee to 1 hbar
     const nativeBalance = HbarUnit.fromString(balance.hbars).toTinybars().toString();
     const spendableAmount = new BigNumber(nativeBalance).minus(fee);
@@ -975,14 +994,75 @@ export class Hbar extends BaseCoin {
     return out;
   }
 
-  async getAccountBalance(accountId: string, client: Client): Promise<AccountBalanceJson> {
+  /**
+   * Fetches the hbar and token balances of an account via the Hedera mirror node.
+   * Uses the free mirror-node REST API because consensus nodes removed AccountBalanceQuery
+   * in release 0.77 (mainnet cut over 2026-09-29), so the query fails with BUSY there.
+   */
+  async getAccountBalance(accountId: string): Promise<AccountBalanceJson> {
+    // note: hbar reuses the hbarevm EVM explorer config; its baseUrl is the Hedera mirror-node REST API
+    const baseUrl = Environments[this.bitgo.getEnv()].evm?.hbarevm?.baseUrl;
+    if (!baseUrl) {
+      throw new Error(`mirror node base URL not configured for environment ${this.bitgo.getEnv()}`);
+    }
     try {
-      const balance = await new AccountBalanceQuery().setAccountId(accountId).execute(client);
-
-      return balance.toJSON();
+      const account = await this.fetchFromMirrorNode<MirrorNodeAccountResponse>(`${baseUrl}/accounts/${accountId}`);
+      const tinybars = account.balance?.balance;
+      if (typeof tinybars !== 'string') {
+        throw new Error(`no balance returned for account ${accountId}`);
+      }
+      const tokens = await this.getTokenBalancesFromMirrorNode(baseUrl, accountId);
+      return { hbars: Hbar.tinybarsToHbars(tinybars), tokens };
     } catch (e) {
       throw new RecoveryProviderError('Failed to get account balance, error: ' + e.message, e);
     }
+  }
+
+  /**
+   * GETs a path from the mirror node. Balances arrive as bare JSON numbers, so the raw response
+   * text has numeric balance fields re-quoted as strings before JSON.parse, keeping amounts above
+   * Number.MAX_SAFE_INTEGER exact.
+   */
+  private async fetchFromMirrorNode<T>(url: string): Promise<T> {
+    const response = await request.get(url).set('Accept', 'application/json').timeout({ response: 10000 }).retry(2);
+    return JSON.parse(response.text.replace(/"balance":\s*(-?\d+)/g, '"balance": "$1"')) as T;
+  }
+
+  /**
+   * Fetches all token relationships of an account, following mirror-node pagination.
+   */
+  private async getTokenBalancesFromMirrorNode(
+    baseUrl: string,
+    accountId: string
+  ): Promise<AccountBalanceJson['tokens']> {
+    const origin = new URL(baseUrl).origin;
+    const tokens: AccountBalanceJson['tokens'] = [];
+    // links.next is a path that already includes the /api/v1 prefix, so join on the origin
+    let next: string | null = `/api/v1/accounts/${accountId}/tokens`;
+    for (let page = 0; next && page < MAX_TOKEN_PAGES; page++) {
+      const response = await this.fetchFromMirrorNode<MirrorNodeTokenRelationshipsResponse>(
+        next.startsWith('http') ? next : `${origin}${next}`
+      );
+      for (const token of response.tokens ?? []) {
+        tokens.push({ tokenId: token.token_id, balance: token.balance, decimals: token.decimals });
+      }
+      next = response.links?.next ?? null;
+    }
+    if (next) {
+      throw new Error(`too many token pages for account ${accountId}, giving up after ${MAX_TOKEN_PAGES}`);
+    }
+    return tokens;
+  }
+
+  /**
+   * Converts an integer tinybar amount into a decimal hbar string (e.g. "1.23456789"), the
+   * format recover() expects to parse with Hbar.fromString().
+   */
+  private static tinybarsToHbars(tinybars: string): string {
+    return new BigNumber(tinybars)
+      .dividedBy(100000000)
+      .toFixed(8)
+      .replace(/\.?0+$/, '');
   }
 
   async broadcastTransaction({

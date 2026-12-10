@@ -14,7 +14,7 @@ import {
   RecoveryProviderError,
   Wallet,
 } from '@bitgo/sdk-core';
-import { PublicKey } from '@hashgraph/sdk';
+import { Hbar as HbarUnit, PublicKey } from '@hashgraph/sdk';
 import { proto } from '@hashgraph/proto';
 import nacl from 'tweetnacl';
 import { TxData, Transfer } from '../../src/lib/iface';
@@ -1781,6 +1781,63 @@ describe('Hedera Hashgraph:', function () {
         const accountKeys = await basecoin.getAccountKeys(rootAddress);
         accountKeys.should.deepEqual([rawUserPub]);
       });
+    });
+  });
+
+  describe('Account balance lookup', function () {
+    const accountId = '0.0.7671186';
+    const mirrorNode = 'https://testnet.mirrornode.hedera.com';
+
+    it('should return the hbar balance from the mirror node', async function () {
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}`)
+        .reply(200, `{"account":"${accountId}","balance":{"balance":18693542866086,"tokens":[]}}`);
+      nock(mirrorNode).get(`/api/v1/accounts/${accountId}/tokens`).reply(200, '{"tokens":[],"links":{"next":null}}');
+
+      const balance = await basecoin.getAccountBalance(accountId);
+      balance.hbars.should.equal('186935.42866086');
+      balance.tokens.should.deepEqual([]);
+    });
+
+    it('should follow token pagination across mirror-node pages', async function () {
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}`)
+        .reply(200, `{"account":"${accountId}","balance":{"balance":100000000,"tokens":[]}}`);
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}/tokens`)
+        .reply(
+          200,
+          `{"tokens":[{"token_id":"0.0.1234","balance":500,"decimals":6}],"links":{"next":"/api/v1/accounts/${accountId}/tokens?token.id=gt:0.0.1234"}}`
+        );
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}/tokens?token.id=gt:0.0.1234`)
+        .reply(200, `{"tokens":[{"token_id":"0.0.5678","balance":700,"decimals":3}],"links":{"next":null}}`);
+
+      const balance = await basecoin.getAccountBalance(accountId);
+      balance.hbars.should.equal('1');
+      balance.tokens.should.deepEqual([
+        { tokenId: '0.0.1234', balance: '500', decimals: 6 },
+        { tokenId: '0.0.5678', balance: '700', decimals: 3 },
+      ]);
+    });
+
+    it('should keep exact tinybar precision above Number.MAX_SAFE_INTEGER', async function () {
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}`)
+        .reply(200, `{"account":"${accountId}","balance":{"balance":9007199254740993,"tokens":[]}}`);
+      nock(mirrorNode).get(`/api/v1/accounts/${accountId}/tokens`).reply(200, '{"tokens":[],"links":{"next":null}}');
+
+      const balance = await basecoin.getAccountBalance(accountId);
+      balance.hbars.should.equal('90071992.54740993');
+      HbarUnit.fromString(balance.hbars).toTinybars().toString().should.equal('9007199254740993');
+    });
+
+    it('should fail with a recovery provider error for a missing account', async function () {
+      nock(mirrorNode)
+        .get(`/api/v1/accounts/${accountId}`)
+        .reply(404, '{"_status":{"messages":[{"message":"Not found"}]}}');
+
+      await assert.rejects(basecoin.getAccountBalance(accountId), RecoveryProviderError);
     });
   });
 
