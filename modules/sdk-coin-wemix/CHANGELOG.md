@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.7.69](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-wemix%401.7.68...%40bitgo%2Fsdk-coin-wemix%401.7.69) (2026-12-10)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-wemix
+
+
+
+
+
 ## [1.7.68](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-wemix%401.7.67...%40bitgo%2Fsdk-coin-wemix%401.7.68) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-wemix

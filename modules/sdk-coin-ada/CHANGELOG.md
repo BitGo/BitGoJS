@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.4.12](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ada%405.4.11...%40bitgo%2Fsdk-coin-ada%405.4.12) (2026-12-10)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-ada
+
+
+
+
+
 ## [5.4.11](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ada%405.4.10...%40bitgo%2Fsdk-coin-ada%405.4.11) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-ada

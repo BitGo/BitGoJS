@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.3.69](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-celo%406.3.68...%40bitgo%2Fsdk-coin-celo%406.3.69) (2026-12-10)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-celo
+
+
+
+
+
 ## [6.3.68](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-celo%406.3.67...%40bitgo%2Fsdk-coin-celo%406.3.68) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-celo

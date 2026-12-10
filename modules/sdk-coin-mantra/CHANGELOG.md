@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.69](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-mantra%401.5.68...%40bitgo%2Fsdk-coin-mantra%401.5.69) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-cosmos:** drop @cosmjs/stargate to eliminate transitive axios 0.21.4 ([9098c36](https://github.com/BitGo/BitGoJS/commit/9098c36bc1383f7e161a83ffb12d790c2c34cf1d))
+
+
 ## [1.5.68](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-mantra%401.5.67...%40bitgo%2Fsdk-coin-mantra%401.5.68) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-mantra

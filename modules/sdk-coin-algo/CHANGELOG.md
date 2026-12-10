@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.5](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-algo%403.5.4...%40bitgo%2Fsdk-coin-algo%403.5.5) (2026-12-10)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-algo
+
+
+
+
+
 ## [3.5.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-algo%403.5.3...%40bitgo%2Fsdk-coin-algo%403.5.4) (2026-12-08)
 
 ### Bug Fixes

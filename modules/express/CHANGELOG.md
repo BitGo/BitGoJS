@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.11.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.3...%40bitgo%2Fexpress%4017.11.4) (2026-12-10)
+
+### Bug Fixes
+
+* **sdk-core:** explain invalid MPCv2 prv in signtxtss ([416f3a9](https://github.com/BitGo/BitGoJS/commit/416f3a952ec0c5f81a211b3788377700896507e7))
+
+
 ## [17.11.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.2...%40bitgo%2Fexpress%4017.11.3) (2026-12-08)
 
 ### Bug Fixes

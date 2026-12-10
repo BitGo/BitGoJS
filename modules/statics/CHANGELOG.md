@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.38.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.37.0...%40bitgo%2Fstatics%4059.38.0) (2026-12-10)
+
+### Features
+
+* add new tokens from AMS API ([e3ad1e4](https://github.com/BitGo/BitGoJS/commit/e3ad1e47542294b63f3d4c592471c9c208fb31e5))
+* add new tokens from AMS API ([c88a1b2](https://github.com/BitGo/BitGoJS/commit/c88a1b2fbc0f2cbba66b22cac5d809142c71e35e))
+* add new tokens from AMS API ([3973af4](https://github.com/BitGo/BitGoJS/commit/3973af47a101e98fc98be237182cef4a91a4ee60))
+* add new tokens from AMS API ([cbb1909](https://github.com/BitGo/BitGoJS/commit/cbb1909a965cefead20a079d7ec6b3e98234c2c5))
+* add new tokens from AMS API ([61df661](https://github.com/BitGo/BitGoJS/commit/61df66124d54ac4c054bc11431941f0e3ede9b4c))
+* add new tokens from AMS API ([0d37fa9](https://github.com/BitGo/BitGoJS/commit/0d37fa9afa926def1e060fdbe2b82b3e718520cc))
+* add new tokens from AMS API ([9beb770](https://github.com/BitGo/BitGoJS/commit/9beb7708f7f6714685a1559f0c2d6f4343362a1c))
+* add new tokens from AMS API ([5113b61](https://github.com/BitGo/BitGoJS/commit/5113b616ee8443d036ca05e57c222f79568b1255))
+* **statics:** add ofc tokens for hteth:cusdt and hteth:tusdtmock ([22d25de](https://github.com/BitGo/BitGoJS/commit/22d25de0fbb08cfc07e9aa8f59294d16501b1516))
+* **statics:** add SOL_CONFIDENTIAL_TOKEN_FEATURES for Solana CT tokens ([920b62e](https://github.com/BitGo/BitGoJS/commit/920b62eaa10a777cac8f17950372ec18442fac41))
+* **statics:** add VerifiedX (vfx/tvfx) to statics ([94365f1](https://github.com/BitGo/BitGoJS/commit/94365f11c7ab0d3e65ca3a5fc94826ff237f520f))
+
+
 # [59.37.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.36.0...%40bitgo%2Fstatics%4059.37.0) (2026-12-08)
 
 ### Features

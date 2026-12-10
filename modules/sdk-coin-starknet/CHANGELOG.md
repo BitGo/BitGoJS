@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.7.46](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-starknet%401.7.45...%40bitgo%2Fsdk-coin-starknet%401.7.46) (2026-12-10)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-starknet
+
+
+
+
+
 ## [1.7.45](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-starknet%401.7.44...%40bitgo%2Fsdk-coin-starknet%401.7.45) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-starknet

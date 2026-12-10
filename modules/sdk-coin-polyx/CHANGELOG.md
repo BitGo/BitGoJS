@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.3.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-polyx%402.3.18...%40bitgo%2Fsdk-coin-polyx%402.3.19) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-substrate:** skip destination check for staking txs ([4400fbe](https://github.com/BitGo/BitGoJS/commit/4400fbe5413b94ef1da3ec989a92821a286034a2)), closes [#10308](https://github.com/BitGo/BitGoJS/issues/10308)
+
+
 ## [2.3.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-polyx%402.3.17...%40bitgo%2Fsdk-coin-polyx%402.3.18) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-polyx

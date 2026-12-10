@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.15.12](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-atom%4013.15.11...%40bitgo%2Fsdk-coin-atom%4013.15.12) (2026-12-10)
+
+### Bug Fixes
+
+* **abstract-cosmos:** drop @cosmjs/stargate to eliminate transitive axios 0.21.4 ([9098c36](https://github.com/BitGo/BitGoJS/commit/9098c36bc1383f7e161a83ffb12d790c2c34cf1d))
+
+
 ## [13.15.11](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-atom%4013.15.10...%40bitgo%2Fsdk-coin-atom%4013.15.11) (2026-12-08)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-atom
