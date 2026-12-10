@@ -1,6 +1,7 @@
 const { MessageType, UnknownFieldHandler, reflectionMergePartial, WireType } = require('@protobuf-ts/runtime');
 const { Value } = require('./value.js');
 const { Identifier } = require('./identifier.js');
+const { GlobalKeyWithMaintainers } = require('./globalKey.js');
 
 class Fetch$Type extends MessageType {
   constructor() {
@@ -56,6 +57,8 @@ class Fetch$Type extends MessageType {
         kind: 'message',
         T: () => Identifier,
       },
+      { no: 9, name: 'key', kind: 'message', T: () => GlobalKeyWithMaintainers },
+      { no: 10, name: 'by_key', kind: 'scalar', T: 8 /*ScalarType.BOOL*/ },
     ]);
   }
   create(value) {
@@ -66,6 +69,7 @@ class Fetch$Type extends MessageType {
     message.signatories = [];
     message.stakeholders = [];
     message.actingParties = [];
+    message.byKey = false;
     if (value !== undefined) reflectionMergePartial(this, message, value);
     return message;
   }
@@ -98,6 +102,12 @@ class Fetch$Type extends MessageType {
           break;
         case /* com.daml.ledger.api.v2.Identifier interface_id */ 8:
           message.interfaceId = Identifier.internalBinaryRead(reader, reader.uint32(), options, message.interfaceId);
+          break;
+        case /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key */ 9:
+          message.key = GlobalKeyWithMaintainers.internalBinaryRead(reader, reader.uint32(), options, message.key);
+          break;
+        case /* bool by_key */ 10:
+          message.byKey = reader.bool();
           break;
         default:
           const u = options.readUnknownField;
@@ -138,6 +148,15 @@ class Fetch$Type extends MessageType {
         writer.tag(8, WireType.LengthDelimited).fork(),
         options
       ).join();
+    /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key = 9; */
+    if (message.key)
+      GlobalKeyWithMaintainers.internalBinaryWrite(
+        message.key,
+        writer.tag(9, WireType.LengthDelimited).fork(),
+        options
+      ).join();
+    /* bool by_key = 10; */
+    if (message.byKey !== false) writer.tag(10, WireType.Varint).bool(message.byKey);
     const u = options.writeUnknownFields;
     if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
@@ -235,6 +254,8 @@ class Exercise$Type extends MessageType {
         repeat: 2 /*RepeatType.UNPACKED*/,
         T: 9 /*ScalarType.STRING*/,
       },
+      { no: 15, name: 'key', kind: 'message', T: () => GlobalKeyWithMaintainers },
+      { no: 16, name: 'by_key', kind: 'scalar', T: 8 /*ScalarType.BOOL*/ },
     ]);
   }
   create(value) {
@@ -249,6 +270,7 @@ class Exercise$Type extends MessageType {
     message.consuming = false;
     message.children = [];
     message.choiceObservers = [];
+    message.byKey = false;
     if (value !== undefined) reflectionMergePartial(this, message, value);
     return message;
   }
@@ -299,6 +321,12 @@ class Exercise$Type extends MessageType {
           break;
         case /* repeated string choice_observers */ 14:
           message.choiceObservers.push(reader.string());
+          break;
+        case /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key */ 15:
+          message.key = GlobalKeyWithMaintainers.internalBinaryRead(reader, reader.uint32(), options, message.key);
+          break;
+        case /* bool by_key */ 16:
+          message.byKey = reader.bool();
           break;
         default:
           const u = options.readUnknownField;
@@ -359,6 +387,15 @@ class Exercise$Type extends MessageType {
     /* repeated string choice_observers = 14; */
     for (let i = 0; i < message.choiceObservers.length; i++)
       writer.tag(14, WireType.LengthDelimited).string(message.choiceObservers[i]);
+    /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key = 15; */
+    if (message.key)
+      GlobalKeyWithMaintainers.internalBinaryWrite(
+        message.key,
+        writer.tag(15, WireType.LengthDelimited).fork(),
+        options
+      ).join();
+    /* bool by_key = 16; */
+    if (message.byKey !== false) writer.tag(16, WireType.Varint).bool(message.byKey);
     const u = options.writeUnknownFields;
     if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
@@ -411,6 +448,7 @@ class Create$Type extends MessageType {
         repeat: 2 /*RepeatType.UNPACKED*/,
         T: 9 /*ScalarType.STRING*/,
       },
+      { no: 8, name: 'key', kind: 'message', T: () => GlobalKeyWithMaintainers },
     ]);
   }
   create(value) {
@@ -450,6 +488,9 @@ class Create$Type extends MessageType {
         case /* repeated string stakeholders */ 7:
           message.stakeholders.push(reader.string());
           break;
+        case /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key */ 8:
+          message.key = GlobalKeyWithMaintainers.internalBinaryRead(reader, reader.uint32(), options, message.key);
+          break;
         default:
           const u = options.readUnknownField;
           if (u === 'throw') throw new Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
@@ -482,6 +523,13 @@ class Create$Type extends MessageType {
     /* repeated string stakeholders = 7; */
     for (let i = 0; i < message.stakeholders.length; i++)
       writer.tag(7, WireType.LengthDelimited).string(message.stakeholders[i]);
+    /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key = 8; */
+    if (message.key)
+      GlobalKeyWithMaintainers.internalBinaryWrite(
+        message.key,
+        writer.tag(8, WireType.LengthDelimited).fork(),
+        options
+      ).join();
     const u = options.writeUnknownFields;
     if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
@@ -542,6 +590,97 @@ class Rollback$Type extends MessageType {
  */
 const Rollback = new Rollback$Type();
 // @generated message type with reflection information, may provide speed optimized methods
+class QueryByKey$Type extends MessageType {
+  constructor() {
+    super('com.daml.ledger.api.v2.interactive.transaction.v1.QueryByKey', [
+      { no: 1, name: 'lf_version', kind: 'scalar', T: 9 /*ScalarType.STRING*/ },
+      { no: 2, name: 'package_name', kind: 'scalar', T: 9 /*ScalarType.STRING*/ },
+      { no: 3, name: 'template_id', kind: 'message', T: () => Identifier },
+      { no: 4, name: 'exhaustive', kind: 'scalar', T: 8 /*ScalarType.BOOL*/ },
+      { no: 5, name: 'key', kind: 'message', T: () => GlobalKeyWithMaintainers },
+      {
+        no: 6,
+        name: 'result',
+        kind: 'scalar',
+        repeat: 2 /*RepeatType.UNPACKED*/,
+        T: 9 /*ScalarType.STRING*/,
+      },
+    ]);
+  }
+  create(value) {
+    const message = Object.create(this.messagePrototype);
+    message.lfVersion = '';
+    message.packageName = '';
+    message.exhaustive = false;
+    message.result = [];
+    if (value !== undefined) reflectionMergePartial(this, message, value);
+    return message;
+  }
+  internalBinaryRead(reader, length, options, target) {
+    const message = target ?? this.create(),
+      end = reader.pos + length;
+    while (reader.pos < end) {
+      const [fieldNo, wireType] = reader.tag();
+      switch (fieldNo) {
+        case /* string lf_version */ 1:
+          message.lfVersion = reader.string();
+          break;
+        case /* string package_name */ 2:
+          message.packageName = reader.string();
+          break;
+        case /* com.daml.ledger.api.v2.Identifier template_id */ 3:
+          message.templateId = Identifier.internalBinaryRead(reader, reader.uint32(), options, message.templateId);
+          break;
+        case /* bool exhaustive */ 4:
+          message.exhaustive = reader.bool();
+          break;
+        case /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key */ 5:
+          message.key = GlobalKeyWithMaintainers.internalBinaryRead(reader, reader.uint32(), options, message.key);
+          break;
+        case /* repeated string result */ 6:
+          message.result.push(reader.string());
+          break;
+        default:
+          const u = options.readUnknownField;
+          if (u === 'throw') throw new Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+          const d = reader.skip(wireType);
+          if (u !== false) (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+      }
+    }
+    return message;
+  }
+  internalBinaryWrite(message, writer, options) {
+    /* string lf_version = 1; */
+    if (message.lfVersion !== '') writer.tag(1, WireType.LengthDelimited).string(message.lfVersion);
+    /* string package_name = 2; */
+    if (message.packageName !== '') writer.tag(2, WireType.LengthDelimited).string(message.packageName);
+    /* com.daml.ledger.api.v2.Identifier template_id = 3; */
+    if (message.templateId)
+      Identifier.internalBinaryWrite(
+        message.templateId,
+        writer.tag(3, WireType.LengthDelimited).fork(),
+        options
+      ).join();
+    /* bool exhaustive = 4; */
+    if (message.exhaustive !== false) writer.tag(4, WireType.Varint).bool(message.exhaustive);
+    /* com.daml.ledger.api.v2.interactive.GlobalKeyWithMaintainers key = 5; */
+    if (message.key)
+      GlobalKeyWithMaintainers.internalBinaryWrite(
+        message.key,
+        writer.tag(5, WireType.LengthDelimited).fork(),
+        options
+      ).join();
+    /* repeated string result = 6; */
+    for (let i = 0; i < message.result.length; i++) writer.tag(6, WireType.LengthDelimited).string(message.result[i]);
+    const u = options.writeUnknownFields;
+    if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+    return writer;
+  }
+}
+/**
+ * @generated MessageType for protobuf message com.daml.ledger.api.v2.interactive.transaction.v1.QueryByKey
+ */
+const QueryByKey = new QueryByKey$Type();
 class Node$Type extends MessageType {
   constructor() {
     super('com.daml.ledger.api.v2.interactive.transaction.v1.Node', [
@@ -572,6 +711,13 @@ class Node$Type extends MessageType {
         kind: 'message',
         oneof: 'nodeType',
         T: () => Rollback,
+      },
+      {
+        no: 5,
+        name: 'query_by_key',
+        kind: 'message',
+        oneof: 'nodeType',
+        T: () => QueryByKey,
       },
     ]);
   }
@@ -611,6 +757,12 @@ class Node$Type extends MessageType {
             rollback: Rollback.internalBinaryRead(reader, reader.uint32(), options, message.nodeType.rollback),
           };
           break;
+        case /* com.daml.ledger.api.v2.interactive.transaction.v1.QueryByKey query_by_key */ 5:
+          message.nodeType = {
+            oneofKind: 'queryByKey',
+            queryByKey: QueryByKey.internalBinaryRead(reader, reader.uint32(), options, message.nodeType.queryByKey),
+          };
+          break;
         default:
           const u = options.readUnknownField;
           if (u === 'throw') throw new Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
@@ -645,6 +797,13 @@ class Node$Type extends MessageType {
         writer.tag(4, WireType.LengthDelimited).fork(),
         options
       ).join();
+    /* com.daml.ledger.api.v2.interactive.transaction.v1.QueryByKey query_by_key = 5; */
+    if (message.nodeType.oneofKind === 'queryByKey')
+      QueryByKey.internalBinaryWrite(
+        message.nodeType.queryByKey,
+        writer.tag(5, WireType.LengthDelimited).fork(),
+        options
+      ).join();
     const u = options.writeUnknownFields;
     if (u !== false) (u === true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
@@ -660,5 +819,6 @@ module.exports = {
   Exercise,
   Create,
   Rollback,
+  QueryByKey,
   Node,
 };

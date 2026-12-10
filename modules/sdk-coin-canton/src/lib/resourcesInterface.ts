@@ -37,6 +37,7 @@ interface Create {
   argument?: Value;
   signatories: string[];
   stakeholders: string[];
+  key?: GlobalKeyWithMaintainers;
 }
 
 interface Metadata_GlobalKeyMappingEntry {
@@ -49,6 +50,11 @@ interface GlobalKey {
   packageName: string;
   key?: Value;
   hash: Uint8Array;
+}
+
+interface GlobalKeyWithMaintainers {
+  key?: GlobalKey;
+  maintainers: string[];
 }
 
 interface Identifier {
@@ -221,6 +227,10 @@ interface Node {
         rollback: Rollback;
       }
     | {
+        oneofKind: 'queryByKey';
+        queryByKey: QueryByKey;
+      }
+    | {
         oneofKind: undefined;
       };
 }
@@ -234,6 +244,8 @@ interface Fetch {
   stakeholders: string[];
   actingParties: string[];
   interfaceId?: Identifier;
+  key?: GlobalKeyWithMaintainers;
+  byKey: boolean;
 }
 
 interface Exercise {
@@ -251,10 +263,21 @@ interface Exercise {
   children: string[];
   exerciseResult?: Value;
   choiceObservers: string[];
+  key?: GlobalKeyWithMaintainers;
+  byKey: boolean;
 }
 
 interface Rollback {
   children: string[];
+}
+
+interface QueryByKey {
+  lfVersion: string;
+  packageName: string;
+  templateId?: Identifier;
+  exhaustive: boolean;
+  key?: GlobalKeyWithMaintainers;
+  result: string[];
 }
 
 interface DamlTransaction_NodeSeed {

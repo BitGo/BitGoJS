@@ -20,6 +20,7 @@ import {
   SV_SUBJECT,
   TOKEN_ADMIN,
   TransferOverrides,
+  loadGovernanceLockV3Captures,
   txHexWith,
 } from '../governanceLockTestUtils';
 
@@ -30,7 +31,7 @@ const svIntent: CreateIntentInput = {
   intentType: 'cantonGovernanceLockCreate',
   lockKind: 'sv-lock',
   lockSubject: SV_SUBJECT,
-  amount: '100000000000',
+  amount: '10000',
   sequenceId: 'client-seq-1',
 };
 
@@ -56,7 +57,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       const request = requestFor(svIntent);
       assert.strictEqual(request.receiverPartyId, CIP_0127_LOCK_MANAGER_PARTY);
       assert.strictEqual(request.senderPartyId, SENDER);
-      assert.strictEqual(request.amount, '100000000000');
+      assert.strictEqual(request.amount, '10000');
       assert.strictEqual(request.sendViaOneStep, false);
       assert.strictEqual(request.isGovernanceLock, true);
       assert.strictEqual(
@@ -89,9 +90,9 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
 
     it('builds a top-up with the same memo as the initial create and a fractional amount', function () {
       const create = requestFor(svIntent);
-      const topUp = requestFor({ ...svIntent, amount: '5000000001' });
+      const topUp = requestFor({ ...svIntent, amount: '5000.0000000001' });
       assert.strictEqual(topUp.memoId, create.memoId);
-      assert.strictEqual(topUp.amount, '5000000001');
+      assert.strictEqual(topUp.amount, '5000.0000000001');
     });
 
     it('builds an explicit zero-value merge', function () {
@@ -207,7 +208,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       txHexWith({
         sender: SENDER,
         receiver: CIP_0127_LOCK_MANAGER_PARTY,
-        amount: BigNumber(intent.amount).shiftedBy(-10).toFixed(),
+        amount: intent.amount,
         memo: memoFor(intent),
         ...extra,
       });
@@ -242,6 +243,48 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
 
     it('rejects an incorrect amount', async function () {
       await verify(valid(svIntent, { amount: '9999' }), svIntent).should.be.rejectedWith(/amount mismatch/);
+    });
+
+    it('accepts the ledger numeric with trailing zeros that Daml prints for the same CC amount', async function () {
+      (await verify(valid(svIntent, { amount: '10000.0000000000' }), svIntent)).should.equal(true);
+    });
+
+    it('validates the raw V3 create-lock prepare response hash in validateRawTransaction', async function () {
+      const capture = loadGovernanceLockV3Captures()['create-lock'];
+      const builder = newBuilder();
+      builder.setTransaction({
+        preparedTransaction: capture.preparedTransactionBase64,
+        preparedTransactionHash: capture.preparedTransactionHashBase64,
+        hashingSchemeVersion: capture.hashingSchemeVersion,
+      });
+      await builder.validateRawTransaction(capture.preparedTransactionBase64);
+    });
+
+    it('accepts the real V3 create-lock capture for a 10,000 CC fa-lock', async function () {
+      const capture = loadGovernanceLockV3Captures()['create-lock'];
+      const lockSubject = /lock-subject=(.+)$/.exec(capture.memo)?.[1] as string;
+      const intent: CreateIntentInput = { ...svIntent, lockKind: 'fa-lock', lockSubject, amount: '10000' };
+      const txHex = Buffer.from(
+        JSON.stringify({
+          txType: 'Send',
+          submissionId: COMMAND_ID,
+          prepareCommandResponse: {
+            preparedTransaction: capture.preparedTransactionBase64,
+            preparedTransactionHash: capture.preparedTransactionHashBase64,
+            hashingSchemeVersion: capture.hashingSchemeVersion,
+          },
+        })
+      ).toString('base64');
+      const captureWallet = {
+        coinSpecific: () => ({ rootAddress: capture.owner }),
+        multisigType: () => 'tss',
+      } as unknown as IWallet;
+      (await verify(txHex, intent, captureWallet)).should.equal(true);
+    });
+
+    it('rejects an intent that is read as lowest units instead of CC', async function () {
+      const lowestUnits = { ...svIntent, amount: BigNumber(svIntent.amount).shiftedBy(10).toFixed() };
+      await verify(valid(svIntent), lowestUnits).should.be.rejectedWith(/amount mismatch/);
     });
 
     it('rejects a non-Amulet asset', async function () {

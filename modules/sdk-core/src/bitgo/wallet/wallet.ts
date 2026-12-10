@@ -5001,7 +5001,7 @@ export class Wallet implements IWallet {
           throw new Error('cantonGovernanceLockParams is required for cantonGovernanceLockCreate intent');
         }
         const { amount, ...lockParams } = params.cantonGovernanceLockParams;
-        // The intent carries the amount as a plain base-units string (the public-types contract); the
+        // The intent carries the amount as a plain CC decimal string (the public-types contract); the
         // shared { value, symbol } component shape is unwrapped here.
         const amountString = typeof amount === 'string' ? amount : amount.value;
         txRequest = await this.tssUtils!.prebuildTxWithIntent(
@@ -5022,7 +5022,7 @@ export class Wallet implements IWallet {
           throw new Error('cantonGovernanceLockUnlockParams is required for cantonGovernanceLockUnlock intent');
         }
         const { unlockAmount, ...unlockParams } = params.cantonGovernanceLockUnlockParams;
-        // The intent carries the amount as a plain base-units string (the public-types contract); the
+        // The intent carries the amount as a plain CC decimal string (the public-types contract); the
         // shared { value, symbol } component shape is unwrapped here.
         const unlockAmountString = typeof unlockAmount === 'string' ? unlockAmount : unlockAmount.value;
         txRequest = await this.tssUtils!.prebuildTxWithIntent(
