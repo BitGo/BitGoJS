@@ -3,7 +3,14 @@ import assert from 'assert';
 import 'should';
 import { CoinFeature } from '@bitgo/statics';
 import { VaultProtocol } from '@bitgo/public-types';
-import { ActiveOperationExistsError, DefiVault, Erc4626DepositResult, Wallet } from '../../../../src';
+import {
+  ActiveOperationExistsError,
+  ApiResponseError,
+  DepositStoppedForApproveApprovalError,
+  DefiVault,
+  Erc4626DepositResult,
+  Wallet,
+} from '../../../../src';
 
 describe('DefiVault', function () {
   let wallet: Wallet;
@@ -501,6 +508,11 @@ describe('DefiVault', function () {
             activeErr.operationId.should.equal('existing-op-id');
             activeErr.vaultId.should.equal('vlt-galaxy-usdc');
             activeErr.assetAmount.should.equal('1000000');
+            // Back-compat guard: the in-flight stop is the base class only —
+            // callers must not render the approve-PA screen for it, and it
+            // carries no approve pending approval.
+            (err instanceof DepositStoppedForApproveApprovalError).should.be.false();
+            assert.strictEqual((err as DepositStoppedForApproveApprovalError).approvePendingApprovalId, undefined);
             return true;
           }
         );
@@ -576,6 +588,159 @@ describe('DefiVault', function () {
         await assert.rejects(() => defiVault.depositToVault({ vaultId: 'vlt-1', amount: '' }), {
           message: 'amount is required',
         });
+      });
+    });
+
+    describe('deposit stopped by an open approve PA (D7)', function () {
+      const d7StopMessage =
+        'DeFi deposit stopped until the approve leg signs: the approve leg has an unresolved approval';
+
+      it('maps the stop to DepositStoppedForApproveApprovalError carrying the operation context', async function () {
+        mockVaultGetWithNoActiveOperations(makeMorphoVault('vlt-galaxy-usdc'));
+
+        const operationId = 'op-uuid-d7-stop';
+        const sendManyStub = sinon.stub(wallet, 'sendMany');
+        // The approve leg is created but policy-gated: it carries the operationId.
+        sendManyStub.onFirstCall().resolves({
+          pendingApproval: { id: 'pa-approve-d7' },
+          txRequest: {
+            txRequestId: 'txreq-approve-d7',
+            intent: { intentType: 'defi-approve' },
+            transactions: [{ unsignedTx: { coinSpecific: { operationId } } }],
+          },
+        });
+        // WP refuses the deposit create while the approve PA is open (D7 stop):
+        // machine-readable code in the body, human phrase in the message.
+        const original409 = new ApiResponseError(d7StopMessage, 409, { code: 'defi_deposit_stopped_approve_pa' });
+        sendManyStub.onSecondCall().rejects(original409);
+
+        let caught: unknown;
+        try {
+          await defiVault.depositToVault({ vaultId: 'vlt-galaxy-usdc', amount: '1000000' });
+        } catch (e) {
+          caught = e;
+        }
+        // The subclass is the discriminator for callers: render the
+        // approve-PA screen, do not auto-resume. The base class still
+        // matches, so existing catch blocks keep working.
+        assert.ok(caught instanceof DepositStoppedForApproveApprovalError);
+        assert.ok(caught instanceof ActiveOperationExistsError);
+        const stopError = caught as DepositStoppedForApproveApprovalError;
+        stopError.operationId.should.equal(operationId);
+        stopError.vaultId.should.equal('vlt-galaxy-usdc');
+        stopError.assetAmount.should.equal('1000000');
+        stopError.approvePendingApprovalId!.should.equal('pa-approve-d7');
+        // The message describes the stop (not the inherited "already
+        // exists" text), and the original 409 rides along as cause for
+        // WP log correlation via its requestId.
+        stopError.message.should.equal(`DeFi deposit stopped until the approve leg signs (operation ${operationId})`);
+        assert.strictEqual(stopError.cause, original409);
+      });
+
+      it('detects the stop by the machine-readable result.code alone (message without the fragment)', async function () {
+        mockVaultGetWithNoActiveOperations(makeMorphoVault('vlt-galaxy-usdc'));
+
+        const operationId = 'op-uuid-d7-code-only';
+        const sendManyStub = sinon.stub(wallet, 'sendMany');
+        sendManyStub.onFirstCall().resolves({
+          txRequest: {
+            txRequestId: 'txreq-approve-d7-code',
+            intent: { intentType: 'defi-approve' },
+            transactions: [{ unsignedTx: { coinSpecific: { operationId } } }],
+          },
+        });
+        // The authoritative signal is the body code; the human message here
+        // deliberately lacks the fallback fragment, so only the code can match.
+        sendManyStub
+          .onSecondCall()
+          .rejects(
+            new ApiResponseError('deposit create refused by policy', 409, { code: 'defi_deposit_stopped_approve_pa' })
+          );
+
+        let caught: unknown;
+        try {
+          await defiVault.depositToVault({ vaultId: 'vlt-galaxy-usdc', amount: '1000000' });
+        } catch (e) {
+          caught = e;
+        }
+        assert.ok(caught instanceof DepositStoppedForApproveApprovalError);
+        (caught as DepositStoppedForApproveApprovalError).operationId.should.equal(operationId);
+      });
+
+      it('falls back to the stable message fragment when the 409 body carries no result.code', async function () {
+        mockVaultGetWithNoActiveOperations(makeMorphoVault('vlt-galaxy-usdc'));
+
+        const operationId = 'op-uuid-d7-fragment-only';
+        const sendManyStub = sinon.stub(wallet, 'sendMany');
+        sendManyStub.onFirstCall().resolves({
+          txRequest: {
+            txRequestId: 'txreq-approve-d7-frag',
+            intent: { intentType: 'defi-approve' },
+            transactions: [{ unsignedTx: { coinSpecific: { operationId } } }],
+          },
+        });
+        // Body without the code field — the message fragment is the
+        // secondary detection signal and must carry the match alone.
+        sendManyStub.onSecondCall().rejects(new ApiResponseError(d7StopMessage, 409));
+
+        let caught: unknown;
+        try {
+          await defiVault.depositToVault({ vaultId: 'vlt-galaxy-usdc', amount: '1000000' });
+        } catch (e) {
+          caught = e;
+        }
+        assert.ok(caught instanceof DepositStoppedForApproveApprovalError);
+        (caught as DepositStoppedForApproveApprovalError).operationId.should.equal(operationId);
+      });
+
+      it('propagates a non-409 error carrying the stop code unchanged', async function () {
+        mockVaultGetWithNoActiveOperations(makeMorphoVault('vlt-galaxy-usdc'));
+
+        const sendManyStub = sinon.stub(wallet, 'sendMany');
+        sendManyStub.onFirstCall().resolves({
+          txRequest: {
+            txRequestId: 'txreq-approve-d7c',
+            intent: { intentType: 'defi-approve' },
+            transactions: [{ unsignedTx: { coinSpecific: { operationId: 'op-uuid-d7c' } } }],
+          },
+        });
+        // The stop is a 409 Conflict contract: the same code surfacing on any
+        // other status must not map to the D7 subclass.
+        const serverError = new ApiResponseError('internal error wrapping the stop', 500, {
+          code: 'defi_deposit_stopped_approve_pa',
+        });
+        sendManyStub.onSecondCall().rejects(serverError);
+
+        let caught: unknown;
+        try {
+          await defiVault.depositToVault({ vaultId: 'vlt-galaxy-usdc', amount: '1000000' });
+        } catch (e) {
+          caught = e;
+        }
+        assert.strictEqual(caught, serverError);
+      });
+
+      it('propagates an unrelated 409 unchanged', async function () {
+        mockVaultGetWithNoActiveOperations(makeMorphoVault('vlt-galaxy-usdc'));
+
+        const sendManyStub = sinon.stub(wallet, 'sendMany');
+        sendManyStub.onFirstCall().resolves({
+          txRequest: {
+            txRequestId: 'txreq-approve-d7b',
+            intent: { intentType: 'defi-approve' },
+            transactions: [{ unsignedTx: { coinSpecific: { operationId: 'op-uuid-d7b' } } }],
+          },
+        });
+        const unrelated = new ApiResponseError('some other wallet conflict', 409);
+        sendManyStub.onSecondCall().rejects(unrelated);
+
+        let caught: unknown;
+        try {
+          await defiVault.depositToVault({ vaultId: 'vlt-galaxy-usdc', amount: '1000000' });
+        } catch (e) {
+          caught = e;
+        }
+        assert.strictEqual(caught, unrelated);
       });
     });
 
@@ -735,6 +900,7 @@ describe('DefiVault', function () {
 
       result.operationId.should.equal('op-resume-1');
       result.txRequestIds.approve.should.equal('txreq-approve-existing');
+      assert.ok(result.txRequestIds.deposit, 'deposit leg must exist on a fully resumed operation');
       result.txRequestIds.deposit.should.equal('txreq-deposit-resume');
       result.pendingApprovalIds!.deposit!.should.equal('pa-deposit-resume');
 
@@ -753,6 +919,108 @@ describe('DefiVault', function () {
       depositArgs.defiParams.vaultId.should.equal('vlt-galaxy-usdc');
       depositArgs.defiParams.amount.should.equal('1000000');
       depositArgs.defiParams.operationId.should.equal('op-resume-1');
+    });
+
+    it('forwards the wallet passphrase to the resumed deposit-leg sendMany', async function () {
+      const operation = {
+        operationId: 'op-resume-pw',
+        walletId: 'test-wallet-id',
+        vaultId: 'vlt-galaxy-usdc',
+        type: 'DEPOSIT',
+        assetAmount: '1000000',
+        state: 'pending',
+        txRequestId: undefined,
+        associatedTxRequestId: 'txreq-approve-pw',
+        createdAt: '2026-05-14T07:12:00Z',
+        updatedAt: '2026-05-14T07:12:00Z',
+      };
+      mockBitGo.get.returns(mockRequest(operation));
+
+      const sendManyStub = sinon.stub(wallet, 'sendMany').resolves({
+        txRequest: {
+          txRequestId: 'txreq-deposit-pw',
+          intent: { intentType: 'defi-deposit', operationId: 'op-resume-pw' },
+        },
+      });
+
+      await defiVault.resumeDeposit({
+        operationId: 'op-resume-pw',
+        vaultId: 'vlt-galaxy-usdc',
+        walletPassphrase: 'hunter2',
+      });
+
+      // The resumed deposit leg must carry the passphrase: without it a
+      // hot wallet cannot TSS-sign the created leg (review finding).
+      const depositArgs = sendManyStub.firstCall.args[0] as { walletPassphrase?: string } | undefined;
+      assert.ok(depositArgs, 'sendMany must have been called');
+      depositArgs.walletPassphrase!.should.equal('hunter2');
+    });
+
+    it('returns the approve-only state when the deposit create is stopped by an open approve PA (D7)', async function () {
+      const operation = {
+        operationId: 'op-resume-d7',
+        walletId: 'test-wallet-id',
+        vaultId: 'vlt-galaxy-usdc',
+        type: 'DEPOSIT',
+        assetAmount: '1000000',
+        state: 'pending',
+        txRequestId: undefined,
+        associatedTxRequestId: 'txreq-approve-existing',
+        createdAt: '2026-05-14T07:12:00Z',
+        updatedAt: '2026-05-14T07:12:00Z',
+      };
+      mockBitGo.get.returns(mockRequest(operation));
+
+      // WP refuses the deposit create while the approve leg has an open PA.
+      const sendManyStub = sinon.stub(wallet, 'sendMany');
+      sendManyStub.rejects(
+        new ApiResponseError(
+          'DeFi deposit stopped until the approve leg signs: the approve leg has an unresolved approval',
+          409,
+          { code: 'defi_deposit_stopped_approve_pa' }
+        )
+      );
+
+      const rawResult = await defiVault.resumeDeposit({ operationId: 'op-resume-d7', vaultId: 'vlt-galaxy-usdc' });
+      const result = rawResult as Erc4626DepositResult;
+
+      // The stop reads as "not yet", not an error: the approve leg is
+      // returned, the absent deposit leg signals "resume again after the
+      // approve signs".
+      result.operationId.should.equal('op-resume-d7');
+      result.txRequestIds.approve.should.equal('txreq-approve-existing');
+      assert.strictEqual(result.txRequestIds.deposit, undefined);
+      result.should.not.have.property('pendingApprovalIds');
+    });
+
+    it('propagates an unrelated deposit-leg error instead of masking it as the approve-only state', async function () {
+      const operation = {
+        operationId: 'op-resume-unrelated',
+        walletId: 'test-wallet-id',
+        vaultId: 'vlt-galaxy-usdc',
+        type: 'DEPOSIT',
+        assetAmount: '1000000',
+        state: 'pending',
+        txRequestId: undefined,
+        associatedTxRequestId: 'txreq-approve-unrelated',
+        createdAt: '2026-05-14T07:12:00Z',
+        updatedAt: '2026-05-14T07:12:00Z',
+      };
+      mockBitGo.get.returns(mockRequest(operation));
+
+      // Only the D7 stop maps to the approve-only state; an unrelated 409
+      // (or any other error) must surface to the caller unchanged.
+      const unrelated = new ApiResponseError('some other wallet conflict', 409);
+      const sendManyStub = sinon.stub(wallet, 'sendMany');
+      sendManyStub.rejects(unrelated);
+
+      let caught: unknown;
+      try {
+        await defiVault.resumeDeposit({ operationId: 'op-resume-unrelated', vaultId: 'vlt-galaxy-usdc' });
+      } catch (e) {
+        caught = e;
+      }
+      assert.strictEqual(caught, unrelated);
     });
 
     it('should return the existing legs without issuing a new deposit when the operation is fully created', async function () {
@@ -778,6 +1046,7 @@ describe('DefiVault', function () {
 
       result.operationId.should.equal('op-already-done');
       result.txRequestIds.approve.should.equal('txreq-approve-x');
+      assert.ok(result.txRequestIds.deposit, 'deposit leg must exist on a fully created operation');
       result.txRequestIds.deposit.should.equal('txreq-deposit-x');
       // The fully-created path carries no pending-approval ids — the operation
       // record has none; callers discover PAs via the wallet's approval listing.
