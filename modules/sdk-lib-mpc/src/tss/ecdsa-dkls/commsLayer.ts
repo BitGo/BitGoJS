@@ -1,5 +1,6 @@
 import { SerializedMessages, AuthEncMessage, AuthEncMessages, PartyGpgKey, AuthMessage } from './types';
 import * as pgp from 'openpgp';
+import { SIGNATURE_DATE_TOLERANCE_MS as SHARED_SIGNATURE_DATE_TOLERANCE_MS } from '../pgpComms';
 
 /**
  * Tolerance window for OpenPGP date-based key validity checks (24 hours).
@@ -27,7 +28,7 @@ import * as pgp from 'openpgp';
  * - verify uses `now + tolerance` so that signatures from OVC devices whose
  *   clocks are up to 24 hours ahead are not rejected as "from the future".
  */
-export const SIGNATURE_DATE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+export const SIGNATURE_DATE_TOLERANCE_MS = SHARED_SIGNATURE_DATE_TOLERANCE_MS;
 
 /**
  * Detach signs a binary and encodes it in base64

@@ -2,6 +2,8 @@ import assert from 'assert';
 import * as pgp from 'openpgp';
 import * as EddsaMpsComms from '../../../src/tss/eddsa-mps/commsLayer';
 import * as RedPallasMpsComms from '../../../src/tss/redpallas-mps/commsLayer';
+import * as DklsComms from '../../../src/tss/ecdsa-dkls/commsLayer';
+import * as PgpComms from '../../../src/tss/pgpComms';
 
 const MINUTE_MS = 60 * 1000;
 const PAYLOAD = Buffer.from('deadbeefcafebabe', 'hex');
@@ -45,7 +47,7 @@ for (const [name, comms] of [
     });
 
     it('bounds the tolerance at 24 hours', function () {
-      assert.strictEqual(comms.MPS_SIGNATURE_CLOCK_SKEW_TOLERANCE_MS, 24 * 60 * MINUTE_MS);
+      assert.strictEqual(comms.SIGNATURE_DATE_TOLERANCE_MS, 24 * 60 * MINUTE_MS);
     });
 
     it('accepts a current signature with and without the option', async function () {
@@ -83,7 +85,7 @@ for (const [name, comms] of [
       const msg = await signAt(
         PAYLOAD,
         signer.privateKey,
-        new Date(Date.now() + comms.MPS_SIGNATURE_CLOCK_SKEW_TOLERANCE_MS + 5 * MINUTE_MS)
+        new Date(Date.now() + comms.SIGNATURE_DATE_TOLERANCE_MS + 5 * MINUTE_MS)
       );
       await assert.rejects(
         comms.verifyMpsMessage(msg, signer.publicKey, { allowClockSkew: true }),
@@ -109,3 +111,18 @@ for (const [name, comms] of [
     });
   });
 }
+
+describe('MPC comms layers share one PGP implementation', function () {
+  it('EdDSA and RedPallas MPS use the shared signer and verifier', function () {
+    for (const comms of [EddsaMpsComms, RedPallasMpsComms]) {
+      assert.strictEqual(comms.detachSignMpsMessage, PgpComms.detachSignMpsMessage);
+      assert.strictEqual(comms.verifyMpsMessage, PgpComms.verifyMpsMessage);
+      assert.strictEqual(comms.extractEd25519PublicKey, PgpComms.extractEd25519PublicKey);
+      assert.strictEqual(comms.extractEd25519KeyPair, PgpComms.extractEd25519KeyPair);
+    }
+  });
+
+  it('ECDSA DKLS uses the shared clock-skew tolerance', function () {
+    assert.strictEqual(DklsComms.SIGNATURE_DATE_TOLERANCE_MS, PgpComms.SIGNATURE_DATE_TOLERANCE_MS);
+  });
+});
