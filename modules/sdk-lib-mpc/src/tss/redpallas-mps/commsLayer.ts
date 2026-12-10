@@ -25,19 +25,53 @@ export async function detachSignMpsMessage(
 }
 
 /**
+ * Upper bound on how far a peer's signature may be dated ahead of the local clock when
+ * `allowClockSkew` is set. Matches `SIGNATURE_DATE_TOLERANCE_MS` in `../ecdsa-dkls/commsLayer.ts`:
+ * air-gapped offline vault consoles (OVC) can drift by hours behind the signer.
+ */
+export const MPS_SIGNATURE_CLOCK_SKEW_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+
+export interface VerifyMpsMessageOptions {
+  /**
+   * Accept a signature dated up to `MPS_SIGNATURE_CLOCK_SKEW_TOLERANCE_MS` ahead of the local
+   * clock. Off by default. The signer key, the signature itself, and the signing key's validity
+   * at signing time are still checked.
+   */
+  allowClockSkew?: boolean;
+}
+
+/**
  * Verifies a PGP detached signature on an MPSSignedMessage and returns the decoded raw bytes.
  * Throws if the signature is invalid or not present.
  */
-export async function verifyMpsMessage(msg: MPSSignedMessage, verificationKey: pgp.Key): Promise<Buffer> {
+export async function verifyMpsMessage(
+  msg: MPSSignedMessage,
+  verificationKey: pgp.Key,
+  options: VerifyMpsMessageOptions = {}
+): Promise<Buffer> {
   const rawBytes = Buffer.from(msg.message, 'base64');
+  const signature = await pgp.readSignature({ armoredSignature: msg.signature });
   const result = await pgp.verify({
     message: await pgp.createMessage({ binary: rawBytes }),
-    signature: await pgp.readSignature({ armoredSignature: msg.signature }),
+    signature,
     verificationKeys: verificationKey,
     expectSigned: true,
+    ...(options.allowClockSkew ? { date: clockSkewTolerantVerificationDate(signature) } : {}),
   });
   await result.signatures[0].verified;
   return rawBytes;
+}
+
+/**
+ * OpenPGP.js uses `date` only for the message signature's "created in the future" and "expired"
+ * checks; the signing key is validated at the signature's creation time either way. Verifying at
+ * the signature's own creation time, clamped to [now, now + tolerance], lifts the future-dated
+ * rejection by exactly the observed skew instead of shifting the expiry check by the full window.
+ */
+function clockSkewTolerantVerificationDate(signature: pgp.Signature): Date {
+  const now = Date.now();
+  const created = signature.packets[0]?.created?.getTime() ?? now;
+  return new Date(Math.min(Math.max(created, now), now + MPS_SIGNATURE_CLOCK_SKEW_TOLERANCE_MS));
 }
 
 /**
