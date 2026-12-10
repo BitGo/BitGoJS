@@ -13,7 +13,7 @@ export const WALRUS_TESTNET_CONFIG = {
     mutable: true,
   } as SharedObjectRef,
 
-  WALRUS_PKG_ID: '0x849e95d2718938d66c37fb91df76d72f78526c1864c339bac415ce8ecda2d8cc',
+  WALRUS_PKG_ID: '0x7d3b2086808a62bbc44d18c6b1d407973d77dd26946735873092c2f5650b4611',
   WALRUS_STAKING_MODULE_NAME: 'staking',
   WALRUS_STAKE_WITH_POOL_FUN_NAME: 'stake_with_pool',
 
@@ -37,6 +37,6 @@ export const WALRUS_PROD_CONFIG = {
     mutable: true,
   } as SharedObjectRef,
 
-  WALRUS_PKG_ID: '0x98da433aa0139512c210597b1c5e3df6cd121d8d77f8652691bb66fadfc8aa1b',
+  WALRUS_PKG_ID: '0xa9ac4281c72b0ed3277c08e821ab77eccea7b187f2b402ffa3b33f548d4bbf1e',
   WAL_PKG_ID: '0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59',
 };
