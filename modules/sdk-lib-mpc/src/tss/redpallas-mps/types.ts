@@ -106,14 +106,7 @@ export interface RedPallasSignatureResult {
   rk: Buffer;
 }
 
-/** A PGP detached-signed message by a party.
- * `message` is the raw payload encoded as base64.
- * `signature` is an armored PGP detached signature over those bytes.
- */
-export interface MPSSignedMessage {
-  message: string;
-  signature: string;
-}
+export type { MPSSignedMessage } from '../pgpComms';
 
 export interface Message<T> {
   payload: T;
