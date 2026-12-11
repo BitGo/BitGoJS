@@ -15,6 +15,7 @@ import {
   SafeData,
 } from '@bitgo/public-types';
 import { BitGoBase } from '../bitgoBase';
+import { Environments } from '../environments';
 import { ApiResponseError } from '../errors';
 import { decodeWithCodec } from '../utils/codecs';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@bitgo/sdk-lib-safes';
 import { IBaseCoin, type KeychainsTriplet } from '../baseCoin';
 import { Keychain } from '../keychain';
+import { verifyCoinCoverBackupRoot } from './coincoverBackupRoot';
 import { postWithCodec } from '../utils/postWithCodec';
 import { FinalizeSafeOptions, InitializeSafeOptions } from './iSafe';
 import {
@@ -257,8 +259,9 @@ export class Safes implements ISafes {
    *
    * `backupKeyProvider` follows the same rule: its slots must equal the recorded
    * `externalBackupSlots`. No local backup is generated for them; each provider root is requested
-   * through `keychains.createBackup` after the other ceremonies succeed. Until the provider root's
-   * issuance proof can be verified, the safe is then archived and this throws, so it never activates.
+   * through `keychains.createBackup` after the other ceremonies succeed, and its issuance proof is
+   * verified against the SDK's pinned CoinCover attestation keys. A root that fails verification
+   * archives the safe and throws, so it never reaches finalize.
    *
    * Invalid options throw before any key is created and leave the safe initializing, so the same
    * safe can be retried with corrected options.
@@ -397,24 +400,43 @@ export class Safes implements ISafes {
     // exactly which roots are consumed.
     for (const registration of settledTriplets) {
       if (providerSlots.some((slot) => slot === registration.slot)) {
+        // providerSlots are multisig only.
+        const slot = registration.slot as MultisigRootKeyType;
         // Request and verification fail separately so the error says which step failed.
+        let backupKeychain: Keychain;
         try {
-          await coinForRoot(this.bitgo, registration.slot).keychains().createBackup({ provider, safeId, enterprise });
+          backupKeychain = await coinForRoot(this.bitgo, slot)
+            .keychains()
+            .createBackup({ provider, safeId, enterprise });
         } catch (e) {
           const requestId = e instanceof ApiResponseError ? e.requestId : undefined;
-          await this.archiveProviderSafe(
+          return await this.archiveProviderSafe(
             safeId,
-            `unable to request the ${provider} backup root for ${registration.slot}: ${
-              e instanceof Error ? e.message : String(e)
-            }${requestId ? ` (requestId: ${requestId})` : ''}`
+            `unable to request the ${provider} backup root for ${slot}: ${e instanceof Error ? e.message : String(e)}${
+              requestId ? ` (requestId: ${requestId})` : ''
+            }`
           );
         }
-        // The provider root's issuance proof must be verified here, before finalizeSafe. Until that
-        // check exists, fail closed so an unverified root never backs an active safe.
-        await this.archiveProviderSafe(
-          safeId,
-          `the ${provider} backup root for ${registration.slot} was not accepted: its issuance proof cannot be verified yet`
-        );
+        // The provider root's issuance proof must verify here, before finalizeSafe, so an
+        // unverified root never backs an active safe.
+        try {
+          await verifyCoinCoverBackupRoot({
+            backupKeychain,
+            slot,
+            enterpriseId: enterprise,
+            safeId,
+            attestationPublicKeys: Environments[this.bitgo.getEnv()].coincoverSafeRootAttestationPublicKeys,
+          });
+        } catch (e) {
+          return await this.archiveProviderSafe(
+            safeId,
+            `the ${provider} backup root for ${slot} was not accepted: ${e instanceof Error ? e.message : String(e)}`
+          );
+        }
+        // The keycard prints the provider's key id from the flat field.
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        registration.triplet.backupKeychain = { ...backupKeychain, keyId: backupKeychain.providerMetadata!.keyId };
+        continue;
       }
       if (registration.externalBackupPub === undefined) {
         continue;
