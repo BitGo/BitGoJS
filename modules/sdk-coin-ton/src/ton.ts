@@ -144,7 +144,7 @@ export class Ton extends BaseCoin {
         const filteredRecipients = await Promise.all(
           txParams.recipients.map(async (recipient) => {
             const { address, memoId } = this.getAddressDetails(recipient.address);
-            const memo = this.resolveExpectedMemo(memoId, recipient.memo);
+            const memo = this.resolveExpectedMemo(memoId, recipient.memo, txParams.memo?.value);
             return {
               address: await toBounceable(address),
               amount: BigInt(recipient.amount),
@@ -180,7 +180,7 @@ export class Ton extends BaseCoin {
     if (txParams.recipients !== undefined) {
       const filteredRecipients = txParams.recipients?.map((recipient) => {
         const { address, memoId } = this.getAddressDetails(recipient.address);
-        const memo = this.resolveExpectedMemo(memoId, recipient.memo);
+        const memo = this.resolveExpectedMemo(memoId, recipient.memo, txParams.memo?.value);
         return {
           address: new TonWeb.Address(address).toString(true, true, true),
           amount: BigInt(recipient.amount),
@@ -210,12 +210,20 @@ export class Ton extends BaseCoin {
 
   /**
    * Resolve the memo a recipient's intent declares. Declared sources are the `?memoId=` suffix
-   * of the recipient address (see getAddressDetails) and `recipient.memo`; empty strings mean
-   * "no memo", and conflicting distinct declarations are rejected as ambiguous intent.
+   * of the recipient address (see getAddressDetails), `recipient.memo`, and the tx-level
+   * `txParams.memo?.value` (sent by the web UIs alongside a bare recipient address, and restored
+   * from `intent.memo` by `resolveEffectiveTxParams` on pending-approval re-signs). Empty strings
+   * mean "no memo", and conflicting distinct declarations are rejected as ambiguous intent.
    * Returns undefined when no memo is declared anywhere.
    */
-  private resolveExpectedMemo(memoId: string | undefined, recipientMemo: string | undefined): string | undefined {
-    const declaredMemos = [memoId, recipientMemo].filter((memo): memo is string => memo !== undefined && memo !== '');
+  private resolveExpectedMemo(
+    memoId: string | undefined,
+    recipientMemo: string | undefined,
+    txMemo: string | undefined
+  ): string | undefined {
+    const declaredMemos = [memoId, recipientMemo, txMemo].filter(
+      (memo): memo is string => memo !== undefined && memo !== ''
+    );
     if (declaredMemos.some((memo) => memo !== declaredMemos[0])) {
       throw new Error('Tx outputs does not match with expected txParams recipients');
     }
