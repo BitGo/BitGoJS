@@ -24,6 +24,9 @@ import {
   txHexWith,
 } from '../governanceLockTestUtils';
 
+/** Ledger `Numeric` amounts are CC decimals, while intent amounts are Canton base units (1 CC = 10^10). */
+const ccOf = (baseUnits: string): string => new BigNumber(baseUnits).shiftedBy(-10).toFixed();
+
 /** Create-intent input; looser than the codec type so tests can pass invalid values. */
 type CreateIntentInput = LockIntentInput & { lockKind: string; lockSubject: string; amount: string };
 
@@ -31,7 +34,7 @@ const svIntent: CreateIntentInput = {
   intentType: 'cantonGovernanceLockCreate',
   lockKind: 'sv-lock',
   lockSubject: SV_SUBJECT,
-  amount: '10000',
+  amount: '100000000000000', // 10,000 CC
   sequenceId: 'client-seq-1',
 };
 
@@ -57,7 +60,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       const request = requestFor(svIntent);
       assert.strictEqual(request.receiverPartyId, CIP_0127_LOCK_MANAGER_PARTY);
       assert.strictEqual(request.senderPartyId, SENDER);
-      assert.strictEqual(request.amount, '10000');
+      assert.strictEqual(request.amount, '100000000000000');
       assert.strictEqual(request.sendViaOneStep, false);
       assert.strictEqual(request.isGovernanceLock, true);
       assert.strictEqual(
@@ -88,11 +91,11 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       );
     });
 
-    it('builds a top-up with the same memo as the initial create and a fractional amount', function () {
+    it('builds a top-up with the same memo as the initial create and a fractional CC amount', function () {
       const create = requestFor(svIntent);
-      const topUp = requestFor({ ...svIntent, amount: '5000.0000000001' });
+      const topUp = requestFor({ ...svIntent, amount: '50000000000001' }); // 5000.0000000001 CC
       assert.strictEqual(topUp.memoId, create.memoId);
-      assert.strictEqual(topUp.amount, '5000.0000000001');
+      assert.strictEqual(topUp.amount, '50000000000001');
     });
 
     it('builds an explicit zero-value merge', function () {
@@ -208,7 +211,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       txHexWith({
         sender: SENDER,
         receiver: CIP_0127_LOCK_MANAGER_PARTY,
-        amount: intent.amount,
+        amount: ccOf(intent.amount),
         memo: memoFor(intent),
         ...extra,
       });
@@ -307,7 +310,7 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
     it('accepts the real V3 create-lock capture for a 10,000 CC fa-lock', async function () {
       const capture = loadGovernanceLockV3Captures()['create-lock'];
       const lockSubject = /lock-subject=(.+)$/.exec(capture.memo)?.[1] as string;
-      const intent: CreateIntentInput = { ...svIntent, lockKind: 'fa-lock', lockSubject, amount: '10000' };
+      const intent: CreateIntentInput = { ...svIntent, lockKind: 'fa-lock', lockSubject, amount: '100000000000000' };
       const txHex = Buffer.from(
         JSON.stringify({
           txType: 'Send',
@@ -326,9 +329,9 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
       (await verify(txHex, intent, captureWallet)).should.equal(true);
     });
 
-    it('rejects an intent that is read as lowest units instead of CC', async function () {
-      const lowestUnits = { ...svIntent, amount: BigNumber(svIntent.amount).shiftedBy(10).toFixed() };
-      await verify(valid(svIntent), lowestUnits).should.be.rejectedWith(/amount mismatch/);
+    it('rejects an intent that is read as CC instead of base units', async function () {
+      const ccAmount = { ...svIntent, amount: ccOf(svIntent.amount) };
+      await verify(valid(svIntent), ccAmount).should.be.rejectedWith(/amount mismatch/);
     });
 
     it('rejects a non-Amulet asset', async function () {
