@@ -34,7 +34,7 @@ export abstract class GovernanceLockBuilder<TIntent extends { sequenceId?: strin
   /** Decodes and validates the untrusted intent input. */
   protected abstract decodeIntent(input: unknown): TIntent;
 
-  /** The TSv1 transfer amount, in CC. */
+  /** The TSv1 transfer amount, in Canton base units (`1 CC = 10^10`). */
   protected abstract transferAmount(intent: TIntent): string;
 
   /** The canonical CIP-0127 memo for the intent. */

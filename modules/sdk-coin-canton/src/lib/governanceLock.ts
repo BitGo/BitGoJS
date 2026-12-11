@@ -3,10 +3,29 @@ import {
   CantonGovernanceLockProvisionalUnlockIntent,
   CantonGovernanceLockUnlockIntent,
 } from '@bitgo/public-types';
+import BigNumber from 'bignumber.js';
 import { decodeOrElse } from '@bitgo/sdk-core';
 
 export const CIP_0127_LOCK_MANAGER_PARTY =
   'cip-127_lock-manager::1220000000000000000000000000000000000000000000000000000000000000abcd';
+
+/** Canton Coin has 10 decimal places: 1 CC = 10^10 base units. */
+const CANTON_COIN_DECIMAL_PLACES = 10;
+
+/**
+ * Converts a Canton base-unit integer string (`1 CC = 10^10` base units) to the CC decimal string that the
+ * CIP-0127 memo carries (`unlock-amount=<CC>`, `transfer-amount=<CC>`).
+ *
+ * @obligation the input MUST be a non-negative integer string and the output MUST be a plain decimal (never
+ *   exponential notation) — consequence: a fractional input would be silently rescaled into a wrong CC value
+ *   inside a memo the lock manager treats as authoritative, mis-locking funds
+ */
+export function cantonBaseUnitsToCcString(baseUnits: string): string {
+  if (!/^\d+$/.test(baseUnits)) {
+    throw new Error(`invalid governance lock amount: expected an integer string of base units, got '${baseUnits}'`);
+  }
+  return new BigNumber(baseUnits).shiftedBy(-CANTON_COIN_DECIMAL_PLACES).toFixed();
+}
 
 /** Intent types the Canton verifier checks against the prepared transaction. */
 export const CANTON_GOVERNANCE_LOCK_INTENT_TYPES: readonly string[] = [
@@ -113,10 +132,13 @@ export function buildCantonGovernanceLockCreateMemo(intent: CantonGovernanceLock
   return `cip-127/memo:request=create-lock&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`;
 }
 
-/** `unlock-amount` in the memo is authoritative; the TSv1 transfer amount is ignored and kept at zero. */
+/**
+ * `unlock-amount` in the memo is authoritative and is carried in CC; the intent carries base units. The TSv1
+ * transfer amount is ignored and kept at zero.
+ */
 export function buildCantonGovernanceLockUnlockMemo(intent: CantonGovernanceLockUnlockIntent): string {
   return (
-    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${intent.unlockAmount}` +
+    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${cantonBaseUnitsToCcString(intent.unlockAmount)}` +
     `&vesting-start-time=${intent.vestingStartTime}&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`
   );
 }
@@ -126,14 +148,14 @@ export function buildCantonGovernanceLockProvisionalUnlockMemo(
   intent: CantonGovernanceLockProvisionalUnlockIntent
 ): string {
   return (
-    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${intent.unlockAmount}` +
+    `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${cantonBaseUnitsToCcString(intent.unlockAmount)}` +
     `&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`
   );
 }
 
 /** What the prepared TSv1 transfer must carry for a lock intent. */
 export interface ExpectedGovernanceLockTransfer {
-  /** Transfer amount in CC. */
+  /** Transfer amount in Canton base units (`1 CC = 10^10`), as carried by the intent. */
   amount: string;
   memo: string;
 }

@@ -295,14 +295,9 @@ export class Canton extends BaseCoin {
       fail(`receiver mismatch: expected '${CIP_0127_LOCK_MANAGER_PARTY}', got '${actual.receiver}'`);
     }
     if (actual.token !== undefined) fail(`asset mismatch: expected native Amulet, got '${actual.token}'`);
-    // Intent amounts are CC decimal strings, while the parsed prepared-transaction amount is in the lowest unit.
-    const expectedAmount = new BigNumber(expected.amount).times(this.getBaseFactor());
-    if (!new BigNumber(actual.amount).isEqualTo(expectedAmount)) {
-      fail(
-        `amount mismatch: expected '${expected.amount}' CC (${expectedAmount.toFixed()} lowest units), got '${
-          actual.amount
-        }' lowest units`
-      );
+    // Intent amounts and the parsed prepared-transaction amount are both Canton base units (1 CC = 10^10).
+    if (!new BigNumber(actual.amount).isEqualTo(expected.amount)) {
+      fail(`amount mismatch: expected '${expected.amount}' base units, got '${actual.amount}' base units`);
     }
     if (actual.memoId !== expected.memo) {
       fail(`memo mismatch: expected '${expected.memo}', got '${actual.memoId ?? ''}'`);
@@ -700,7 +695,7 @@ export class Canton extends BaseCoin {
       intent.lockKind = params.cantonGovernanceLockParams.lockKind;
       intent.lockSubject = params.cantonGovernanceLockParams.lockSubject;
       if (params.intentType === 'cantonGovernanceLockCreate') {
-        // Client amounts are CC decimal strings; the SDK never rescales them.
+        // Client amounts are Canton base-unit integer strings; the SDK never rescales them.
         intent.amount = params.cantonGovernanceLockParams.amount;
         if (params.cantonGovernanceLockParams.merge !== undefined) {
           intent.merge = params.cantonGovernanceLockParams.merge;
@@ -710,7 +705,7 @@ export class Canton extends BaseCoin {
     if (params.cantonGovernanceLockUnlockParams) {
       intent.lockKind = params.cantonGovernanceLockUnlockParams.lockKind;
       intent.lockSubject = params.cantonGovernanceLockUnlockParams.lockSubject;
-      // Client amounts are CC decimal strings; the SDK never rescales them.
+      // Client amounts are Canton base-unit integer strings; the SDK never rescales them.
       intent.unlockAmount = params.cantonGovernanceLockUnlockParams.unlockAmount;
       intent.vestingStartTime = params.cantonGovernanceLockUnlockParams.vestingStartTime;
     }

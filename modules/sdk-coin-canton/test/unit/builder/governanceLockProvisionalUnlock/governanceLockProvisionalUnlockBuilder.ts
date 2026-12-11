@@ -4,6 +4,7 @@ import 'should';
 import { BitGoAPI } from '@bitgo/sdk-api';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { IWallet, TransactionType, TransactionParams } from '@bitgo/sdk-core';
+import BigNumber from 'bignumber.js';
 import { coins } from '@bitgo/statics';
 
 import { Canton, Tcanton, Transaction, TransactionBuilderFactory } from '../../../../src';
@@ -22,6 +23,9 @@ import {
   txHexWith,
 } from '../governanceLockTestUtils';
 
+/** The memo carries CC decimals, while intent amounts are Canton base units (1 CC = 10^10). */
+const ccOf = (baseUnits: string): string => new BigNumber(baseUnits).shiftedBy(-10).toFixed();
+
 type ProvisionalUnlockIntentInput = LockIntentInput & {
   lockKind: string;
   lockSubject: string;
@@ -32,7 +36,7 @@ const provisionalIntent: ProvisionalUnlockIntentInput = {
   intentType: 'cantonGovernanceLockProvisionalUnlock',
   lockKind: 'provisional-fa-lock',
   lockSubject: FA_SUBJECT,
-  unlockAmount: '5000',
+  unlockAmount: '50000000000000', // 5000 CC
   sequenceId: 'client-seq-1',
 };
 
@@ -64,10 +68,10 @@ describe('CIP-0127 GovernanceLockProvisionalUnlockBuilder', function () {
       assert.ok(!request.memoId.includes('vesting-start-time'));
     });
 
-    it('carries a fractional unlock amount only in the memo; the transfer stays zero', function () {
-      const request = requestFor({ ...provisionalIntent, unlockAmount: '0.0000000001' });
+    it('carries a base-unit unlock amount only in the memo, converted to CC; the transfer stays zero', function () {
+      const request = requestFor({ ...provisionalIntent, unlockAmount: '1' });
       assert.strictEqual(request.amount, '0');
-      assert.ok(request.memoId.includes('unlock-amount=0.0000000001'));
+      assert.ok(request.memoId.includes('unlock-amount=0.0000000001&'));
     });
 
     it('emits a Send transaction so SendQueue TxType.Send is unchanged', function () {
@@ -97,6 +101,11 @@ describe('CIP-0127 GovernanceLockProvisionalUnlockBuilder', function () {
       for (const unlockAmount of ['0', '0.0', '-1', 'abc', '', '1.12345678901']) {
         assert.throws(() => build({ unlockAmount }), /invalid governance lock intent.*unlockAmount/s, unlockAmount);
       }
+    });
+
+    it('a fractional unlock amount, which is not a base-unit integer', function () {
+      // The codec still accepts CC decimals, so the memo builder is the guard against a mis-scaled memo.
+      assert.throws(() => build({ unlockAmount: '1.5' }), /invalid governance lock amount/);
     });
 
     it('a subject that is not a full FA provider party id', function () {
@@ -144,7 +153,9 @@ describe('CIP-0127 GovernanceLockProvisionalUnlockBuilder', function () {
     });
 
     const memoFor = (intent: ProvisionalUnlockIntentInput) =>
-      `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${intent.unlockAmount}&lock-kind=${intent.lockKind}&lock-subject=${intent.lockSubject}`;
+      `cip-127/memo:request=unlock-and-start-vesting&unlock-amount=${ccOf(intent.unlockAmount)}&lock-kind=${
+        intent.lockKind
+      }&lock-subject=${intent.lockSubject}`;
 
     const verify = (txHex: string, intent: LockIntentInput | undefined, w: IWallet = wallet) =>
       coin.verifyTransaction({
