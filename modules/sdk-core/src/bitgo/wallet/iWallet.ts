@@ -359,14 +359,14 @@ export interface PrebuildTransactionOptions {
   /**
    * CIP-0127 create-lock / top-up / merge parameters (cantonGovernanceLockCreate intent). The backend builds the
    * protocol memo and selects input holdings, so none of those are accepted here. `amount` accepts the shared
-   * `{ value, symbol }` shape or a plain string; either way the value is a CC decimal string (up to 10 fractional
-   * digits), and the SDK unwraps it without rescaling before building the intent.
+   * `{ value, symbol }` shape or a plain string; either way the value is a Canton base-unit integer string
+   * (`1 CC = 10^10`), and the SDK unwraps it without rescaling before building the intent.
    */
   cantonGovernanceLockParams?: CantonGovernanceLockCreateInput;
   /**
    * CIP-0127 regular unlock parameters (cantonGovernanceLockUnlock intent). `unlockAmount` accepts the shared
-   * `{ value, symbol }` shape or a plain string; either way the value is a CC decimal string (up to 10 fractional
-   * digits), and the SDK unwraps it without rescaling before building the intent.
+   * `{ value, symbol }` shape or a plain string; either way the value is a Canton base-unit integer string
+   * (`1 CC = 10^10`), and the SDK unwraps it without rescaling before building the intent.
    */
   cantonGovernanceLockUnlockParams?: CantonGovernanceLockUnlockInput;
   /** CIP-0127 provisional FA unlock parameters (cantonGovernanceLockProvisionalUnlock intent). Same `unlockAmount` shapes. */
@@ -394,7 +394,7 @@ export interface PrebuildTransactionOptions {
 /**
  * Client input for a CIP-0127 create-lock, top-up, or explicit zero-value merge. Identical to
  * `CantonGovernanceLockCreateParams` except `amount` also accepts the shared `{ value, symbol }` component
- * shape (value is a CC decimal string, not lowest units); the SDK unwraps it to the plain string the intent carries.
+ * shape (value is a Canton base-unit integer string, `1 CC = 10^10`); the SDK unwraps it to the plain string the intent carries.
  */
 export interface CantonGovernanceLockCreateInput extends Omit<CantonGovernanceLockCreateParams, 'amount'> {
   amount: string | { value: string; symbol: string };
