@@ -170,6 +170,23 @@ describe('CIP-0127 GovernanceLockProvisionalUnlockBuilder', function () {
       (await verify(valid(provisionalIntent), provisionalIntent)).should.equal(true);
     });
 
+    it('verifies against the caller params when no intent is persisted', async function () {
+      const { lockKind, lockSubject, unlockAmount } = provisionalIntent;
+      const unlockParams = { lockKind, lockSubject, unlockAmount };
+      const verifyParams = (cantonGovernanceLockProvisionalUnlockParams: unknown) =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex: valid(provisionalIntent) },
+          txParams: {
+            type: 'cantonGovernanceLockProvisionalUnlock',
+            cantonGovernanceLockProvisionalUnlockParams,
+          } as unknown as TransactionParams & CantonTransactionParams,
+          wallet,
+          walletType: 'tss',
+        });
+      (await verifyParams(unlockParams)).should.equal(true);
+      await verifyParams({ ...unlockParams, unlockAmount: '4999' }).should.be.rejectedWith(/memo mismatch/);
+    });
+
     it('rejects a nonzero transfer amount', async function () {
       await verify(valid(provisionalIntent, { amount: '1.0000000000' }), provisionalIntent).should.be.rejectedWith(
         /amount mismatch/
