@@ -31,7 +31,27 @@ async function signAt(rawBytes: Buffer, signingKey: pgp.PrivateKey, date: Date) 
   return { message: rawBytes.toString('base64'), signature: signature as string };
 }
 
+// pgp.sign cannot set a signature expiration, so build the signature packet directly.
+async function signWithLifetime(rawBytes: Buffer, signingKey: pgp.PrivateKey, created: Date, lifetimeMs: number) {
+  const literal = (await pgp.createMessage({ binary: rawBytes })).packets[0] as pgp.LiteralDataPacket;
+  const keyPacket = signingKey.keyPacket as pgp.SecretKeyPacket;
+  const packet = Object.assign(new pgp.SignaturePacket(), {
+    signatureType: pgp.enums.signature.binary,
+    publicKeyAlgorithm: keyPacket.algorithm,
+    hashAlgorithm: pgp.enums.hash.sha256,
+    signatureExpirationTime: lifetimeMs / 1000,
+    signatureNeverExpires: false,
+  });
+  // openpgp's typings declare `data: Uint8Array`, but the implementation hashes a LiteralDataPacket.
+  await packet.sign(keyPacket, literal as unknown as Uint8Array, created, true);
+  const packets = new pgp.PacketList<pgp.SignaturePacket>();
+  packets.push(packet);
+  return { message: rawBytes.toString('base64'), signature: new pgp.Signature(packets).armor() };
+}
+
 const FUTURE_SIGNATURE_ERROR = /Signature creation time is in the future/;
+const EXPIRED_SIGNATURE_ERROR = /Signature is expired/;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 for (const [name, comms] of [
   ['EdDSA MPS', EddsaMpsComms],
@@ -91,6 +111,21 @@ for (const [name, comms] of [
         comms.verifyMpsMessage(msg, signer.publicKey, { allowClockSkew: true }),
         FUTURE_SIGNATURE_ERROR
       );
+    });
+
+    it('rejects an expired signature when allowClockSkew is set', async function () {
+      const oldSigner = await generateKeyPair('old-signer', new Date(Date.now() - 3 * DAY_MS));
+      const msg = await signWithLifetime(PAYLOAD, oldSigner.privateKey, new Date(Date.now() - 2 * DAY_MS), DAY_MS);
+      await assert.rejects(comms.verifyMpsMessage(msg, oldSigner.publicKey), EXPIRED_SIGNATURE_ERROR);
+      await assert.rejects(
+        comms.verifyMpsMessage(msg, oldSigner.publicKey, { allowClockSkew: true }),
+        EXPIRED_SIGNATURE_ERROR
+      );
+    });
+
+    it('accepts an unexpired signature with a lifetime when allowClockSkew is set', async function () {
+      const msg = await signWithLifetime(PAYLOAD, signer.privateKey, new Date(), DAY_MS);
+      assert.deepStrictEqual(await comms.verifyMpsMessage(msg, signer.publicKey, { allowClockSkew: true }), PAYLOAD);
     });
 
     it('rejects a skewed signature from a different key when allowClockSkew is set', async function () {

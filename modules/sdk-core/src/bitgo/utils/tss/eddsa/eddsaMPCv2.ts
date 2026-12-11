@@ -67,6 +67,10 @@ import {
   validateDsgSessionAdata,
 } from '../encryptedSessionSingleUse';
 
+// Offline key generation runs on air-gapped machines whose clocks can drift hours from BitGo's
+// HSM and from each other, so peer signatures dated ahead of the local clock are expected.
+const OFFLINE_KEYGEN_SIGNATURE_VERIFICATION: MPSComms.VerifyMpsMessageOptions = { allowClockSkew: true };
+
 export class EddsaMPCv2Utils extends BaseEddsaUtils {
   private static readonly MPS_DSG_SIGNING_USER_GPG_KEY = 'MPS_DSG_SIGNING_USER_GPG_KEY';
   private static readonly MPS_DSG_SIGNING_ROUND1_STATE = 'MPS_DSG_SIGNING_ROUND1_STATE';
@@ -835,13 +839,21 @@ export class EddsaMPCv2Utils extends BaseEddsaUtils {
     const dkg = new EddsaMPSDkg.DKG(3, 2, ownMsgFrom);
     await dkg.restoreSession(dkgSession);
 
-    const bitgoRawMsg1Bytes = await MPSComms.verifyMpsMessage(bitgoMsg1, bitgoKeyObj);
+    const bitgoRawMsg1Bytes = await MPSComms.verifyMpsMessage(
+      bitgoMsg1,
+      bitgoKeyObj,
+      OFFLINE_KEYGEN_SIGNATURE_VERIFICATION
+    );
     const bitgoDeserializedMsg1: MPSTypes.DeserializedMessage = {
       from: MPCv2PartiesEnum.BITGO,
       payload: new Uint8Array(bitgoRawMsg1Bytes),
     };
 
-    const counterPartyRawMsg1Bytes = await MPSComms.verifyMpsMessage(counterPartyMsg1, counterPartyKeyObj);
+    const counterPartyRawMsg1Bytes = await MPSComms.verifyMpsMessage(
+      counterPartyMsg1,
+      counterPartyKeyObj,
+      OFFLINE_KEYGEN_SIGNATURE_VERIFICATION
+    );
     const counterPartyDeserializedMsg1: MPSTypes.DeserializedMessage = {
       from: ownMsgFrom === MPCv2PartiesEnum.USER ? MPCv2PartiesEnum.BACKUP : MPCv2PartiesEnum.USER,
       payload: new Uint8Array(counterPartyRawMsg1Bytes),
@@ -922,13 +934,21 @@ export class EddsaMPCv2Utils extends BaseEddsaUtils {
     const dkg = new EddsaMPSDkg.DKG(3, 2, ownMsgFrom);
     await dkg.restoreSession(dkgSession);
 
-    const bitgoRawMsg2Bytes = await MPSComms.verifyMpsMessage(bitgoMsg2, bitgoKeyObj);
+    const bitgoRawMsg2Bytes = await MPSComms.verifyMpsMessage(
+      bitgoMsg2,
+      bitgoKeyObj,
+      OFFLINE_KEYGEN_SIGNATURE_VERIFICATION
+    );
     const bitgoDeserializedMsg2: MPSTypes.DeserializedMessage = {
       from: MPCv2PartiesEnum.BITGO,
       payload: new Uint8Array(bitgoRawMsg2Bytes),
     };
 
-    const counterPartyRawMsg2Bytes = await MPSComms.verifyMpsMessage(counterPartyMsg2, counterPartyKeyObj);
+    const counterPartyRawMsg2Bytes = await MPSComms.verifyMpsMessage(
+      counterPartyMsg2,
+      counterPartyKeyObj,
+      OFFLINE_KEYGEN_SIGNATURE_VERIFICATION
+    );
     const counterPartyDeserializedMsg2: MPSTypes.DeserializedMessage = {
       from: ownMsgFrom === MPCv2PartiesEnum.USER ? MPCv2PartiesEnum.BACKUP : MPCv2PartiesEnum.USER,
       payload: new Uint8Array(counterPartyRawMsg2Bytes),

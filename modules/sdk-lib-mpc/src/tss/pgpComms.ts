@@ -12,6 +12,10 @@ import * as pgp from 'openpgp';
  */
 export const SIGNATURE_DATE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 
+/** A PGP detached-signed message by a party.
+ * `message` is the raw payload encoded as base64.
+ * `signature` is an armored PGP detached signature over those bytes.
+ */
 export interface MPSSignedMessage {
   message: string;
   signature: string;
@@ -75,7 +79,9 @@ export async function verifyMpsMessage(
  */
 function clockSkewTolerantVerificationDate(signature: pgp.Signature): Date {
   const now = Date.now();
-  const created = signature.packets[0]?.created?.getTime() ?? now;
+  // Only a single-signer detached signature has an unambiguous creation time; anything else
+  // falls back to strict verification at `now`.
+  const created = signature.packets.length === 1 ? signature.packets[0].created?.getTime() ?? now : now;
   return new Date(Math.min(Math.max(created, now), now + SIGNATURE_DATE_TOLERANCE_MS));
 }
 

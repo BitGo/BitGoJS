@@ -910,6 +910,23 @@ describe('EddsaMPCv2Utils.createOfflineKeyGenRound1Share', () => {
   });
 });
 
+/** Re-signs an MPS message as if the signer's clock were `date`, e.g. an HSM or OVC running ahead. */
+async function resignAt(
+  msg: MPSTypes.MPSSignedMessage,
+  armoredPrivateKey: string,
+  date: Date
+): Promise<MPSTypes.MPSSignedMessage> {
+  const signature = await pgp.sign({
+    message: await pgp.createMessage({ binary: Buffer.from(msg.message, 'base64') }),
+    signingKeys: await pgp.readPrivateKey({ armoredKey: armoredPrivateKey }),
+    detached: true,
+    date,
+  });
+  return { message: msg.message, signature: signature as string };
+}
+
+const FIVE_MINUTES_AHEAD = () => new Date(Date.now() + 5 * 60 * 1000);
+
 describe('EddsaMPCv2Utils.createOfflineKeyGenRound2Share', () => {
   let eddsaMPCv2Utils: EddsaMPCv2Utils;
   let mockBitgo: BitGoBase;
@@ -1158,6 +1175,25 @@ describe('EddsaMPCv2Utils.createOfflineKeyGenRound2Share', () => {
     assert.strictEqual(sessionPayload.ownMsgFrom, MPCv2PartiesEnum.BACKUP, 'ownMsgFrom should be the backup party');
   });
 
+  it('accepts round 1 messages signed by clocks ahead of this machine', async () => {
+    const { result: userRound1 } = await runRound1(MPCv2PartiesEnum.USER);
+    const { result: backupRound1 } = await runRound1(MPCv2PartiesEnum.BACKUP);
+    const { bitgoMsg1 } = await buildCounterPartyAndBitgoMsgs(userRound1.signedMsg1, backupRound1.signedMsg1);
+    const ahead = FIVE_MINUTES_AHEAD();
+
+    const result = await eddsaMPCv2Utils.createOfflineKeyGenRound2Share({
+      walletPassphrase,
+      encryptedUserGpgPrvKey: sjcl.encrypt(walletPassphrase, userGpgKeyPair.privateKey),
+      encryptedRound1Session: userRound1.encryptedRound1Session,
+      bitgoGpgPubKey: bitgoGpgKeyPair.publicKey,
+      counterPartyGpgPubKey: backupGpgKeyPair.publicKey,
+      bitgoMsg1: await resignAt(bitgoMsg1, bitgoGpgKeyPair.privateKey, ahead),
+      counterPartyMsg1: await resignAt(backupRound1.signedMsg1, backupGpgKeyPair.privateKey, ahead),
+    });
+
+    assert.ok(result.signedMsg2.message, 'signedMsg2.message should be set');
+  });
+
   it('rejects a round 1 session encrypted for a different party', async () => {
     const { result: userRound1 } = await runRound1(MPCv2PartiesEnum.USER);
     const { result: backupRound1 } = await runRound1(MPCv2PartiesEnum.BACKUP);
@@ -1352,6 +1388,23 @@ describe('EddsaMPCv2Utils.createOfflineKeyGenFinalizeShare', () => {
       reducedKeyShareSpy.restore();
     }
     sinon.assert.notCalled(reducedKeyShareSpy);
+  });
+
+  it('accepts round 2 messages signed by clocks ahead of this machine', async () => {
+    const { userRound2, backupRound2, bitgoMsg2, bitgoCommonKeychain } = await runFullProtocol();
+    const ahead = FIVE_MINUTES_AHEAD();
+
+    const userFinalize = await eddsaMPCv2Utils.createOfflineKeyGenFinalizeShare({
+      walletPassphrase,
+      encryptedRound2Session: userRound2.encryptedRound2Session,
+      bitgoGpgPubKey: bitgoGpgKeyPair.publicKey,
+      counterPartyGpgPubKey: backupGpgKeyPair.publicKey,
+      bitgoMsg2: await resignAt(bitgoMsg2, bitgoGpgKeyPair.privateKey, ahead),
+      counterPartyMsg2: await resignAt(backupRound2.signedMsg2, backupGpgKeyPair.privateKey, ahead),
+      bitgoCommonKeychain,
+    });
+
+    assert.strictEqual(userFinalize.commonKeychain, bitgoCommonKeychain);
   });
 
   it('rejects mismatched bitgoCommonKeychain', async () => {
