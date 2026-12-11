@@ -184,6 +184,25 @@ describe('Hedera constantAddressPrefix', function () {
   }
 });
 
+describe('Cardano (AdaNetwork) addressPrefix', function () {
+  // CIP-5 Shelley payment-address HRP, asserted per network: mainnet `addr`,
+  // testnet `addr_test`. Token-qualified coins (ada:night) and OFC wrappers
+  // resolve to these same network records, so per-network values are what
+  // consumers (retail address poisoning detector) read.
+  for (const [label, network, hrp] of [
+    ['main.ada', Networks.main.ada, 'addr'],
+    ['test.ada', Networks.test.ada, 'addr_test'],
+  ] as const) {
+    it(`Networks.${label} has addressPrefix '${hrp}'`, function () {
+      network.should.have.property('addressPrefix', hrp);
+    });
+
+    it(`Networks.${label} leaves constantAddressPrefix unset`, function () {
+      network.should.not.have.property('constantAddressPrefix');
+    });
+  }
+});
+
 describe('Polymesh (POLYX) v8 network fields', function () {
   it('mainnet has v8SpecVersion and v8TxVersion', function () {
     const network: PolyxNetwork = Networks.main.polyx as PolyxNetwork;

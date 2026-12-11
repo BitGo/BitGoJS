@@ -91,6 +91,11 @@ export interface AdaNetwork extends BaseNetwork {
   maxValueSize: number;
   maxTransactionSize: number;
   coinsPerUtxoWord: number;
+  // bech32 HRP of Shelley payment addresses (CIP-5): `addr` on mainnet,
+  // `addr_test` on testnet. Same concept as the cosmos-family
+  // AccountNetwork.addressPrefix, but Cardano networks are AdaNetwork, not
+  // AccountNetwork. Consumers strip it before address comparisons.
+  addressPrefix?: string;
 }
 
 export interface AvalancheNetwork extends BaseNetwork {
@@ -251,6 +256,7 @@ class Ada extends Mainnet implements AdaNetwork {
   name = 'AdaCardano';
   family = CoinFamily.ADA;
   utxolibName = 'cardano';
+  addressPrefix = 'addr';
   poolDeposit = 500000000;
   stakeKeyDeposit = 2000000;
   explorerUrl = 'https://cardanoscan.io/transaction/';
@@ -264,6 +270,7 @@ class AdaTestnet extends Testnet implements AdaNetwork {
   name = 'AdaCardanoTestnet';
   family = CoinFamily.ADA;
   utxolibName = 'cardanoTestnet';
+  addressPrefix = 'addr_test';
   explorerUrl = 'https://preprod.cardanoscan.io/transaction/';
   accountExplorerUrl = 'https://preprod.cardanoscan.io/address/';
   coinsPerUtxoWord = 34482;
