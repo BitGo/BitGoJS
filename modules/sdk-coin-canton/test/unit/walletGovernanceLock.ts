@@ -19,14 +19,15 @@ describe('CIP-0127 Wallet.prebuildAndSignTransaction', function () {
   let signTransaction: sinon.SinonStub;
   const sandbox = sinon.createSandbox();
 
-  const lockParams = { lockKind: 'sv-lock', lockSubject: SV_SUBJECT, amount: '10000' };
-  const prebuildTx = (amount = lockParams.amount) => ({
+  // The intent amount is Canton base units (10,000 CC); the prebuilt ledger transfer carries the CC decimal.
+  const lockParams = { lockKind: 'sv-lock', lockSubject: SV_SUBJECT, amount: '100000000000000' };
+  const prebuildTx = (amountCc = '10000') => ({
     walletId: 'wallet-id',
     txRequestId: 'tx-request-id',
     txHex: txHexWith({
       sender: SENDER,
       receiver: CIP_0127_LOCK_MANAGER_PARTY,
-      amount,
+      amount: amountCc,
       memo: `cip-127/memo:request=create-lock&lock-kind=sv-lock&lock-subject=${SV_SUBJECT}`,
     }),
   });
