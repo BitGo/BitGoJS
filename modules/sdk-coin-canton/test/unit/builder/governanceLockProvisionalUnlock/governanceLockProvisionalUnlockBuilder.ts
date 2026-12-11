@@ -104,8 +104,8 @@ describe('CIP-0127 GovernanceLockProvisionalUnlockBuilder', function () {
     });
 
     it('a fractional unlock amount, which is not a base-unit integer', function () {
-      // The codec still accepts CC decimals, so the memo builder is the guard against a mis-scaled memo.
-      assert.throws(() => build({ unlockAmount: '1.5' }), /invalid governance lock amount/);
+      // The public-types codec requires a base-unit integer; the memo helper's own check is a second guard.
+      assert.throws(() => build({ unlockAmount: '1.5' }), /invalid governance lock intent.*unlockAmount/s);
     });
 
     it('a subject that is not a full FA provider party id', function () {
