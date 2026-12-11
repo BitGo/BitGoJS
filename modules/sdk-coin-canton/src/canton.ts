@@ -38,7 +38,9 @@ import { Transaction } from './lib/transaction/transaction';
 import {
   CANTON_GOVERNANCE_LOCK_INTENT_TYPES,
   CIP_0127_LOCK_MANAGER_PARTY,
+  CantonGovernanceLockTxParams,
   expectedGovernanceLockTransfer,
+  governanceLockIntentFromTxParams,
 } from './lib/governanceLock';
 import utils from './lib/utils';
 
@@ -50,7 +52,7 @@ export interface ExplainTransactionOptions {
   txHex: string;
 }
 
-export interface CantonTransactionParams extends TransactionParams {
+export interface CantonTransactionParams extends TransactionParams, CantonGovernanceLockTxParams {
   cantonCommandParams?: CantonCommandParams;
   broadridgeCommandParams?: BroadridgeCommandParams;
   executorPartyId?: string;
@@ -144,7 +146,11 @@ export class Canton extends BaseCoin {
       return this.verifyBroadridgeStandingDelegationTransaction(transaction, executorPartyId);
     }
     if (txParams.cantonGovernanceLockIntent || CANTON_GOVERNANCE_LOCK_INTENT_TYPES.includes(txParams.type ?? '')) {
-      return this.verifyGovernanceLockTransaction(transaction, txParams.cantonGovernanceLockIntent, params.wallet);
+      // The persisted intent is only on txParams for signing paths; right after a prebuild only the caller's own
+      // lock params are available, so the prebuilt transaction is checked against those.
+      const intent =
+        txParams.cantonGovernanceLockIntent ?? governanceLockIntentFromTxParams(txParams as CantonTransactionParams);
+      return this.verifyGovernanceLockTransaction(transaction, intent, params.wallet);
     }
     switch (transaction.type) {
       case TransactionType.WalletInitialization:

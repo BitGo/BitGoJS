@@ -213,6 +213,50 @@ describe('CIP-0127 GovernanceLockCreateBuilder', function () {
         ...extra,
       });
 
+    describe('verified against the caller params, with no persisted intent', function () {
+      // Wallet.prebuildAndSignTransaction verifies right after the prebuild with { ...buildParams, ...params }:
+      // the caller's own lock params and type, but not the txRequest intent.
+      const verifyParams = (txHex: string, cantonGovernanceLockParams: unknown) =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: {
+            type: 'cantonGovernanceLockCreate',
+            cantonGovernanceLockParams,
+          } as unknown as TransactionParams & CantonTransactionParams,
+          wallet,
+          walletType: 'tss',
+        });
+      const params = { lockKind: svIntent.lockKind, lockSubject: svIntent.lockSubject, amount: svIntent.amount };
+
+      it('accepts a matching create-lock transaction', async function () {
+        (await verifyParams(valid(svIntent), params)).should.equal(true);
+      });
+
+      it('accepts the { value } amount shape', async function () {
+        const amount = { value: svIntent.amount, symbol: 'tcanton' };
+        (await verifyParams(valid(svIntent), { ...params, amount })).should.equal(true);
+      });
+
+      it('accepts an explicit merge', async function () {
+        const merge = { ...params, amount: '0', merge: true };
+        (await verifyParams(valid({ ...svIntent, ...merge }, { amount: '0.0000000000' }), merge)).should.equal(true);
+      });
+
+      it('rejects a transaction that does not match the requested amount', async function () {
+        await verifyParams(valid(svIntent, { amount: '9999' }), params).should.be.rejectedWith(/amount mismatch/);
+      });
+
+      it('rejects a transaction that does not match the requested lock subject', async function () {
+        await verifyParams(valid(svIntent), { ...params, lockSubject: 'Other-SV' }).should.be.rejectedWith(
+          /memo mismatch/
+        );
+      });
+
+      it('fails closed when neither an intent nor lock params are present', async function () {
+        await verifyParams(valid(svIntent), undefined).should.be.rejectedWith(/missing cantonGovernanceLockIntent/);
+      });
+    });
+
     it('accepts a matching create-lock transaction', async function () {
       (await verify(valid(svIntent), svIntent)).should.equal(true);
     });

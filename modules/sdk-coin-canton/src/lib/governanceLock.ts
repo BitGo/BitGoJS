@@ -160,3 +160,62 @@ export function expectedGovernanceLockTransfer(input: unknown): ExpectedGovernan
       throw new Error('unsupported governance lock intent type');
   }
 }
+
+/** Lock params as the caller passes them to `prebuildAndSignTransaction`; amounts may use the `{ value }` shape. */
+export interface CantonGovernanceLockTxParams {
+  type?: string;
+  cantonGovernanceLockParams?: { lockKind?: string; lockSubject?: string; amount?: unknown; merge?: boolean };
+  cantonGovernanceLockUnlockParams?: {
+    lockKind?: string;
+    lockSubject?: string;
+    unlockAmount?: unknown;
+    vestingStartTime?: string;
+  };
+  cantonGovernanceLockProvisionalUnlockParams?: { lockKind?: string; lockSubject?: string; unlockAmount?: unknown };
+}
+
+const unwrapAmount = (amount: unknown): unknown =>
+  typeof amount === 'object' && amount !== null && 'value' in amount ? (amount as { value: unknown }).value : amount;
+
+/**
+ * Rebuilds the typed lock intent from the lock the caller asked for. Used for the local check that runs right
+ * after the prebuild, before a signing path has the persisted txRequest intent to hand to the verifier. The result
+ * is untrusted input: `expectedGovernanceLockTransfer` decodes and validates it. Returns undefined when the
+ * params for the given `type` are absent, so the verifier fails closed.
+ */
+export function governanceLockIntentFromTxParams(txParams: CantonGovernanceLockTxParams): unknown {
+  switch (txParams.type) {
+    case 'cantonGovernanceLockCreate': {
+      const params = txParams.cantonGovernanceLockParams;
+      if (!params) return undefined;
+      const { lockKind, lockSubject, merge } = params;
+      return {
+        intentType: txParams.type,
+        lockKind,
+        lockSubject,
+        amount: unwrapAmount(params.amount),
+        ...(merge !== undefined && { merge }),
+      };
+    }
+    case 'cantonGovernanceLockUnlock': {
+      const params = txParams.cantonGovernanceLockUnlockParams;
+      if (!params) return undefined;
+      const { lockKind, lockSubject, vestingStartTime } = params;
+      return {
+        intentType: txParams.type,
+        lockKind,
+        lockSubject,
+        unlockAmount: unwrapAmount(params.unlockAmount),
+        vestingStartTime,
+      };
+    }
+    case 'cantonGovernanceLockProvisionalUnlock': {
+      const params = txParams.cantonGovernanceLockProvisionalUnlockParams;
+      if (!params) return undefined;
+      const { lockKind, lockSubject } = params;
+      return { intentType: txParams.type, lockKind, lockSubject, unlockAmount: unwrapAmount(params.unlockAmount) };
+    }
+    default:
+      return undefined;
+  }
+}
