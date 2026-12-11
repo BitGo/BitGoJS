@@ -31,7 +31,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@bitgo/public-types": "7.6.5",
+    "@bitgo/public-types": "7.11.1",
     "@bitgo/secp256k1": "^1.11.1",
     "@bitgo/statics": "^59.38.0",
     "create-hmac": "^1.1.7",
