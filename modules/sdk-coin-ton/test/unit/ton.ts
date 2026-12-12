@@ -12,8 +12,10 @@ import {
   MPCSweepTxs,
   MPCTx,
   RecoveryProviderError,
+  resolveEffectiveTxParams,
   signRecoveryEddsaMPCv2,
   TransactionExplanation,
+  VerifyTransactionOptions,
 } from '@bitgo/sdk-core';
 import should from 'should';
 import utils from '../../src/lib/utils';
@@ -249,6 +251,92 @@ describe('TON:', function () {
         .verifyTransaction({ txParams, txPrebuild, verification: {} } as any)
         .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
     });
+
+    it('should succeed to verify transaction when the memo is provided as a tx-level param', async function () {
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [
+          {
+            address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG',
+            amount: '10000000',
+          },
+        ],
+        memo: { value: '1234', type: '' },
+      };
+      const isTransactionVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, verification: {} });
+      isTransactionVerified.should.equal(true);
+    });
+
+    it('should fail to verify transaction when the tx-level memo does not match the tx comment', async function () {
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [
+          {
+            address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG',
+            amount: '10000000',
+          },
+        ],
+        memo: { value: '9999', type: '' },
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild, verification: {} })
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should fail to verify transaction when the address memoId and the tx-level memo conflict', async function () {
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [testData.signedSendTransactionForMemoId.recipient],
+        memo: { value: '9999', type: '' },
+      };
+      await basecoin
+        .verifyTransaction({ txParams, txPrebuild, verification: {} })
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should succeed to verify transaction when the tx-level memo is empty and the tx has no comment', async function () {
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedSendTransaction.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const txParams = {
+        recipients: [testData.signedSendTransaction.recipient],
+        memo: { value: '', type: '' },
+      };
+      const isTransactionVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, verification: {} });
+      isTransactionVerified.should.equal(true);
+    });
+
+    it('should succeed to verify a memo transaction re-signed from a persisted intent', async function () {
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const txRequest = {
+        intent: {
+          intentType: 'payment',
+          recipients: [
+            {
+              address: { address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG' },
+              amount: { value: '10000000', symbol: 'tton' },
+            },
+          ],
+          memo: '1234',
+        },
+      };
+      const txParams = resolveEffectiveTxParams(txRequest as Parameters<typeof resolveEffectiveTxParams>[0], undefined);
+      const isTransactionVerified = await basecoin.verifyTransaction({ txParams, txPrebuild, verification: {} });
+      isTransactionVerified.should.equal(true);
+    });
   });
 
   describe('Verify transaction (mainnet TonWeb path): ', () => {
@@ -291,6 +379,76 @@ describe('TON:', function () {
           verification: {},
         } as any)
         .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should succeed to verify when the memo is provided as a tx-level param', async function () {
+      const isVerified = await mainnetCoin.verifyTransaction({
+        txParams: {
+          recipients: [
+            {
+              address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG',
+              amount: '10000000',
+            },
+          ],
+          memo: { value: '1234', type: '' },
+        },
+        txPrebuild: { txHex, txInfo: {} },
+        verification: {},
+      } as unknown as VerifyTransactionOptions);
+      isVerified.should.equal(true);
+    });
+
+    it('should fail to verify when the tx-level memo does not match the tx comment', async function () {
+      await mainnetCoin
+        .verifyTransaction({
+          txParams: {
+            recipients: [
+              {
+                address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG',
+                amount: '10000000',
+              },
+            ],
+            memo: { value: '9999', type: '' },
+          },
+          txPrebuild: { txHex, txInfo: {} },
+          verification: {},
+        } as unknown as VerifyTransactionOptions)
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should fail to verify when the address memoId and the tx-level memo conflict', async function () {
+      await mainnetCoin
+        .verifyTransaction({
+          txParams: {
+            recipients: [testData.signedSendTransactionForMemoId.recipient],
+            memo: { value: '9999', type: '' },
+          },
+          txPrebuild: { txHex, txInfo: {} },
+          verification: {},
+        } as unknown as VerifyTransactionOptions)
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should succeed to verify a memo transaction re-signed from a persisted intent', async function () {
+      const txRequest = {
+        intent: {
+          intentType: 'payment',
+          recipients: [
+            {
+              address: { address: 'EQA0i8-CdGnF_DhUHHf92R1ONH6sIA9vLZ_WLcCIhfBBXwtG' },
+              amount: { value: '10000000', symbol: 'ton' },
+            },
+          ],
+          memo: '1234',
+        },
+      };
+      const txParams = resolveEffectiveTxParams(txRequest as Parameters<typeof resolveEffectiveTxParams>[0], undefined);
+      const isVerified = await mainnetCoin.verifyTransaction({
+        txParams,
+        txPrebuild: { txHex, txInfo: {} },
+        verification: {},
+      } as unknown as VerifyTransactionOptions);
+      isVerified.should.equal(true);
     });
 
     it('should expose the full snake-format comment as the memo', async function () {

@@ -1,7 +1,7 @@
 import Tonweb from 'tonweb';
 import should from 'should';
 import * as sinon from 'sinon';
-import { TransactionExplanation } from '@bitgo/sdk-core';
+import { TransactionExplanation, VerifyTransactionOptions } from '@bitgo/sdk-core';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { BitGoAPI } from '@bitgo/sdk-api';
 import { JettonToken, Ton, TonParseTransactionOptions } from '../../src';
@@ -234,6 +234,61 @@ describe('Jetton Tokens', function () {
       };
       await testnetJettonToken
         .verifyTransaction({ txParams, txPrebuild, verification: {} } as any)
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should succeed to verify transaction when the memo is provided as a tx-level param', async function () {
+      const txParams = {
+        recipients: [
+          {
+            address: 'UQB-CM6DF-jpq9XVdiSdefAMU5KC1gpZuYBFp-Q65aUhn0OP',
+            amount: testData.signedTokenSendTransactionForMemoId.recipient.amount,
+          },
+        ],
+        memo: { value: '1234', type: '' },
+      };
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedTokenSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      const isVerified = await testnetJettonToken.verifyTransaction({
+        txParams,
+        txPrebuild,
+        verification: {},
+      } as unknown as VerifyTransactionOptions);
+      isVerified.should.equal(true);
+    });
+
+    it('should fail to verify transaction when the tx-level memo differs from the forward comment', async function () {
+      const txParams = {
+        recipients: [
+          {
+            address: 'UQB-CM6DF-jpq9XVdiSdefAMU5KC1gpZuYBFp-Q65aUhn0OP',
+            amount: testData.signedTokenSendTransactionForMemoId.recipient.amount,
+          },
+        ],
+        memo: { value: '9999', type: '' },
+      };
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedTokenSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      await testnetJettonToken
+        .verifyTransaction({ txParams, txPrebuild, verification: {} } as unknown as VerifyTransactionOptions)
+        .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+    });
+
+    it('should fail to verify transaction when the address memoId and the tx-level memo conflict', async function () {
+      const txParams = {
+        recipients: [testData.signedTokenSendTransactionForMemoId.recipient],
+        memo: { value: '9999', type: '' },
+      };
+      const txPrebuild = {
+        txHex: Buffer.from(testData.signedTokenSendTransactionForMemoId.tx, 'base64').toString('hex'),
+        txInfo: {},
+      };
+      await testnetJettonToken
+        .verifyTransaction({ txParams, txPrebuild, verification: {} } as unknown as VerifyTransactionOptions)
         .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
     });
 
