@@ -6,10 +6,16 @@ import { coins } from '@bitgo/statics';
 
 import { Flr, Tflr } from '../../src/index';
 import { ExplainTransactionOptions } from '../../src/iface';
-import { UnsignedSweepTxMPCv2 } from '@bitgo/abstract-eth';
-import { mockDataUnsignedSweep, mockDataNonBitGoRecovery, EXPORT_C_TEST_DATA } from '../resources';
+import { AbstractEthLikeNewCoins, UnsignedSweepTxMPCv2 } from '@bitgo/abstract-eth';
+import { mockDataUnsignedSweep, mockDataNonBitGoRecovery, EXPORT_C_TEST_DATA, IMPORT_C_TEST_DATA } from '../resources';
 import nock from 'nock';
-import { common, TransactionType, Wallet } from '@bitgo/sdk-core';
+import {
+  common,
+  InvalidTransactionError,
+  TransactionType,
+  TxIntentMismatchRecipientError,
+  Wallet,
+} from '@bitgo/sdk-core';
 import { FeeMarketEIP1559Transaction } from '@ethereumjs/tx';
 import { stripHexPrefix } from '@ethereumjs/util';
 import * as sinon from 'sinon';
@@ -618,6 +624,285 @@ describe('flr', function () {
           walletType: 'onchain',
         });
         isTransactionVerified.should.equal(true);
+      });
+
+      describe('Atomic cross-chain TSS verification (CECHO-2687)', function () {
+        const atomicSandbox = sinon.createSandbox();
+        let warnStub: sinon.SinonStub;
+
+        const evmTransferRecipient = '0x4e1e3d4856ad8b33352eb3add5ff12ea3206169a';
+        const evmTransferAmount = '100000000000000000';
+        const evmTransferTxHex =
+          '02f17281d902850ba43b740283061a80944e1e3d4856ad8b33352eb3add5ff12ea3206169a88016345785d8a000080c0808080';
+
+        async function expectRejectedWith(
+          promise: Promise<unknown>,
+          ErrorClass: typeof InvalidTransactionError | typeof TxIntentMismatchRecipientError,
+          pattern: RegExp
+        ): Promise<void> {
+          try {
+            await promise;
+          } catch (error) {
+            should.exist(error);
+            (error as Error).should.be.instanceOf(ErrorClass);
+            (error as Error).message.should.match(pattern);
+            return;
+          }
+          throw new Error('expected promise to reject');
+        }
+
+        beforeEach(function () {
+          warnStub = atomicSandbox.stub(console, 'warn');
+        });
+
+        afterEach(function () {
+          atomicSandbox.restore();
+        });
+
+        it('should accept valid FLR atomic exports and emit incomplete-verification warning', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const parentSpy = atomicSandbox.spy(AbstractEthLikeNewCoins.prototype, 'verifyTssTransaction');
+          const hexVariants = [
+            EXPORT_C_TEST_DATA.unsignedTxHex,
+            EXPORT_C_TEST_DATA.unsignedTxHex.slice(2),
+            EXPORT_C_TEST_DATA.fullsigntxHex,
+          ];
+
+          for (const type of ['export', 'Export']) {
+            for (const txHex of hexVariants) {
+              warnStub.resetHistory();
+              parentSpy.resetHistory();
+
+              const verified = await tflrCoin.verifyTransaction({
+                txParams: {
+                  type,
+                  recipients: [{ address: EXPORT_C_TEST_DATA.pMultisigAddress, amount: EXPORT_C_TEST_DATA.amount }],
+                } as never,
+                txPrebuild: { txHex, coin: 'tflr', walletId: 'fakeWalletId' } as never,
+                wallet,
+                verification: {},
+                walletType: 'tss',
+              });
+
+              verified.should.equal(true);
+              parentSpy.called.should.be.false();
+              warnStub.calledOnce.should.be.true();
+              const warningMsg = String(warnStub.firstCall.args[0]);
+              warningMsg.should.match(new RegExp(`^\\[tss verification\\] ${type}:`));
+              warningMsg.should.not.containEql(EXPORT_C_TEST_DATA.cHexAddress);
+              warningMsg.should.not.containEql(EXPORT_C_TEST_DATA.pMultisigAddress);
+            }
+          }
+        });
+
+        it('should accept valid FLR atomic imports without recipients and emit warning', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const parentSpy = atomicSandbox.spy(AbstractEthLikeNewCoins.prototype, 'verifyTssTransaction');
+          const hexVariants = [
+            IMPORT_C_TEST_DATA.unsignedTxHex,
+            IMPORT_C_TEST_DATA.unsignedTxHex.slice(2),
+            IMPORT_C_TEST_DATA.fullSigntxHex,
+          ];
+
+          for (const type of ['import', 'Import', 'importtoc', 'ImportToC']) {
+            for (const txHex of hexVariants) {
+              warnStub.resetHistory();
+              parentSpy.resetHistory();
+
+              const verified = await tflrCoin.verifyTssTransaction({
+                txParams: { type } as never,
+                txPrebuild: { txHex } as never,
+                wallet,
+                verification: {},
+              });
+
+              verified.should.equal(true);
+              parentSpy.called.should.be.false();
+              warnStub.calledOnce.should.be.true();
+              const warningMsg = String(warnStub.firstCall.args[0]);
+              warningMsg.should.match(new RegExp(`^\\[tss verification\\] ${type}:`));
+              warningMsg.should.not.containEql(IMPORT_C_TEST_DATA.to);
+            }
+          }
+        });
+
+        it('should fail for malformed atomic-prefixed bytes without emitting a warning', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const malformedHexes = [
+            '0x0000',
+            '0000',
+            '0x0000deadbeef',
+            '0000deadbeef',
+            '0x0000zzzz',
+            EXPORT_C_TEST_DATA.unsignedTxHex.slice(0, 60),
+          ];
+
+          for (const type of ['export', 'import', 'importtoc']) {
+            for (const txHex of malformedHexes) {
+              warnStub.resetHistory();
+              await expectRejectedWith(
+                tflrCoin.verifyTransaction({
+                  txParams: { type } as never,
+                  txPrebuild: { txHex, coin: 'tflr', walletId: 'fakeWalletId' } as never,
+                  wallet,
+                  verification: {},
+                  walletType: 'tss',
+                }),
+                InvalidTransactionError,
+                /Invalid FLR atomic transaction/
+              );
+              warnStub.called.should.be.false();
+            }
+          }
+        });
+
+        it('should fail when atomic bytes belong to a different Flare network', async function () {
+          const mainnetWallet = new Wallet(bitgo, flrCoin, {});
+          await expectRejectedWith(
+            flrCoin.verifyTssTransaction({
+              txParams: { type: 'export' } as never,
+              txPrebuild: { txHex: EXPORT_C_TEST_DATA.unsignedTxHex } as never,
+              wallet: mainnetWallet,
+              verification: {},
+            }),
+            InvalidTransactionError,
+            /Invalid FLR atomic transaction:.*AssetID mismatch/
+          );
+          warnStub.called.should.be.false();
+        });
+
+        it('should fail when decoded atomic transaction type does not match declared intent type', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+
+          await expectRejectedWith(
+            tflrCoin.verifyTssTransaction({
+              txParams: { type: 'export' } as never,
+              txPrebuild: { txHex: IMPORT_C_TEST_DATA.unsignedTxHex } as never,
+              wallet,
+              verification: {},
+            }),
+            TxIntentMismatchRecipientError,
+            /does not match declared intent type 'export'/
+          );
+          warnStub.called.should.be.false();
+
+          for (const type of ['import', 'importtoc']) {
+            warnStub.resetHistory();
+            await expectRejectedWith(
+              tflrCoin.verifyTssTransaction({
+                txParams: { type } as never,
+                txPrebuild: { txHex: EXPORT_C_TEST_DATA.unsignedTxHex } as never,
+                wallet,
+                verification: {},
+              }),
+              TxIntentMismatchRecipientError,
+              new RegExp(`does not match declared intent type '${type}'`)
+            );
+            warnStub.called.should.be.false();
+          }
+        });
+
+        it('should fail when wallet is missing for an atomic TSS transaction', async function () {
+          await tflrCoin
+            .verifyTssTransaction({
+              txParams: { type: 'export' } as never,
+              txPrebuild: { txHex: EXPORT_C_TEST_DATA.unsignedTxHex } as never,
+              wallet: undefined as never,
+              verification: {},
+            })
+            .should.be.rejectedWith('missing params');
+          warnStub.called.should.be.false();
+        });
+
+        it('should delegate non-atomic FLR EVM transfers to the parent verifier', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const parentSpy = atomicSandbox.spy(AbstractEthLikeNewCoins.prototype, 'verifyTssTransaction');
+
+          const verified = await tflrCoin.verifyTransaction({
+            txParams: {
+              type: 'transfer',
+              recipients: [{ address: evmTransferRecipient, amount: evmTransferAmount }],
+            } as never,
+            txPrebuild: { txHex: evmTransferTxHex, coin: 'tflr', walletId: 'fakeWalletId' } as never,
+            wallet,
+            verification: {},
+            walletType: 'tss',
+          });
+          verified.should.equal(true);
+          parentSpy.calledOnce.should.be.true();
+          warnStub.called.should.be.false();
+
+          parentSpy.resetHistory();
+          await expectRejectedWith(
+            tflrCoin.verifyTransaction({
+              txParams: {
+                type: 'transfer',
+                recipients: [{ address: address2, amount: evmTransferAmount }],
+              } as never,
+              txPrebuild: { txHex: evmTransferTxHex, coin: 'tflr', walletId: 'fakeWalletId' } as never,
+              wallet,
+              verification: {},
+              walletType: 'tss',
+            }),
+            TxIntentMismatchRecipientError,
+            /recipient/i
+          );
+          parentSpy.calledOnce.should.be.true();
+        });
+
+        it('should delegate atomic bytes with non-atomic types to the parent verifier', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const parentSpy = atomicSandbox.spy(AbstractEthLikeNewCoins.prototype, 'verifyTssTransaction');
+
+          await tflrCoin
+            .verifyTssTransaction({
+              txParams: {
+                type: 'transfer',
+                recipients: [{ address: evmTransferRecipient, amount: evmTransferAmount }],
+              } as never,
+              txPrebuild: { txHex: EXPORT_C_TEST_DATA.unsignedTxHex } as never,
+              wallet,
+              verification: {},
+            })
+            .should.be.rejected();
+          parentSpy.calledOnce.should.be.true();
+          warnStub.called.should.be.false();
+
+          parentSpy.resetHistory();
+          await expectRejectedWith(
+            tflrCoin.verifyTssTransaction({
+              txParams: {
+                type: 'unknownAtomicIntent',
+                recipients: [{ address: evmTransferRecipient, amount: evmTransferAmount }],
+              } as never,
+              txPrebuild: { txHex: EXPORT_C_TEST_DATA.unsignedTxHex } as never,
+              wallet,
+              verification: {},
+            }),
+            TxIntentMismatchRecipientError,
+            /no TSS transaction verifier is implemented for intent type 'unknownAtomicIntent'/
+          );
+          parentSpy.calledOnce.should.be.true();
+          warnStub.called.should.be.false();
+        });
+
+        it('should delegate declared atomic types with non-atomic bytes to the parent verifier', async function () {
+          const wallet = new Wallet(bitgo, tflrCoin, {});
+          const parentSpy = atomicSandbox.spy(AbstractEthLikeNewCoins.prototype, 'verifyTssTransaction');
+
+          const verified = await tflrCoin.verifyTssTransaction({
+            txParams: {
+              type: 'export',
+              recipients: [{ address: evmTransferRecipient, amount: evmTransferAmount }],
+            } as never,
+            txPrebuild: { txHex: evmTransferTxHex } as never,
+            wallet,
+            verification: {},
+          });
+          verified.should.equal(true);
+          parentSpy.calledOnce.should.be.true();
+          warnStub.calledOnce.should.be.true();
+        });
       });
     });
 

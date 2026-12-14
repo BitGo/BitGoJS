@@ -17,7 +17,9 @@ import {
   BaseTransaction,
   BitGoBase,
   common,
+  Entry,
   FeeEstimateOptions,
+  InvalidTransactionError,
   IWallet,
   isAvalancheAtomicTx,
   MPCAlgorithm,
@@ -26,16 +28,18 @@ import {
   Recipient,
   SignableTransaction,
   TransactionExplanation,
-  Entry,
+  TransactionType,
+  TxIntentMismatchRecipientError,
 } from '@bitgo/sdk-core';
 import { BaseCoin as StaticsBaseCoin, coins } from '@bitgo/statics';
 import {
   AbstractEthLikeNewCoins,
+  OfflineVaultTxInfo,
   optionalDeps,
+  RecoverOptions,
   recoveryBlockchainExplorerQuery,
   UnsignedSweepTxMPCv2,
-  RecoverOptions,
-  OfflineVaultTxInfo,
+  VerifyEthTransactionOptions,
 } from '@bitgo/abstract-eth';
 import { TransactionBuilder } from './lib';
 import { FlrPLib } from '@bitgo/sdk-coin-flrp';
@@ -53,11 +57,25 @@ import {
 } from './iface';
 
 /**
- * Extended TransactionExplanation interface with inputs for atomic transactions
+ * Extended TransactionExplanation interface with inputs and type for atomic transactions
  */
 interface AtomicTransactionExplanation extends TransactionExplanation {
   inputs: Entry[];
+  type: TransactionType;
 }
+
+/**
+ * Declared TSS intent types for FLR cross-chain atomic transactions (Avalanche codec prefix `0x0000`).
+ * Maps each accepted spelling to the expected decoded atomic TransactionType.
+ */
+const ATOMIC_TSS_INTENT_TYPES = new Map<string, TransactionType>([
+  ['export', TransactionType.Export],
+  ['Export', TransactionType.Export],
+  ['import', TransactionType.Import],
+  ['Import', TransactionType.Import],
+  ['importtoc', TransactionType.Import],
+  ['ImportToC', TransactionType.Import],
+]);
 
 export class Flr extends AbstractEthLikeNewCoins {
   protected constructor(bitgo: BitGoBase, staticsCoin?: Readonly<StaticsBaseCoin>) {
@@ -215,6 +233,74 @@ export class Flr extends AbstractEthLikeNewCoins {
       changeOutputs: [], // account based does not use change outputs
       changeAmount: '0', // account base does not make change
     };
+  }
+
+  /**
+   * Strip a leading `0x`/`0X` prefix from a hex string.
+   */
+  private static stripAtomicHexPrefix(txHex: string): string {
+    return txHex.startsWith('0x') || txHex.startsWith('0X') ? txHex.slice(2) : txHex;
+  }
+
+  /**
+   * Check whether serialized transaction hex carries the Avalanche atomic codec prefix (`0x0000`).
+   */
+  private static isAtomicCodecHex(txHex: unknown): txHex is string {
+    return typeof txHex === 'string' && Flr.stripAtomicHexPrefix(txHex).startsWith('0000');
+  }
+
+  /**
+   * Verify a TSS transaction prebuild for FLR.
+   *
+   * FLR cross-chain atomic transactions (`export` / `import` / `importtoc`) use the Avalanche codec
+   * prefix `0x0000` rather than EVM RLP. For a declared atomic intent with `0x0000`-prefixed bytes,
+   * decode with the atomic parser so malformed bytes fail while valid atomic exports/imports emit
+   * an explicit incomplete-verification warning instead of being parsed as ordinary EVM
+   * transactions. Everything else delegates to `super.verifyTssTransaction`.
+   *
+   * Known sdk-core gap (separate workstream): on the pre-hashed MPCv2 path, atomic
+   * `serializedTxHex` is not bound to the signed `signableHex` digest.
+   */
+  async verifyTssTransaction(params: VerifyEthTransactionOptions): Promise<boolean> {
+    const { txParams, txPrebuild, wallet } = params;
+    const txType = typeof txParams?.type === 'string' ? txParams.type : undefined;
+    const expectedAtomicType = txType !== undefined ? ATOMIC_TSS_INTENT_TYPES.get(txType) : undefined;
+    const txHex = txPrebuild?.txHex;
+
+    if (txType !== undefined && expectedAtomicType !== undefined && Flr.isAtomicCodecHex(txHex)) {
+      if (!wallet) {
+        throw new Error('missing params');
+      }
+
+      let explainedTx: AtomicTransactionExplanation;
+      try {
+        explainedTx = await this.explainAtomicTransaction(Flr.stripAtomicHexPrefix(txHex));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new InvalidTransactionError(`Invalid FLR atomic transaction: ${message}`);
+      }
+
+      if (explainedTx.type !== expectedAtomicType) {
+        throw new TxIntentMismatchRecipientError(
+          `FLR atomic transaction type '${
+            TransactionType[explainedTx.type]
+          }' does not match declared intent type '${txType}'`,
+          undefined,
+          [txParams],
+          txHex,
+          [],
+          explainedTx
+        );
+      }
+
+      this.warnTssVerificationIncomplete(
+        txType,
+        'FLR cross-chain atomic transaction decoded, but recipients, amounts, and pre-hashed digest binding were not verified against the intent'
+      );
+      return true;
+    }
+
+    return super.verifyTssTransaction(params);
   }
 
   /**
