@@ -151,6 +151,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Bug Fixes
 
 * **statics:** direct FLRP transaction links to the Flare P-Chain Explorer.
+* **statics:** rename BSC USDT display names from BSC-USD to USDT (CECHO-3059).
 
 # [59.29.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.28.0...%40bitgo%2Fstatics%4059.29.0) (2026-11-05)
 
