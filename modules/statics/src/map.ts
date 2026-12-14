@@ -2,12 +2,39 @@ import { BaseCoin } from './base';
 import {
   DuplicateCoinDefinitionError,
   CoinNotDefinedError,
+  CoinClassMismatchError,
+  CoinImmutableFieldsMismatchError,
   DuplicateCoinIdDefinitionError,
   DuplicateContractAddressDefinitionError,
   DuplicateNftCollectionIdDefinitionError,
 } from './errors';
 import { ContractAddressDefinedToken, NFTCollectionIdDefinedToken } from './account';
 import { EthereumNetwork } from './networks';
+
+const FIELDS_ALLOWED_TO_CHANGE: ReadonlySet<string> = new Set(['name', 'features']);
+
+/**
+ * A replacement may only change the fields in FIELDS_ALLOWED_TO_CHANGE; every other
+ * field of the coin must be identical. Throws CoinImmutableFieldsMismatchError on the
+ * first field outside the allowlist that differs. Fields added to a coin class are
+ * protected by default until they are explicitly allowlisted.
+ */
+export function assertImmutableFieldsUnchanged(
+  existingCoin: Readonly<BaseCoin>,
+  replacement: Readonly<BaseCoin>
+): void {
+  // subclass-only fields (e.g. contractAddress) are not on BaseCoin's type but are own properties at runtime
+  const fieldNames = new Set([...Object.keys(existingCoin), ...Object.keys(replacement)]) as Set<keyof BaseCoin>;
+  for (const field of fieldNames) {
+    if (FIELDS_ALLOWED_TO_CHANGE.has(field)) {
+      continue;
+    }
+    // coin fields are plain data (primitives, arrays, network/extension objects), so serialized form is a faithful comparison
+    if (JSON.stringify(existingCoin[field]) !== JSON.stringify(replacement[field])) {
+      throw new CoinImmutableFieldsMismatchError(existingCoin.name, field);
+    }
+  }
+}
 
 export class CoinMap {
   private readonly _map = new Map<string, Readonly<BaseCoin>>();
@@ -111,8 +138,15 @@ export class CoinMap {
    * @param {Readonly<BaseCoin>} coin new coin object
    */
   public replace(coin: Readonly<BaseCoin>): void {
-    if (this.has(coin.id)) {
-      const oldCoin = this.get(coin.id);
+    const oldCoin = this.getOrUndefined(coin.id);
+    if (oldCoin) {
+      // an id match must always be the same coin class — swapping classes would
+      // silently change behavior for every consumer keyed off this map
+      if (oldCoin.constructor !== coin.constructor) {
+        throw new CoinClassMismatchError(oldCoin.name, oldCoin.constructor.name, coin.constructor.name);
+      }
+      // immutable identity fields (id, name, alias, contract address) must survive a replacement
+      assertImmutableFieldsUnchanged(oldCoin, coin);
       this._map.delete(oldCoin.name);
       this._coinByIds.delete(oldCoin.id);
       if (oldCoin.alias) {
