@@ -1065,10 +1065,10 @@
   resolved "https://registry.npmjs.org/@bitgo/wasm-ton/-/wasm-ton-1.1.1.tgz"
   integrity sha512-Y4x2V2ZcYWlmx42v7dlrKDtT2DuUt8smk8E98mh7RhpiifJhLk2v5RmXDwBl0A3v9TzUOU6qMOnSS/iZ8Pq52w==
 
-"@bitgo/wasm-utxo@^5.30.2":
-  version "5.30.2"
-  resolved "https://registry.npmjs.org/@bitgo/wasm-utxo/-/wasm-utxo-5.30.2.tgz#3069edce0763e46ab92107d52300e81ebeb66e98"
-  integrity sha512-FxUZSF8OuKmGL3YD8eDXrQCFluPxB2MbhWIWlBnnEITXoCOplQakbD7mJj89+x7hls/oayS9eXSlLNNqqThiDw==
+"@bitgo/wasm-utxo@^5.32.0":
+  version "5.32.0"
+  resolved "https://registry.npmjs.org/@bitgo/wasm-utxo/-/wasm-utxo-5.32.0.tgz#f49d86113fef5ba21866e1e9c511a6c537bd0257"
+  integrity sha512-C3FEHj99AmsU3yqh1Y+QOjdUr1wS7khTdAlsExGcoA7dW/Z4rQzfWpiOCgWls9oKJM3ibbK/WmwEVQf0dWctqg==
 
 "@brandonblack/musig@^0.0.1-alpha.0":
   version "0.0.1-alpha.1"

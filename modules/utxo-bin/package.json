@@ -34,7 +34,7 @@
     "@bitgo/unspents": "^0.51.14",
     "@bitgo/utxo-core": "^1.42.5",
     "@bitgo/utxo-lib": "^11.25.3",
-    "@bitgo/wasm-utxo": "^5.30.2",
+    "@bitgo/wasm-utxo": "^5.32.0",
     "@noble/curves": "1.8.1",
     "archy": "^1.0.0",
     "bech32": "^2.0.0",
