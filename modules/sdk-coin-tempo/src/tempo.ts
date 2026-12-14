@@ -34,7 +34,7 @@ import {
 import { getDerivationPath } from '@bitgo/sdk-lib-mpc';
 import { BaseCoin as StaticsBaseCoin, coins, ContractAddressDefinedToken } from '@bitgo/statics';
 import { ethers } from 'ethers';
-import { Tip20Transaction, Tip20TransactionBuilder } from './lib';
+import { RawContractCall, Tip20Operation, Tip20Transaction, Tip20TransactionBuilder } from './lib';
 import {
   amountToTip20Units,
   tip20UnitsToAmount,
@@ -44,6 +44,27 @@ import {
 import { MAINNET_COIN, PATH_USD_TOKEN_MAINNET, PATH_USD_TOKEN_TESTNET } from './lib/constants';
 import * as url from 'url';
 import * as querystring from 'querystring';
+
+const TEMPO_PAYMENT_INTENT_TYPES = new Set(['transfer', 'payment']);
+const TEMPO_CONTRACT_CALL_INTENT_TYPES = new Set(['contractCall', 'contract-call', 'customTx', 'custom-tx']);
+const TEMPO_CONSOLIDATION_INTENT_TYPES = new Set(['consolidate', 'consolidateToken', 'consolidate-token']);
+const ERC20_TRANSFER_SELECTOR = '0xa9059cbb';
+// 0x + 4-byte selector (8) + 32-byte address word (64) + 32-byte uint256 word (64)
+const CANONICAL_ERC20_TRANSFER_HEX_LENGTH = 2 + 8 + 64 + 64;
+const ZERO_PADDED_ADDRESS_PREFIX = '0'.repeat(24);
+
+function bigIntValuesEqual(a: unknown, b: unknown): boolean {
+  const strA = String(a);
+  const strB = String(b);
+  if (strA.trim() === '' || strB.trim() === '') {
+    return false;
+  }
+  try {
+    return BigInt(strA) === BigInt(strB);
+  } catch {
+    return false;
+  }
+}
 
 export class Tempo extends AbstractEthLikeNewCoins {
   protected constructor(bitgo: BitGoBase, staticsCoin?: Readonly<StaticsBaseCoin>) {
@@ -256,14 +277,37 @@ export class Tempo extends AbstractEthLikeNewCoins {
   async verifyTransaction(params: VerifyEthTransactionOptions): Promise<boolean> {
     const { txParams, txPrebuild } = params;
 
-    // `bridgeFunds` is HyperEVM-only. This override never reaches the abstract TSS intent dispatch,
-    // so without an explicit rejection Tempo would accept the intent with no bridge verification at all.
-    if (txParams?.type === 'bridgeFunds') {
-      throw new Error('bridgeFunds is not supported on Tempo');
+    // Fail-closed intent-type dispatch (CECHO-2962): Tempo overrides verifyTransaction directly
+    // and does not reach AbstractEthLikeNewCoins.verifyTssTransaction. Reject malformed types
+    // ('', '   ', null, non-strings) and any unsupported/unknown intent type (such as
+    // 'bridgeFunds', 'tokenApproval', 'acceleration') before inspecting txHex.
+    const hasDeclaredType = txParams?.type !== undefined;
+    const rawType =
+      hasDeclaredType && typeof txParams.type === 'string' && txParams.type.trim().length > 0
+        ? txParams.type
+        : undefined;
+
+    if (hasDeclaredType && !rawType) {
+      throw new Error('Invalid transaction intent type');
     }
 
+    const isPaymentType = rawType !== undefined && TEMPO_PAYMENT_INTENT_TYPES.has(rawType);
+    const isContractCallType = rawType !== undefined && TEMPO_CONTRACT_CALL_INTENT_TYPES.has(rawType);
+    const isConsolidationType = rawType !== undefined && TEMPO_CONSOLIDATION_INTENT_TYPES.has(rawType);
+
+    if (rawType !== undefined && !isPaymentType && !isContractCallType && !isConsolidationType) {
+      throw new Error(`${rawType} is not supported on Tempo`);
+    }
+
+    const hasConsolidateId = Boolean(txParams?.prebuildTx?.consolidateId || txPrebuild?.consolidateId);
+    const consolidationFlagged = !!params.verification?.consolidationToBaseAddress;
+    // Consolidation shortcuts apply only when no non-consolidation intent type was declared, so
+    // an explicit payment/contractCall/unknown type can never be reinterpreted as a sweep.
+    const consolidationTriggered =
+      isConsolidationType || (!hasDeclaredType && (hasConsolidateId || consolidationFlagged));
+
     if (!txPrebuild?.txHex) {
-      return true;
+      throw new Error('missing txHex in txPrebuild');
     }
 
     // signableHex may arrive without the 0x prefix (e.g. from the TSS signing flow).
@@ -287,10 +331,13 @@ export class Tempo extends AbstractEthLikeNewCoins {
       );
     }
 
+    if (operations.length === 0 && rawCalls.length === 0) {
+      throw new Error('Transaction contains no operations or calls to verify');
+    }
+
     // Token-substitution check (CECHO-2718): the contract the prebuild executes against must
     // match the token implied by user intent — the coin's own contract address for TIP-20
-    // token wallets, or an explicit tokenName in txParams. Applies even when the caller
-    // specified no explicit recipients.
+    // token wallets, or an explicit tokenName in txParams.
     const expectedTokenContractAddress = this.getExpectedTokenContractAddress(txParams);
     if (expectedTokenContractAddress) {
       for (let i = 0; i < operations.length; i++) {
@@ -304,33 +351,30 @@ export class Tempo extends AbstractEthLikeNewCoins {
     }
 
     const recipients = txParams?.recipients;
+    const hasRecipients = Boolean(recipients && recipients.length > 0);
 
-    // With no explicit recipients there is no calldata to match raw calls against, so a
-    // token-substituted raw call (e.g. a plain transfer() on another token contract, or a
-    // transferWithMemo whose memo is not valid UTF-8 and therefore does not decode as an
-    // operation) would otherwise ride through unverified. Fail closed: any raw call must at
-    // least target the intended token contract. Consolidation opts out via its verification
-    // flag — those builds are platform-driven and not user send requests.
-    if (
-      expectedTokenContractAddress &&
-      (!recipients || recipients.length === 0) &&
-      rawCalls.length > 0 &&
-      !params.verification?.consolidationToBaseAddress
-    ) {
-      for (let i = 0; i < rawCalls.length; i++) {
-        if (rawCalls[i].to.toLowerCase() !== expectedTokenContractAddress.toLowerCase()) {
-          throw new Error(
-            `Raw call ${i} targets ${rawCalls[i].to} instead of the expected token contract ` +
-              `${expectedTokenContractAddress}; refusing to verify a call to an unexpected contract`
-          );
+    // Fail closed when recipients are absent/empty on any non-consolidation flow (CECHO-2962).
+    // For token wallets with no explicit recipients and a raw call targeting another contract,
+    // preserve the explicit token-contract mismatch diagnostic before failing on missing recipients.
+    if (!hasRecipients && !consolidationTriggered) {
+      if (expectedTokenContractAddress && rawCalls.length > 0 && !isContractCallType) {
+        for (let i = 0; i < rawCalls.length; i++) {
+          if (rawCalls[i].to.toLowerCase() !== expectedTokenContractAddress.toLowerCase()) {
+            throw new Error(
+              `Raw call ${i} targets ${rawCalls[i].to} instead of the expected token contract ` +
+                `${expectedTokenContractAddress}; refusing to verify a call to an unexpected contract`
+            );
+          }
         }
       }
+      const intentLabel = rawType ? `${rawType} transaction` : 'Transaction verification';
+      throw new Error(`${intentLabel} requires at least one declared recipient`);
     }
 
-    // If the caller specified explicit recipients, verify they match the transaction.
-    if (recipients && recipients.length > 0) {
+    // Verify explicit recipients against the transaction calls/operations.
+    if (hasRecipients && recipients) {
       if (rawCalls.length > 0) {
-        // Contract call transaction — single raw call, single recipient with data
+        // Contract call transaction — raw calls matched 1-to-1 against recipients (to, value, data)
         if (rawCalls.length !== recipients.length) {
           throw new Error(
             `Transaction has ${rawCalls.length} call(s) but ${recipients.length} recipient(s) were requested`
@@ -339,8 +383,16 @@ export class Tempo extends AbstractEthLikeNewCoins {
         for (let i = 0; i < rawCalls.length; i++) {
           const rawCall = rawCalls[i];
           const recipient = recipients[i];
-          if (rawCall.to.toLowerCase() !== recipient.address.split('?')[0].toLowerCase()) {
+          if (!recipient.address || rawCall.to.toLowerCase() !== recipient.address.split('?')[0].toLowerCase()) {
             throw new Error(`Raw call ${i} address mismatch: expected ${recipient.address}, got ${rawCall.to}`);
+          }
+          const actualValue = rawCall.value ?? '0';
+          const expectedValue =
+            recipient.amount === undefined || recipient.amount === null || recipient.amount === ''
+              ? '0'
+              : recipient.amount;
+          if (!bigIntValuesEqual(actualValue, expectedValue)) {
+            throw new Error(`Raw call ${i} value mismatch: expected ${expectedValue}, got ${actualValue}`);
           }
           if (!recipient.data || rawCall.data.toLowerCase() !== recipient.data.toLowerCase()) {
             throw new Error(`Raw call ${i} calldata mismatch`);
@@ -356,12 +408,19 @@ export class Tempo extends AbstractEthLikeNewCoins {
         for (let i = 0; i < operations.length; i++) {
           const op = operations[i];
           const recipient = recipients[i];
+          if (!recipient.address) {
+            throw new Error(`Operation ${i} recipient mismatch: expected ${recipient.address}, got ${op.to}`);
+          }
           const recipientBaseAddress = recipient.address.split('?')[0];
           if (op.to.toLowerCase() !== recipientBaseAddress.toLowerCase()) {
             throw new Error(`Operation ${i} recipient mismatch: expected ${recipient.address}, got ${op.to}`);
           }
           const opAmountBaseUnits = amountToTip20Units(op.amount).toString();
-          if (opAmountBaseUnits !== recipient.amount.toString()) {
+          if (
+            recipient.amount === undefined ||
+            recipient.amount === null ||
+            opAmountBaseUnits !== recipient.amount.toString()
+          ) {
             throw new Error(`Operation ${i} amount mismatch: expected ${recipient.amount}, got ${opAmountBaseUnits}`);
           }
 
@@ -380,9 +439,7 @@ export class Tempo extends AbstractEthLikeNewCoins {
           // Memo-substitution check (CECHO-2718): the memo actually encoded in the
           // transferWithMemo calldata must equal the memo the user requested — via the
           // ?memoId= suffix of the recipient address or the recipient's memo field.
-          // An added, removed, or substituted memo must fail verification. Memo is
-          // only checkable here: without explicit recipients there is no requested
-          // memo to compare against.
+          // An added, removed, or substituted memo must fail verification.
           const requestedMemo = this.getRequestedMemo(recipient);
           if ((op.memo ?? undefined) !== requestedMemo) {
             throw new Error(
@@ -391,6 +448,11 @@ export class Tempo extends AbstractEthLikeNewCoins {
           }
         }
       }
+    }
+
+    // Verify consolidation sweeps send only to this wallet's base address.
+    if (consolidationTriggered) {
+      this.verifyConsolidationCalls(params.wallet, operations, rawCalls, expectedTokenContractAddress);
     }
 
     // Verify fee token if specified
@@ -402,6 +464,67 @@ export class Tempo extends AbstractEthLikeNewCoins {
     }
 
     return true;
+  }
+
+  /**
+   * Verify that a consolidation transaction only sweeps tokens to this wallet's base address.
+   * For TIP-20 operations, every operation destination must match the wallet base address
+   * (token contract is enforced above when expectedTokenContractAddress is known).
+   * For raw calls, only canonical zero-value ERC-20 transfer(address,uint256) calls targeting
+   * the wallet base address (and expected token contract when known) are accepted.
+   */
+  protected verifyConsolidationCalls(
+    wallet: VerifyEthTransactionOptions['wallet'],
+    operations: Tip20Operation[],
+    rawCalls: RawContractCall[],
+    expectedTokenContractAddress?: string
+  ): void {
+    const walletCoinSpecific = wallet?.coinSpecific?.();
+    const walletBaseAddress = walletCoinSpecific?.baseAddress || walletCoinSpecific?.rootAddress;
+    if (!walletBaseAddress) {
+      throw new Error('Unable to determine base address for consolidation');
+    }
+    const { baseAddress: expectedBaseAddress } = this.getAddressDetails(walletBaseAddress);
+    const normalizedBaseAddress = expectedBaseAddress.toLowerCase();
+
+    if (operations.length > 0) {
+      for (let i = 0; i < operations.length; i++) {
+        const op = operations[i];
+        if (op.to.toLowerCase() !== normalizedBaseAddress) {
+          throw new Error(
+            `Consolidation operation ${i} recipient mismatch: expected wallet base address ${expectedBaseAddress}, got ${op.to}`
+          );
+        }
+      }
+      return;
+    }
+
+    for (let i = 0; i < rawCalls.length; i++) {
+      const rawCall = rawCalls[i];
+      if (!bigIntValuesEqual(rawCall.value ?? '0', '0')) {
+        throw new Error(`Consolidation raw call ${i} must not carry native value, got ${rawCall.value}`);
+      }
+      const data = rawCall.data.toLowerCase();
+      if (
+        !data.startsWith(ERC20_TRANSFER_SELECTOR) ||
+        data.length !== CANONICAL_ERC20_TRANSFER_HEX_LENGTH ||
+        !/^0x[0-9a-f]+$/.test(data) ||
+        data.slice(10, 34) !== ZERO_PADDED_ADDRESS_PREFIX
+      ) {
+        throw new Error(`Consolidation raw call ${i} calldata is not a canonical ERC-20 transfer`);
+      }
+      const decodedRecipient = `0x${data.slice(34, 74)}`;
+      if (decodedRecipient !== normalizedBaseAddress) {
+        throw new Error(
+          `Consolidation raw call ${i} recipient mismatch: expected wallet base address ${expectedBaseAddress}, got ${decodedRecipient}`
+        );
+      }
+      if (expectedTokenContractAddress && rawCall.to.toLowerCase() !== expectedTokenContractAddress.toLowerCase()) {
+        throw new Error(
+          `Consolidation raw call ${i} targets ${rawCall.to} instead of the expected token contract ${expectedTokenContractAddress}`
+        );
+      }
+    }
   }
 
   /**
