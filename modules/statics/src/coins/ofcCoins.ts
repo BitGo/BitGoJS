@@ -3167,7 +3167,7 @@ export const ofcCoins = [
   ofcBscToken(
     'a1380903-6d91-4555-b8ef-74b1bcd993d0',
     'ofcbsc:usdt',
-    'BSC-USD',
+    'USDT',
     18,
     UnderlyingAsset['bsc:usdt'],
     undefined,

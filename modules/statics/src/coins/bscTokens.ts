@@ -156,7 +156,7 @@ export const bscTokens = [
   bscToken(
     '2400c915-d610-45e7-bd7d-a028eb653b42',
     'bsc:usdt',
-    'BSC-USD',
+    'USDT',
     18,
     '0x55d398326f99059ff775485246999027b3197955',
     UnderlyingAsset['bsc:usdt'],
