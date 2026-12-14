@@ -27,6 +27,12 @@ const NU6_BRANCH_ID = 0xc8e71055;
 const NU6_1_BRANCH_ID = 0x4dec4df0; // https://zips.z.cash/zip-0255
 // NU6.2 emergency hard fork re-enabling Orchard with a corrected circuit (mainnet block 3364600).
 const NU6_2_BRANCH_ID = 0x5437f330;
+// https://zips.z.cash/zip-0259 — NU7 branch id, same on both networks
+// (testnet block 4465026, mainnet block 3543405).
+const NU7_BRANCH_ID = 0x77190ad9;
+// https://zips.z.cash/zip-0280 — NU8 (testnet block 4726000, mainnet block 3685000).
+// Same branch id on both networks.
+const NU8_BRANCH_ID = 0x42e13092;
 
 export class UnsupportedTransactionError extends Error {
   constructor(message: string) {
@@ -46,6 +52,8 @@ export function getDefaultVersionGroupIdForVersion(version: number): number {
     case 550:
     case 551:
     case 552:
+    case 553:
+    case 554:
       return ZIP225_VERSION_GROUP_ID;
   }
   throw new Error(`no value for version ${version}`);
@@ -90,6 +98,16 @@ export function getDefaultConsensusBranchIdForVersion(network: ZcashNetwork, ver
     case ZcashTransaction.VERSION5_BRANCH_NU6_2:
       // NU6.2 — emergency hard fork re-enabling Orchard, mainnet block 3364600
       return NU6_2_BRANCH_ID;
+    case ZcashTransaction.VERSION5_BRANCH_NU7:
+      // https://zips.z.cash/zip-0259 — v5 (ZIP-225) remains valid under NU7; this marker
+      // carries the NU7 consensus branch id. There is intentionally no VERSION4_BRANCH_NU7:
+      // ZIP-2003 removes v4 from NU7 onward.
+      return NU7_BRANCH_ID;
+    case ZcashTransaction.VERSION5_BRANCH_NU8:
+      // https://zips.z.cash/zip-0280 — v5 (ZIP-225) remains a valid format under NU8;
+      // this marker carries the NU8 consensus branch id. There is intentionally no
+      // VERSION4_BRANCH_NU8: v4 is invalid from NU7 onward (ZIP-2003).
+      return NU8_BRANCH_ID;
   }
   throw new Error(`no value for version ${version}`);
 }
@@ -108,6 +126,17 @@ export class ZcashTransaction<TNumber extends number | bigint = number> extends 
   static VERSION5_BRANCH_NU6 = 550;
   static VERSION5_BRANCH_NU6_1 = 551;
   static VERSION5_BRANCH_NU6_2 = 552;
+  // https://zips.z.cash/zip-0259 — NU7 marker for the v5 (ZIP-225) wire format, which
+  // remains valid under NU7. There is intentionally no VERSION4_BRANCH_NU7: ZIP-2003
+  // removes v4 from NU7 onward. Height-correct construction lives in @bitgo/wasm-utxo;
+  // this marker exists so height-aware callers can resolve an NU7 epoch to a buildable
+  // version.
+  static VERSION5_BRANCH_NU7 = 553;
+  // https://zips.z.cash/zip-0280 — NU8 marker for the v5 (ZIP-225) wire format, which
+  // remains valid under NU8. There is no v4 NU7/NU8 counterpart (v4 invalid from NU7
+  // per ZIP-2003). Height-correct construction lives in @bitgo/wasm-utxo; this
+  // marker exists so height-aware callers can resolve an NU8 epoch to a buildable version.
+  static VERSION5_BRANCH_NU8 = 554;
 
   // 1 if the transaction is post overwinter upgrade, 0 otherwise
   overwintered = 0;
