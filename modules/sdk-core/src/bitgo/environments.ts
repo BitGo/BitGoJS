@@ -9,6 +9,10 @@ interface EnvironmentTemplate {
   signingAddress: string;
   serverXpub: string;
   hsmXpub: string;
+  // Optional for backwards compatibility: consumers with custom environments
+  // compiled against older templates must not break. Missing or empty keys are
+  // treated as unpinned (fail closed).
+  coinCoverAttestationPublicKeys?: readonly string[];
   btcExplorerBaseUrl: string;
   etherscanBaseUrl: string;
   etherscanApiToken?: string;
@@ -170,6 +174,11 @@ const mainnetBase: EnvironmentTemplate = {
   signingAddress: '1BitGo3gxRZ6mQSEH52dvCKSUgVCAH4Rja',
   serverXpub: hardcodedPublicKeys.serverXpub.prod,
   hsmXpub: hardcodedPublicKeys.hsmXpub.prod,
+  // CoinCover production enclave signing key (kid enclave-signing-key-v1), uncompressed P-256 point.
+  // https://policies.keys.coincover.com/.well-known/jwks.json
+  coinCoverAttestationPublicKeys: [
+    '045495c6c95c45ed4449d5e92bce266bb5aa7fa6443e47e95c8e8b7d4ff44b28f3ee439019afbcecebd5555ebf2f8392bf3f4ef918366b4edaec746d26a3cf5f43',
+  ],
   btcExplorerBaseUrl: 'https://blockstream.info/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,
@@ -407,6 +416,11 @@ const testnetBase: EnvironmentTemplate = {
   signingAddress: 'msignBdFXteehDEgB6DNm7npRt7AcEZJP3',
   serverXpub: hardcodedPublicKeys.serverXpub.test,
   hsmXpub: hardcodedPublicKeys.hsmXpub.test,
+  // CoinCover UAT enclave signing key (kid enclave-signing-key-v1), uncompressed P-256 point.
+  // https://policies.uat-keys.coincover.com/.well-known/jwks.json
+  coinCoverAttestationPublicKeys: [
+    '0419eacf7ff51956e655351baa9f6e981df73807794627c8539105b6385d1ab243546333d9242b6c8c73ee151289cf53a6a70e6ca3f0e6e10f6a103a5daf234f82',
+  ],
   btcExplorerBaseUrl: 'https://blockstream.info/testnet/api',
   etherscanBaseUrl: 'https://api.etherscan.io/v2',
   etherscanApiToken: process.env.ETHERSCAN_API_TOKEN,

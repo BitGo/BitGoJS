@@ -17,6 +17,25 @@ describe('zkSync Era Environment Configuration', function () {
   });
 });
 
+describe('CoinCover safe-root attestation keys', function () {
+  const uatKey =
+    '0419eacf7ff51956e655351baa9f6e981df73807794627c8539105b6385d1ab243546333d9242b6c8c73ee151289cf53a6a70e6ca3f0e6e10f6a103a5daf234f82';
+  const prodKey =
+    '045495c6c95c45ed4449d5e92bce266bb5aa7fa6443e47e95c8e8b7d4ff44b28f3ee439019afbcecebd5555ebf2f8392bf3f4ef918366b4edaec746d26a3cf5f43';
+
+  it('should pin the UAT key in test and staging', function () {
+    should.exist(Environments.test.coinCoverAttestationPublicKeys);
+    should.exist(Environments.staging.coinCoverAttestationPublicKeys);
+    Environments.test.coinCoverAttestationPublicKeys?.should.eql([uatKey]);
+    Environments.staging.coinCoverAttestationPublicKeys?.should.eql([uatKey]);
+  });
+
+  it('should pin the production key in production', function () {
+    should.exist(Environments.prod.coinCoverAttestationPublicKeys);
+    Environments.prod.coinCoverAttestationPublicKeys?.should.eql([prodKey]);
+  });
+});
+
 describe('HypeEvm Bridging Environment Configuration', function () {
   it('should have bridging config for mainnet Hypeevm', function () {
     const mainnetEnv = Environments.prod;
