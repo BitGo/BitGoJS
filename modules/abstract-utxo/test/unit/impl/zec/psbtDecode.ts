@@ -87,6 +87,52 @@ describe('Zec PSBT decode (v4 + v6 Ironwood)', function () {
     assert.strictEqual(decoded.consensusBranchId, 0x77190ad9);
   });
 
+  it('decodes a v6 (Ironwood) testnet PSBT built at NU8 activation with the NU8 branch id', function () {
+    // NU8 testnet activation height (4,726,000, ZIP-280), carried by
+    // @bitgo/wasm-utxo 5.32.0.
+    const psbt = fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmpty('tzec', walletKeys, {
+      blockHeight: 4726000,
+    });
+    psbt.addWalletInput({ txid: '77'.repeat(32), vout: 0, value: 100000n }, walletKeys, {
+      scriptId: { chain: 0, index: 0 },
+    });
+    psbt.addWalletOutput(walletKeys, { chain: 1, index: 0, value: 90000n });
+    assert.strictEqual(psbt.consensusBranchId, 0x42e13092);
+    const decoded = tzec.decodeTransaction(Buffer.from(psbt.serialize()));
+    assert.ok(decoded instanceof fixedScriptWallet.ZcashIronwoodBitGoPsbt);
+    assert.strictEqual(decoded.getVersion(), 6);
+    assert.strictEqual(decoded.consensusBranchId, 0x42e13092);
+  });
+
+  it('decodes a v6 (Ironwood) mainnet PSBT built at NU8 activation with the NU8 branch id', function () {
+    // NU8 mainnet activation height (3,685,000, ZIP-280), carried by
+    // @bitgo/wasm-utxo 5.32.0.
+    const psbt = fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmpty('zec', walletKeys, {
+      blockHeight: 3685000,
+    });
+    psbt.addWalletInput({ txid: '77'.repeat(32), vout: 0, value: 100000n }, walletKeys, {
+      scriptId: { chain: 0, index: 0 },
+    });
+    psbt.addWalletOutput(walletKeys, { chain: 1, index: 0, value: 90000n });
+    assert.strictEqual(psbt.consensusBranchId, 0x42e13092);
+    const decoded = zec.decodeTransaction(Buffer.from(psbt.serialize()));
+    assert.ok(decoded instanceof fixedScriptWallet.ZcashIronwoodBitGoPsbt);
+    assert.strictEqual(decoded.getVersion(), 6);
+    assert.strictEqual(decoded.consensusBranchId, 0x42e13092);
+  });
+
+  it('still stamps the NU7 branch id just below NU8 activation', function () {
+    // One block below NU8 activation the NU7 consensus branch id still applies.
+    const zecPsbt = fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmpty('zec', walletKeys, {
+      blockHeight: 3684999,
+    });
+    assert.strictEqual(zecPsbt.consensusBranchId, 0x77190ad9);
+    const tzecPsbt = fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmpty('tzec', walletKeys, {
+      blockHeight: 4725999,
+    });
+    assert.strictEqual(tzecPsbt.consensusBranchId, 0x77190ad9);
+  });
+
   it('rejects a v4 mainnet build at/after NU7 activation per ZIP-2003', function () {
     assert.throws(
       () => fixedScriptWallet.ZcashBitGoPsbt.createEmpty('zec', walletKeys, { blockHeight: 3543405 }),
