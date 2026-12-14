@@ -368,7 +368,7 @@ export class Tempo extends AbstractEthLikeNewCoins {
     }
 
     if (isAccelerationType) {
-      this.verifyAccelerationTransaction(txParams, tx);
+      this.verifyAccelerationTransaction(txParams, tx, rawCalls, expectedTokenContractAddress);
       this.verifyFeeToken(tx, txParams);
       return true;
     }
@@ -381,14 +381,7 @@ export class Tempo extends AbstractEthLikeNewCoins {
     // preserve the explicit token-contract mismatch diagnostic before failing on missing recipients.
     if (!hasRecipients && !consolidationTriggered) {
       if (expectedTokenContractAddress && rawCalls.length > 0 && !isContractCallType) {
-        for (let i = 0; i < rawCalls.length; i++) {
-          if (rawCalls[i].to.toLowerCase() !== expectedTokenContractAddress.toLowerCase()) {
-            throw new Error(
-              `Raw call ${i} targets ${rawCalls[i].to} instead of the expected token contract ` +
-                `${expectedTokenContractAddress}; refusing to verify a call to an unexpected contract`
-            );
-          }
-        }
+        this.verifyRawCallsTargetExpectedToken(rawCalls, expectedTokenContractAddress);
       }
       const intentLabel = rawType ? `${rawType} transaction` : 'Transaction verification';
       throw new Error(`${intentLabel} requires at least one declared recipient`);
@@ -567,12 +560,40 @@ export class Tempo extends AbstractEthLikeNewCoins {
    * STUCK_TRANSACTION_MANAGEMENT_TSS, and Wallet Platform prebuilds replacement transactions
    * without carrying the original recipients in txParams. When a nonce is declared, enforce
    * that the replacement transaction uses that exact nonce.
+   *
+   * Acceleration prebuilds also carry no recipients — and the SDK's acceleration intent
+   * declares no nonce — so the nonce check alone leaves raw calls unverified. Reapply the
+   * base-branch guard (CECHO-2718): when a token identity is known, every raw call must
+   * target that token contract. Token transfer operations are already checked against it
+   * in verifyTransaction, so valid TIP-20 accelerations still pass.
    */
   protected verifyAccelerationTransaction(
     txParams: VerifyEthTransactionOptions['txParams'],
-    tx: Tip20Transaction
+    tx: Tip20Transaction,
+    rawCalls: RawContractCall[],
+    expectedTokenContractAddress?: string
   ): void {
+    if (expectedTokenContractAddress && rawCalls.length > 0) {
+      this.verifyRawCallsTargetExpectedToken(rawCalls, expectedTokenContractAddress);
+    }
     this.verifyDeclaredNonce('acceleration', txParams, tx);
+  }
+
+  /**
+   * Without explicit recipients there is no calldata to compare raw calls against, so a
+   * token-substituted raw call (e.g. a plain transfer() on another token contract, or a
+   * transferWithMemo whose memo does not decode as an operation) would otherwise ride
+   * through unverified. Fail closed: every raw call must target the intended token contract.
+   */
+  protected verifyRawCallsTargetExpectedToken(rawCalls: RawContractCall[], expectedTokenContractAddress: string): void {
+    for (let i = 0; i < rawCalls.length; i++) {
+      if (rawCalls[i].to.toLowerCase() !== expectedTokenContractAddress.toLowerCase()) {
+        throw new Error(
+          `Raw call ${i} targets ${rawCalls[i].to} instead of the expected token contract ` +
+            `${expectedTokenContractAddress}; refusing to verify a call to an unexpected contract`
+        );
+      }
+    }
   }
 
   /**

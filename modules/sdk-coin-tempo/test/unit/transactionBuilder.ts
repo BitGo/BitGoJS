@@ -1697,6 +1697,49 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
         /acceleration declared nonce must be a non-negative integer/
       );
     });
+
+    it('should enforce the expected token contract on acceleration raw calls', async () => {
+      const transferToAttacker = erc20Iface.encodeFunctionData('transfer', [attackerAddress, '1000000']);
+      const transferToRecipient = erc20Iface.encodeFunctionData('transfer', [mockRecipient, '1000000']);
+
+      // TIP-20 wallet: a replacement transaction calling any other contract is a token substitution.
+      const substitutedTxHex = await buildRawCallTx(betaUsdToken, transferToAttacker);
+      await assert.rejects(
+        () =>
+          tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: substitutedTxHex },
+            txParams: { type: 'acceleration' },
+          } as unknown as VerifyEthTransactionOptions),
+        /Raw call 0 targets .* instead of the expected token contract .*refusing to verify a call to an unexpected contract/
+      );
+
+      // TIP-20 wallet: a replacement transaction that calls the wallet's own token contract is valid.
+      assert.strictEqual(
+        await tokenCoin.verifyTransaction({
+          txPrebuild: { txHex: await buildRawCallTx(alphaUsdToken, transferToRecipient) },
+          txParams: { type: 'acceleration' },
+        } as unknown as VerifyEthTransactionOptions),
+        true
+      );
+
+      // TIP-20 wallet: a token-operation replacement stays valid (operations are checked above).
+      assert.strictEqual(
+        await tokenCoin.verifyTransaction({
+          txPrebuild: { txHex: await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }]) },
+          txParams: { type: 'acceleration' },
+        } as unknown as VerifyEthTransactionOptions),
+        true
+      );
+
+      // Native Tempo coin: no token identity to enforce, so arbitrary contract calls still verify.
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: await buildRawCallTx(betaUsdToken, transferToAttacker) },
+          txParams: { type: 'acceleration' },
+        }),
+        true
+      );
+    });
   });
 });
 
