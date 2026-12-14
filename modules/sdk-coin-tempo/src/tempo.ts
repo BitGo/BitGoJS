@@ -48,11 +48,14 @@ import * as querystring from 'querystring';
 const TEMPO_PAYMENT_INTENT_TYPES = new Set(['transfer', 'payment']);
 const TEMPO_CONTRACT_CALL_INTENT_TYPES = new Set(['contractCall', 'contract-call', 'customTx', 'custom-tx']);
 const TEMPO_CONSOLIDATION_INTENT_TYPES = new Set(['consolidate', 'consolidateToken', 'consolidate-token']);
+const TEMPO_FILL_NONCE_INTENT_TYPE = 'fillNonce';
+const TEMPO_ACCELERATION_INTENT_TYPE = 'acceleration';
+const NON_NEGATIVE_INT_RE = /^\d+$/;
+const EVM_ADDRESS_RE = /^0x[0-9a-f]{40}$/;
 const ERC20_TRANSFER_SELECTOR = '0xa9059cbb';
 // 0x + 4-byte selector (8) + 32-byte address word (64) + 32-byte uint256 word (64)
 const CANONICAL_ERC20_TRANSFER_HEX_LENGTH = 2 + 8 + 64 + 64;
 const ZERO_PADDED_ADDRESS_PREFIX = '0'.repeat(24);
-
 function bigIntValuesEqual(a: unknown, b: unknown): boolean {
   const strA = String(a);
   const strB = String(b);
@@ -280,7 +283,7 @@ export class Tempo extends AbstractEthLikeNewCoins {
     // Fail-closed intent-type dispatch (CECHO-2962): Tempo overrides verifyTransaction directly
     // and does not reach AbstractEthLikeNewCoins.verifyTssTransaction. Reject malformed types
     // ('', '   ', null, non-strings) and any unsupported/unknown intent type (such as
-    // 'bridgeFunds', 'tokenApproval', 'acceleration') before inspecting txHex.
+    // 'bridgeFunds', 'tokenApproval') before inspecting txHex.
     const hasDeclaredType = txParams?.type !== undefined;
     const rawType =
       hasDeclaredType && typeof txParams.type === 'string' && txParams.type.trim().length > 0
@@ -294,11 +297,19 @@ export class Tempo extends AbstractEthLikeNewCoins {
     const isPaymentType = rawType !== undefined && TEMPO_PAYMENT_INTENT_TYPES.has(rawType);
     const isContractCallType = rawType !== undefined && TEMPO_CONTRACT_CALL_INTENT_TYPES.has(rawType);
     const isConsolidationType = rawType !== undefined && TEMPO_CONSOLIDATION_INTENT_TYPES.has(rawType);
+    const isFillNonceType = rawType === TEMPO_FILL_NONCE_INTENT_TYPE;
+    const isAccelerationType = rawType === TEMPO_ACCELERATION_INTENT_TYPE;
 
-    if (rawType !== undefined && !isPaymentType && !isContractCallType && !isConsolidationType) {
+    if (
+      rawType !== undefined &&
+      !isPaymentType &&
+      !isContractCallType &&
+      !isConsolidationType &&
+      !isFillNonceType &&
+      !isAccelerationType
+    ) {
       throw new Error(`${rawType} is not supported on Tempo`);
     }
-
     const hasConsolidateId = Boolean(txParams?.prebuildTx?.consolidateId || txPrebuild?.consolidateId);
     const consolidationFlagged = !!params.verification?.consolidationToBaseAddress;
     // Consolidation shortcuts apply only when no non-consolidation intent type was declared, so
@@ -348,6 +359,18 @@ export class Tempo extends AbstractEthLikeNewCoins {
           );
         }
       }
+    }
+
+    if (isFillNonceType) {
+      this.verifyFillNonceTransaction(txParams, params.wallet, tx, operations, rawCalls);
+      this.verifyFeeToken(tx, txParams);
+      return true;
+    }
+
+    if (isAccelerationType) {
+      this.verifyAccelerationTransaction(txParams, tx);
+      this.verifyFeeToken(tx, txParams);
+      return true;
     }
 
     const recipients = txParams?.recipients;
@@ -455,15 +478,124 @@ export class Tempo extends AbstractEthLikeNewCoins {
       this.verifyConsolidationCalls(params.wallet, operations, rawCalls, expectedTokenContractAddress);
     }
 
-    // Verify fee token if specified
+    this.verifyFeeToken(tx, txParams);
+
+    return true;
+  }
+
+  /**
+   * Verify fee token on a TIP-20 transaction when explicitly declared in txParams.
+   */
+  protected verifyFeeToken(tx: Tip20Transaction, txParams?: VerifyEthTransactionOptions['txParams']): void {
     if (txParams?.feeToken) {
       const txFeeToken = tx.getFeeToken();
       if (txFeeToken?.toLowerCase() !== txParams.feeToken.toLowerCase()) {
         throw new Error(`Fee token mismatch: expected ${txParams.feeToken}, got ${txFeeToken || 'none'}`);
       }
     }
+  }
 
-    return true;
+  /**
+   * Verify a `fillNonce` TSS intent against a decoded TIP-20 transaction.
+   *
+   * Expected shape (fail closed on any deviation, mirroring AbstractEthLikeNewCoins.verifyTssFillNonce):
+   *   - Single raw self-send call (no TIP-20 token transfer operations)
+   *   - `to` = declared `txParams.receiveAddress` (validated as a 20-byte EVM address), or wallet
+   *     `baseAddress` / `rootAddress` when `receiveAddress` is omitted
+   *   - `data` = empty (`0x` or empty string)
+   *   - `value` = `0` or `1` wei
+   *   - `nonce`, when declared in `txParams.nonce`, equals the signed transaction nonce
+   */
+  protected verifyFillNonceTransaction(
+    txParams: VerifyEthTransactionOptions['txParams'],
+    wallet: VerifyEthTransactionOptions['wallet'],
+    tx: Tip20Transaction,
+    operations: Tip20Operation[],
+    rawCalls: RawContractCall[]
+  ): void {
+    if (operations.length > 0 || rawCalls.length !== 1) {
+      throw new Error(
+        `fillNonce transaction must contain exactly one self-send call, got ${operations.length} operation(s) and ${rawCalls.length} raw call(s)`
+      );
+    }
+
+    const call = rawCalls[0];
+    const declaredReceiveAddress = (txParams as { receiveAddress?: unknown } | undefined)?.receiveAddress;
+    let expectedDestination: string;
+    if (declaredReceiveAddress !== undefined && declaredReceiveAddress !== null) {
+      const rawReceiveAddress = String(declaredReceiveAddress).trim();
+      const baseReceiveAddress = rawReceiveAddress.split('?')[0].toLowerCase();
+      if (!EVM_ADDRESS_RE.test(baseReceiveAddress)) {
+        throw new Error(`fillNonce declared receiveAddress is not a valid EVM address: '${declaredReceiveAddress}'`);
+      }
+      expectedDestination = baseReceiveAddress;
+    } else {
+      const walletCoinSpecific = wallet?.coinSpecific?.();
+      const walletBaseAddress = walletCoinSpecific?.baseAddress || walletCoinSpecific?.rootAddress;
+      if (!walletBaseAddress) {
+        throw new Error('fillNonce transaction requires a wallet base address to verify against');
+      }
+      const { baseAddress } = this.getAddressDetails(walletBaseAddress);
+      expectedDestination = baseAddress.toLowerCase();
+    }
+
+    if (call.to.toLowerCase() !== expectedDestination) {
+      throw new Error(
+        declaredReceiveAddress !== undefined && declaredReceiveAddress !== null
+          ? `fillNonce transaction destination does not match the declared receive address: expected ${expectedDestination}, got ${call.to}`
+          : `fillNonce transaction destination does not match wallet base address: expected ${expectedDestination}, got ${call.to}`
+      );
+    }
+
+    const normalizedData = (call.data ?? '').trim().toLowerCase();
+    if (normalizedData !== '' && normalizedData !== '0x') {
+      throw new Error('fillNonce transaction must not carry calldata');
+    }
+
+    const callValue = call.value ?? '0';
+    if (!bigIntValuesEqual(callValue, '0') && !bigIntValuesEqual(callValue, '1')) {
+      throw new Error(`fillNonce transaction value must be 0 or 1 wei, got ${callValue}`);
+    }
+
+    this.verifyDeclaredNonce('fillNonce', txParams, tx);
+  }
+
+  /**
+   * Verify an `acceleration` (RBF replacement) TSS intent against a decoded TIP-20 transaction.
+   *
+   * Mirrors AbstractEthLikeNewCoins (CECHO-2871): Tempo TSS wallets enable
+   * STUCK_TRANSACTION_MANAGEMENT_TSS, and Wallet Platform prebuilds replacement transactions
+   * without carrying the original recipients in txParams. When a nonce is declared, enforce
+   * that the replacement transaction uses that exact nonce.
+   */
+  protected verifyAccelerationTransaction(
+    txParams: VerifyEthTransactionOptions['txParams'],
+    tx: Tip20Transaction
+  ): void {
+    this.verifyDeclaredNonce('acceleration', txParams, tx);
+  }
+
+  /**
+   * When `txParams.nonce` is declared, validate that it is a non-negative integer and equals
+   * the decoded TIP-20 transaction nonce.
+   */
+  protected verifyDeclaredNonce(
+    intentLabel: string,
+    txParams: VerifyEthTransactionOptions['txParams'],
+    tx: Tip20Transaction
+  ): void {
+    const rawNonce = (txParams as { nonce?: unknown } | undefined)?.nonce;
+    if (rawNonce === undefined || rawNonce === null) {
+      return;
+    }
+    const declaredNonce = String(rawNonce).trim();
+    if (!NON_NEGATIVE_INT_RE.test(declaredNonce)) {
+      throw new Error(`${intentLabel} declared nonce must be a non-negative integer, got '${rawNonce}'`);
+    }
+    const txNonce = tx.toJson().nonce;
+    if (!bigIntValuesEqual(declaredNonce, txNonce)) {
+      throw new Error(`${intentLabel} transaction nonce ${txNonce} does not match the declared nonce ${declaredNonce}`);
+    }
   }
 
   /**

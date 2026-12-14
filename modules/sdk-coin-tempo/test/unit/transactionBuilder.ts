@@ -1274,15 +1274,12 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       const unsupportedTypes = [
         'bridgeFunds',
         'tokenApproval',
-        'acceleration',
-        'fillNonce',
         'transferToken',
         'defiApprove',
         'stake',
         'unknownIntent',
         ' transfer ',
       ];
-
       for (const type of unsupportedTypes) {
         await assert.rejects(
           () => coin.verifyTransaction({ txPrebuild: { txHex }, txParams: { type } }),
@@ -1502,6 +1499,202 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
             verification: { consolidationToBaseAddress: true },
           }),
         /contractCall transaction requires at least one declared recipient/
+      );
+    });
+
+    async function buildFillNonceTx(to: string, value = '1', data = '0x', nonce = 7): Promise<string> {
+      const tx = new Tip20Transaction(
+        coins.get('ttempo'),
+        {
+          type: '0x76',
+          chainId: 42429,
+          nonce,
+          maxFeePerGas: BigInt(TX_PARAMS.defaultMaxFeePerGas),
+          maxPriorityFeePerGas: BigInt(TX_PARAMS.defaultMaxFeePerGas),
+          gas: 21000n,
+          calls: [{ to, value: BigInt(value), data }],
+          accessList: [],
+        },
+        [],
+        [{ to, value, data }]
+      );
+      return tx.serialize();
+    }
+
+    it('should verify legitimate fillNonce transactions to wallet baseAddress or declared receiveAddress', async () => {
+      const selfSend1Wei = await buildFillNonceTx(walletBaseAddress, '1', '0x', 7);
+      const selfSend0Wei = await buildFillNonceTx(walletBaseAddress, '0', '0x', 0);
+      const receiveAddr = ethers.utils.getAddress('0x3333333333333333333333333333333333333333');
+      const receiveSend = await buildFillNonceTx(receiveAddr, '1', '0x', 12);
+
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: selfSend1Wei },
+          txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockWallet,
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: selfSend0Wei },
+          txParams: { type: 'fillNonce', nonce: 0 } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockRootAddressWallet,
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: receiveSend },
+          txParams: {
+            type: 'fillNonce',
+            receiveAddress: receiveAddr,
+            nonce: 12,
+          } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockWallet,
+        }),
+        true
+      );
+    });
+
+    it('should reject fillNonce transactions with wrong destination, calldata, value, nonce, or token ops', async () => {
+      const wrongDestTx = await buildFillNonceTx(attackerAddress, '1', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: wrongDestTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction destination does not match wallet base address/
+      );
+
+      const receiveAddr = ethers.utils.getAddress('0x3333333333333333333333333333333333333333');
+      const baseAddrTx = await buildFillNonceTx(walletBaseAddress, '1', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: {
+              type: 'fillNonce',
+              receiveAddress: receiveAddr,
+              nonce: 7,
+            } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction destination does not match the declared receive address/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: {
+              type: 'fillNonce',
+              receiveAddress: 'not-an-address',
+            } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce declared receiveAddress is not a valid EVM address/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce' },
+          }),
+        /fillNonce transaction requires a wallet base address/
+      );
+
+      const calldataTx = await buildFillNonceTx(walletBaseAddress, '0', '0xdeadbeef', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: calldataTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction must not carry calldata/
+      );
+
+      const highValueTx = await buildFillNonceTx(walletBaseAddress, '2', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: highValueTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction value must be 0 or 1 wei/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce', nonce: 8 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction nonce 7 does not match the declared nonce 8/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce', nonce: -1 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce declared nonce must be a non-negative integer/
+      );
+
+      const tokenOpTx = await buildSerializedTx([{ token: alphaUsdToken, to: walletBaseAddress, amount: '10' }], 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: tokenOpTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction must contain exactly one self-send call/
+      );
+    });
+
+    it('should verify acceleration transactions and enforce declared nonce', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }], 42);
+
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: { type: 'acceleration' },
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: { type: 'acceleration', nonce: 42 } as VerifyEthTransactionOptions['txParams'],
+        }),
+        true
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: { type: 'acceleration', nonce: 43 } as VerifyEthTransactionOptions['txParams'],
+          }),
+        /acceleration transaction nonce 42 does not match the declared nonce 43/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: { type: 'acceleration', nonce: 'abc' } as unknown as VerifyEthTransactionOptions['txParams'],
+          }),
+        /acceleration declared nonce must be a non-negative integer/
       );
     });
   });
