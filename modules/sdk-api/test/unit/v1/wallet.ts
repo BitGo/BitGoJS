@@ -1180,6 +1180,84 @@ describe('Wallet Prototype Methods', function () {
     });
   });
 
+  describe('Sweep', function () {
+    const walletPassphrase = 'sweep-test-passphrase';
+    const unspents = [{ value: 100000 }];
+    let sandbox: sinon.SinonSandbox;
+    let sweepWallet;
+    let signTransactionStub: sinon.SinonStub;
+
+    const sweep = async (plainUserKey: string) =>
+      sweepWallet.sweep({
+        walletPassphrase,
+        unspents,
+        recoveryDestination: '2MutpXVYs8Lyk74pVDn3eAG7xnK4Wc2kjTQ',
+        feeRate: 1,
+        userKey: await bitgo.encrypt({ password: walletPassphrase, input: plainUserKey }),
+      });
+
+    beforeEach(function () {
+      sandbox = sinon.createSandbox();
+      sweepWallet = new Wallet(bitgo, {
+        id: '2NCoSfHH6Ls4CdTS5QahgC9k7x9RfXeSwY4',
+        private: { keychains: [userKeypair, backupKeypair, bitgoKey] },
+      });
+
+      sandbox.stub(sweepWallet, 'createTransaction').callsFake(async ({ recipients }: any) => {
+        const tx = new utxolib.Transaction();
+        tx.addInput(Buffer.alloc(32, 1), 0);
+        tx.addOutput(Buffer.from('6a', 'hex'), recipients[0].amount);
+        return { transactionHex: tx.toHex(), unspents };
+      });
+      signTransactionStub = sandbox.stub(sweepWallet, 'signTransaction').resolves({ tx: 'halfsignedhex' });
+      sandbox.stub(sweepWallet, 'sendTransaction').resolves({ tx: 'sentTx', status: 'accepted' });
+    });
+
+    afterEach(function () {
+      sandbox.restore();
+    });
+
+    it('signs HD wallets with the derived keychain instead of parsing the xprv as WIF', async function () {
+      const getKeychain = sandbox.stub().resolves({ xpub: userKeypair.xpub, path: 'm' });
+      sandbox.stub(bitgo, 'keychains').returns({ get: getKeychain } as any);
+
+      const result = await sweep(userKeypair.xprv);
+
+      result.should.have.property('status', 'accepted');
+      getKeychain.calledOnceWithExactly({ xpub: userKeypair.xpub }).should.be.true();
+      const signParams = signTransactionStub.firstCall.args[0];
+      signParams.should.not.have.property('signingKey');
+      signParams.keychain.should.have.properties({
+        xprv: userKeypair.xprv,
+        xpub: userKeypair.xpub,
+        path: 'm',
+        walletSubPath: userKeypair.path,
+      });
+    });
+
+    it('rejects an HD key that is not a keychain on the wallet', async function () {
+      const getKeychain = sandbox.stub();
+      sandbox.stub(bitgo, 'keychains').returns({ get: getKeychain } as any);
+
+      const unrelatedXprv = utxolib.bip32.fromSeed(Buffer.alloc(32, 7)).toBase58();
+
+      await sweep(unrelatedXprv).should.be.rejectedWith('decrypted user key is not a keychain on this wallet');
+
+      getKeychain.called.should.be.false();
+      signTransactionStub.called.should.be.false();
+    });
+
+    it('keeps signing legacy safe wallets with a single WIF key', async function () {
+      const wif = utxolib.ECPair.fromPrivateKey(Buffer.from(userKeypair.rawPrv, 'hex')).toWIF();
+
+      await sweep(wif);
+
+      const signParams = signTransactionStub.firstCall.args[0];
+      signParams.should.have.property('signingKey', wif);
+      signParams.should.not.have.property('keychain');
+    });
+  });
+
   describe('Accelerate Transaction (server mocked)', function accelerateTxMockedDescribe() {
     let wallet;
     let bgUrl;
