@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.10.71](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-soneium%401.10.70...%40bitgo%2Fsdk-coin-soneium%401.10.71) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-soneium
+
+
+
+
+
 ## [1.10.70](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-soneium%401.10.69...%40bitgo%2Fsdk-coin-soneium%401.10.70) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-soneium

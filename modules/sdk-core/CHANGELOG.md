@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.15.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.14.0...%40bitgo%2Fsdk-core%4040.15.0) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-coin-sui:** add txRequestId to unsigned sweep output ([c143bb4](https://github.com/BitGo/BitGoJS/commit/c143bb4c4c42bd900a1f9f0cb600a12ee2b7d04b))
+
+### Features
+
+* **sdk-core:** map the D7 deposit stop to a typed resume-recovery error ([24909d1](https://github.com/BitGo/BitGoJS/commit/24909d1df6641b87c144756dafd43226ce3d9b08))
+
+
 # [40.14.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.13.1...%40bitgo%2Fsdk-core%4040.14.0) (2026-12-15)
 
 ### Bug Fixes

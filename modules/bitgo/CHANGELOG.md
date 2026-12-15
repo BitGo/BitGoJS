@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [54.7.3](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.7.2...bitgo%4054.7.3) (2026-12-15)
+
+**Note:** Version bump only for package bitgo
+
+
+
+
+
 ## [54.7.2](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.7.1...bitgo%4054.7.2) (2026-12-15)
 
 **Note:** Version bump only for package bitgo

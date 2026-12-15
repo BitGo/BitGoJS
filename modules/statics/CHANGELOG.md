@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [59.39.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.39.0...%40bitgo%2Fstatics%4059.39.1) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/statics
+
+
+
+
+
 # [59.39.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.38.0...%40bitgo%2Fstatics%4059.39.0) (2026-12-15)
 
 ### Bug Fixes

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [17.12.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.12.0...%40bitgo%2Fexpress%4017.12.1) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/express
+
+
+
+
+
 # [17.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.4...%40bitgo%2Fexpress%4017.12.0) (2026-12-15)
 
 ### Features

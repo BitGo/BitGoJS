@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [25.7.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.7...%40bitgo%2Fabstract-eth%4025.7.8) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/abstract-eth
+
+
+
+
+
 ## [25.7.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.6...%40bitgo%2Fabstract-eth%4025.7.7) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/abstract-eth

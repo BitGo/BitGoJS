@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.4.21](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-iota%402.4.20...%40bitgo%2Fsdk-coin-iota%402.4.21) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-iota
+
+
+
+
+
 ## [2.4.20](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-iota%402.4.19...%40bitgo%2Fsdk-coin-iota%402.4.20) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-iota
