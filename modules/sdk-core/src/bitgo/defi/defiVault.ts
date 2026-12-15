@@ -14,6 +14,7 @@ import {
   GetOperationOptions,
   GetVaultConfigOptions,
   IDefiVault,
+  ResumeDepositResult,
   ListOperationsOptions,
   ResumeDepositOptions,
   WithdrawFromVaultOptions,
@@ -23,6 +24,7 @@ import {
 } from './iDefiVault';
 import { IWallet } from '../wallet';
 import { BitGoBase } from '../bitgoBase';
+import { ApiResponseError } from '../errors';
 import { decodeWithCodec } from '../utils';
 
 /**
@@ -60,14 +62,76 @@ export class ActiveOperationExistsError extends Error {
   /** The in-flight amount, to compare against what the user asked for. */
   public readonly assetAmount: string;
 
-  constructor(params: { operationId: string; vaultId: string; assetAmount: string }) {
-    super(`An active deposit operation already exists: ${params.operationId}`);
+  constructor(params: {
+    operationId: string;
+    vaultId: string;
+    assetAmount: string;
+    /** Overrides the default message — used by subclasses so the captured stack carries their message, not the base's. */
+    message?: string;
+  }) {
+    super(params.message ?? `An active deposit operation already exists: ${params.operationId}`);
     this.name = 'ActiveOperationExistsError';
     this.operationId = params.operationId;
     this.vaultId = params.vaultId;
     this.assetAmount = params.assetAmount;
   }
 }
+
+/**
+ * The D7 create-time stop: Wallet Platform refused the deposit-leg create
+ * because the operation's approve leg still has an unresolved pending
+ * approval (hot wallets). The deposit cannot exist until the approve PA is
+ * approved and the approve transaction is signed — render the approve
+ * approval state, do **not** auto-resume yet.
+ *
+ * Extends {@link ActiveOperationExistsError} so existing catch blocks keep
+ * working; narrow with `instanceof DepositStoppedForApproveApprovalError`
+ * for the explicit approve-PA screen.
+ */
+export class DepositStoppedForApproveApprovalError extends ActiveOperationExistsError {
+  /** The approve leg's pending approval id — the approval the user must grant. */
+  public readonly approvePendingApprovalId?: string;
+  /** The original 409 response error, preserved for WP log correlation via its requestId. */
+  public readonly cause?: unknown;
+
+  constructor(params: {
+    operationId: string;
+    vaultId: string;
+    assetAmount: string;
+    approvePendingApprovalId?: string;
+    /** The original 409, preserved for WP log correlation via its requestId. */
+    cause?: unknown;
+  }) {
+    super({
+      operationId: params.operationId,
+      vaultId: params.vaultId,
+      assetAmount: params.assetAmount,
+      message: `DeFi deposit stopped until the approve leg signs (operation ${params.operationId})`,
+    });
+    this.name = 'DepositStoppedForApproveApprovalError';
+    this.approvePendingApprovalId = params.approvePendingApprovalId;
+    this.cause = params.cause;
+  }
+}
+
+/**
+ * Machine-readable error code Wallet Platform embeds in the 409 Conflict
+ * body when the D7 create-time stop refuses a hot-wallet deposit create
+ * (`result.code`). The stable contract between WP (DEFI-1511) and this SDK —
+ * to be promoted into `@bitgo/public-types` when WP implements the stop so
+ * both sides are compile-time checked against the same constant.
+ */
+export const DEPOSIT_STOPPED_APPROVE_PA_ERROR_CODE = 'defi_deposit_stopped_approve_pa';
+
+/**
+ * Stable message fragment Wallet Platform embeds in the 409 body's `error`
+ * message field — the source of the SDK's `ApiResponseError.message`
+ * (createResponseErrorString) — when the D7 create-time stop refuses a
+ * hot-wallet deposit create. Secondary detection only: the authoritative
+ * match is {@link DEPOSIT_STOPPED_APPROVE_PA_ERROR_CODE} in the response
+ * body; this fragment covers error bodies without the code field.
+ */
+export const DEPOSIT_STOPPED_FOR_OPEN_APPROVE_PA = 'DeFi deposit stopped until the approve leg signs';
 
 /**
  * Orchestrates ERC-4626 vault deposit and withdraw flows for a wallet.
@@ -221,23 +285,15 @@ export class DefiVault implements IDefiVault {
 
     const approveTxRequestId = this.extractTxRequestId(approveResult);
     const operationId = this.extractOperationId(approveResult);
+    const approvePendingApprovalId = this.extractPendingApprovalId(approveResult);
 
     if (!operationId) {
       throw new Error('operationId not found in approve txRequest response');
     }
 
     // Step 2: Deposit txRequest via sendMany
-    const depositResult = await this.wallet.sendMany({
-      type: 'defiDeposit',
-      defiParams: {
-        vaultId: params.vaultId,
-        amount: params.amount,
-        operationId,
-      },
-      ...(params.walletPassphrase ? { walletPassphrase: params.walletPassphrase } : {}),
-    });
+    const depositResult = await this.sendDepositLeg(params, operationId, approvePendingApprovalId);
     const depositTxRequestId = this.extractTxRequestId(depositResult);
-    const approvePendingApprovalId = this.extractPendingApprovalId(approveResult);
     const depositPendingApprovalId = this.extractPendingApprovalId(depositResult);
 
     return {
@@ -253,6 +309,60 @@ export class DefiVault implements IDefiVault {
         },
       }),
     };
+  }
+
+  /**
+   * Issue the deposit leg of an erc4626 deposit. When Wallet Platform
+   * refuses the create because the operation's approve leg has an
+   * unresolved approval (hot wallets — the "D7" create-time stop in the
+   * self-custody TDD), maps that one error to the typed
+   * {@link DepositStoppedForApproveApprovalError} so callers render the
+   * approve-approval state instead of surfacing a raw 409. Unrelated
+   * errors propagate unchanged.
+   */
+  private async sendDepositLeg(
+    params: DepositToVaultOptions,
+    operationId: string,
+    approvePendingApprovalId?: string
+  ): Promise<Record<string, unknown>> {
+    try {
+      return await this.wallet.sendMany({
+        type: 'defiDeposit',
+        defiParams: {
+          vaultId: params.vaultId,
+          amount: params.amount,
+          operationId,
+        },
+        ...(params.walletPassphrase ? { walletPassphrase: params.walletPassphrase } : {}),
+      });
+    } catch (e) {
+      // The create-time stop: WP refuses the deposit create while the
+      // operation's approve leg has an unresolved approval (hot wallets).
+      // Detection is the machine-readable code in the response body
+      // first, the stable message fragment second (bodies without the
+      // code field).
+      const result = e instanceof ApiResponseError ? (e.result as Record<string, unknown> | undefined) : undefined;
+      const isDepositStoppedForApproveApproval =
+        e instanceof ApiResponseError &&
+        e.status === 409 &&
+        (result?.code === DEPOSIT_STOPPED_APPROVE_PA_ERROR_CODE ||
+          e.message.includes(DEPOSIT_STOPPED_FOR_OPEN_APPROVE_PA));
+      if (isDepositStoppedForApproveApproval) {
+        throw new DepositStoppedForApproveApprovalError({
+          operationId,
+          vaultId: params.vaultId,
+          assetAmount: params.amount,
+          // The resume path knows only the approve leg id (the operation
+          // record carries no PA ids), so read the PA id from the 409 body
+          // when the caller could not supply it.
+          approvePendingApprovalId:
+            approvePendingApprovalId ??
+            (typeof result?.pendingApprovalId === 'string' ? result.pendingApprovalId : undefined),
+          cause: e,
+        });
+      }
+      throw e;
+    }
   }
 
   /**
@@ -272,12 +382,36 @@ export class DefiVault implements IDefiVault {
    * `pendingApprovalIds` are returned even when the legs are gated; callers
    * discover pending approvals via the wallet's pending-approval listing.
    *
+   * Convergence loop under the D7 stop (hot wallets): while the approve leg
+   * is not signed-or-later — an open PA, or approved-but-unsigned — resume
+   * returns the approve-only state (an {@link ApproveOnlyResumeResult}: no
+   * `txRequestIds.deposit`, and `pendingApprovalIds.approve` when the leg is
+   * gated) instead of throwing. Resolve the approval and sign the approve
+   * txRequest through the normal pending-approval / transaction-request
+   * flows, then resume again — the deposit leg is created once the approve
+   * is signed-or-later:
+   *
+   * ```ts
+   * let result = await wallet.defi.resumeDeposit({ vaultId, operationId, walletPassphrase });
+   * while (!result.txRequestIds.deposit) {
+   *   // e.g. render the approve screen from result.pendingApprovalIds.approve /
+   *   // result.txRequestIds.approve, and re-enter resume when the user has
+   *   // approved AND signed — not on a timer.
+   *   await waitForApproveSigned(result.txRequestIds.approve);
+   *   result = await wallet.defi.resumeDeposit({ vaultId, operationId, walletPassphrase });
+   * }
+   * ```
+   *
+   * Do not poll: every resume while the stop holds costs one operation read
+   * and one refused deposit create (a 409 this SDK converts into the
+   * approve-only state). Drive re-entry from approval/signing events.
+   *
    * @param params.operationId - the operationId from the original depositToVault call
    * @param params.vaultId - the vault the operation belongs to (from the original call
    *   or from ActiveOperationExistsError)
    * @param params.walletPassphrase - required for hot wallets, omit for custody
    */
-  async resumeDeposit(params: ResumeDepositOptions): Promise<DepositResult> {
+  async resumeDeposit(params: ResumeDepositOptions): Promise<ResumeDepositResult> {
     if (!params.vaultId || !params.operationId) {
       throw new Error('vaultId and operationId are required');
     }
@@ -322,15 +456,38 @@ export class DefiVault implements IDefiVault {
     }
 
     // Issue the deposit txRequest using the existing operation's details
-    const depositResult = await this.wallet.sendMany({
-      type: 'defiDeposit',
-      defiParams: {
-        vaultId: operation.vaultId,
-        amount: operation.assetAmount,
-        operationId: params.operationId,
-      },
-      ...(params.walletPassphrase ? { walletPassphrase: params.walletPassphrase } : {}),
-    });
+    let depositResult: Record<string, unknown>;
+    try {
+      depositResult = await this.sendDepositLeg(
+        {
+          vaultId: operation.vaultId,
+          amount: operation.assetAmount,
+          walletPassphrase: params.walletPassphrase,
+        },
+        params.operationId
+      );
+    } catch (e) {
+      // D7 stop: the approve leg is not signed-or-later yet (an open PA is
+      // the concrete case), so the deposit cannot exist. Treat the stop as
+      // "not yet", not an error: return the current state — approve leg
+      // only — so the caller signs the approve and resumes again. Any other
+      // error still propagates.
+      if (e instanceof DepositStoppedForApproveApprovalError) {
+        return {
+          operationId: params.operationId,
+          txRequestIds: {
+            approve: approveTxRequestId,
+          },
+          // The stop error carries the approve PA id (from the 409 body when
+          // the caller could not supply it) — keep it on the state so the
+          // caller can render the approval to resolve without an extra fetch.
+          ...(e.approvePendingApprovalId && {
+            pendingApprovalIds: { approve: e.approvePendingApprovalId },
+          }),
+        };
+      }
+      throw e;
+    }
 
     const depositPendingApprovalId = this.extractPendingApprovalId(depositResult);
 
