@@ -2336,6 +2336,27 @@
       }
     }
   ],
+  "tvfx": [
+    {
+      "id": "db1034f8-dd0c-4351-aa0f-c106ee7912a1",
+      "fullName": "Testnet VerifiedX",
+      "name": "tvfx",
+      "prefix": "",
+      "suffix": "TVFX",
+      "baseUnit": "vfx",
+      "kind": "crypto",
+      "family": "vfx",
+      "isToken": false,
+      "decimalPlaces": 8,
+      "asset": "vfx",
+      "primaryKeyCurve": "secp256k1",
+      "bip44CoinType": 1879048253,
+      "genericAsset": "TVFX",
+      "network": {
+        "name": "Testnet VerifiedX"
+      }
+    }
+  ],
   "tpolyx": [
     {
       "id": "74af0095-b6bd-427a-a7ca-d0e5888f6417",
