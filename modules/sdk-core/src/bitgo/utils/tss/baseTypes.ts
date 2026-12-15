@@ -964,6 +964,7 @@ export interface MPCSweepTxs {
 }
 
 export interface RecoveryTxRequest {
+  txRequestId?: string;
   walletCoin: string;
   transactions: MPCUnsignedTx[] | OvcTransaction[];
 }
