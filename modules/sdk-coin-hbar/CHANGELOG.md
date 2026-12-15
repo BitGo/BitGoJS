@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.4.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hbar%403.4.6...%40bitgo%2Fsdk-coin-hbar%403.4.7) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-hbar
+
+
+
+
+
 ## [3.4.6](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hbar%403.4.5...%40bitgo%2Fsdk-coin-hbar%403.4.6) (2026-12-15)
 
 ### Bug Fixes

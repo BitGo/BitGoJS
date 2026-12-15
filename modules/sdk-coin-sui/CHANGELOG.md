@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.2.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.2...%40bitgo%2Fsdk-coin-sui%407.2.3) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-coin-sui:** add txRequestId to unsigned sweep output ([c143bb4](https://github.com/BitGo/BitGoJS/commit/c143bb4c4c42bd900a1f9f0cb600a12ee2b7d04b))
+
+
 ## [7.2.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.1...%40bitgo%2Fsdk-coin-sui%407.2.2) (2026-12-15)
 
 ### Bug Fixes
