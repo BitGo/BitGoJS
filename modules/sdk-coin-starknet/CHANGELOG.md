@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.8.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-starknet%401.7.46...%40bitgo%2Fsdk-coin-starknet%401.8.0) (2026-12-15)
+
+### Features
+
+* **sdk-coin-starknet:** support bulk transactions ([d62f28b](https://github.com/BitGo/BitGoJS/commit/d62f28bd406f058fbd7de5d6e0f4e3f94591c5ca))
+
+
 ## [1.7.46](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-starknet%401.7.45...%40bitgo%2Fsdk-coin-starknet%401.7.46) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-starknet

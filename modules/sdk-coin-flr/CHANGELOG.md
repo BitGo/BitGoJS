@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.11.68](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flr%401.11.67...%40bitgo%2Fsdk-coin-flr%401.11.68) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-coin-flr:** recognise atomic transactions in TSS verification ([50d4104](https://github.com/BitGo/BitGoJS/commit/50d4104bc42c990ca4bb39e91a6be4269a725fed))
+
+
 ## [1.11.67](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flr%401.11.66...%40bitgo%2Fsdk-coin-flr%401.11.67) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-flr

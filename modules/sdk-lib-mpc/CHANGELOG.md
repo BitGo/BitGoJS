@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-mpc%4011.7.1...%40bitgo%2Fsdk-lib-mpc%4011.7.2) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-core:** tolerate clock skew in offline EdDSA key generation ([fb6dfef](https://github.com/BitGo/BitGoJS/commit/fb6dfefbee5166cd3d7a8591f91b2ebdf5250846))
+* **sdk-lib-mpc:** allow bounded clock skew in MPS verification ([3e6fbf9](https://github.com/BitGo/BitGoJS/commit/3e6fbf94736399ad7c36840ce65bed479082d2ab))
+
+
 ## [11.7.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-mpc%4011.7.0...%40bitgo%2Fsdk-lib-mpc%4011.7.1) (2026-11-24)
 
 **Note:** Version bump only for package @bitgo/sdk-lib-mpc

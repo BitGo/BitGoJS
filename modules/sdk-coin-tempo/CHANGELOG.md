@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.16.13](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tempo%401.16.12...%40bitgo%2Fsdk-coin-tempo%401.16.13) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-coin-tempo:** enforce token contract on acceleration raw calls ([5c9f897](https://github.com/BitGo/BitGoJS/commit/5c9f89703b4e7fd00a75f5babdca57710390de70))
+* **sdk-coin-tempo:** enforce transaction intent verification ([63591c7](https://github.com/BitGo/BitGoJS/commit/63591c717353a015c0f5cbd91ebc6527c95197e6))
+* **sdk-coin-tempo:** verify fillNonce and acceleration intents ([2b5b3ef](https://github.com/BitGo/BitGoJS/commit/2b5b3ef367404483405af5fa9ee4caf6ef457b9b))
+
+
 ## [1.16.12](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tempo%401.16.11...%40bitgo%2Fsdk-coin-tempo%401.16.12) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-tempo

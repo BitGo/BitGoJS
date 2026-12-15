@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.2.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.1...%40bitgo%2Fsdk-coin-sui%407.2.2) (2026-12-15)
+
+### Bug Fixes
+
+* report no inputs or outputs for a Hashi mint ([4c45a4c](https://github.com/BitGo/BitGoJS/commit/4c45a4cd8146cd35a64158ffbcbd603991d0ccec))
+* **sdk-coin-sui:** update walrus staking package ids ([f7293ea](https://github.com/BitGo/BitGoJS/commit/f7293eaecbe0d40f94d7c4667c29a4e67bcc12ca))
+
+
 ## [7.2.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.0...%40bitgo%2Fsdk-coin-sui%407.2.1) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sui

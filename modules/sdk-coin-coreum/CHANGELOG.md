@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [21.10.20](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-coreum%4021.10.19...%40bitgo%2Fsdk-coin-coreum%4021.10.20) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-coreum
+
+
+
+
+
 ## [21.10.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-coreum%4021.10.18...%40bitgo%2Fsdk-coin-coreum%4021.10.19) (2026-12-10)
 
 ### Bug Fixes

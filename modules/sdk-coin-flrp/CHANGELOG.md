@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flrp%401.21.17...%40bitgo%2Fsdk-coin-flrp%401.21.18) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-core,sdk-coin-flrp:** supply FLRP staking intent through the TSS signing path ([870ab26](https://github.com/BitGo/BitGoJS/commit/870ab2647a8c6007172ffdc1c22d02237d8f1dd8))
+
+
 ## [1.21.17](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flrp%401.21.16...%40bitgo%2Fsdk-coin-flrp%401.21.17) (2026-12-10)
 
 ### Bug Fixes
