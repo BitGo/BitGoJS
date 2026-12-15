@@ -22,6 +22,8 @@ import { createHash, Hash } from 'crypto';
 
 import { StarknetTransactionExplanation, TransactionHexParams, TssVerifyStarknetAddressOptions } from './lib/iface';
 import { TransactionBuilderFactory } from './lib/transactionBuilderFactory';
+import { Transaction } from './lib/transaction';
+import { STRK_TOKEN_CONTRACT } from './lib/constants';
 import utils from './lib/utils';
 import { auditEcdsaPrivateKey } from '@bitgo/sdk-lib-mpc';
 
@@ -79,26 +81,33 @@ export class Starknet extends BaseCoin {
       return true;
     }
 
-    const explainedTx = await this.explainTransaction({ transactionHex: txHex });
+    const transaction = (await (await this.getBuilderFactory().from(txHex)).build()) as Transaction;
+    const explainedTx = transaction.explainTransaction();
 
     if (Array.isArray(txParams.recipients) && txParams.recipients.length > 0) {
-      if (txParams.recipients.length > 1) {
-        throw new Error(
-          `${this.getChain()} doesn't support sending to more than 1 destination address within a single transaction. Try again, using only a single recipient.`
-        );
-      }
-
-      if (explainedTx.outputs.length !== 1) {
+      // Every call of the transaction is a transfer here (anything else is rejected while it is parsed), so one
+      // output per recipient also means no extra call is hidden in the batch.
+      if (explainedTx.outputs.length !== txParams.recipients.length) {
         throw new Error('Tx outputs does not match with expected txParams recipients');
       }
 
-      const output = explainedTx.outputs[0];
-      const recipient = txParams.recipients[0];
-      const normalizedOutput = utils.normalizeAddress(output.address);
-      const normalizedRecipient = utils.normalizeAddress(recipient.address);
-      if (normalizedOutput !== normalizedRecipient || output.amount !== recipient.amount) {
-        throw new Error('Tx outputs does not match with expected txParams recipients');
-      }
+      // This coin moves the native STRK token only: a transfer on any other token contract is not a payment of
+      // the amount shown, even when the recipient and amount match.
+      const nativeToken = utils.normalizeAddress(STRK_TOKEN_CONTRACT);
+      (transaction.toJson().recipients ?? []).forEach((transfer, index) => {
+        if (utils.normalizeAddress(transfer.tokenContract) !== nativeToken) {
+          throw new Error(`Tx output at index ${index} does not transfer the native Starknet token`);
+        }
+      });
+
+      txParams.recipients.forEach((recipient, index) => {
+        const output = explainedTx.outputs[index];
+        const normalizedOutput = utils.normalizeAddress(output.address);
+        const normalizedRecipient = utils.normalizeAddress(recipient.address);
+        if (normalizedOutput !== normalizedRecipient || output.amount !== recipient.amount) {
+          throw new Error(`Tx output at index ${index} does not match with expected txParams recipient`);
+        }
+      });
     }
     return true;
   }

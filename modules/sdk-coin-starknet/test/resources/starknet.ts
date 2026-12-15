@@ -1,4 +1,5 @@
-import { StarknetTransactionType } from '../../src/lib/iface';
+import { StarknetCall, StarknetTransactionType } from '../../src/lib/iface';
+import { compileExecuteCalldata } from '../../src/lib/utils';
 
 export const Accounts = {
   account1: {
@@ -115,3 +116,25 @@ export const KnownGoodInvokeTx = {
   },
   expectedTxHash: '0x739a72831c7f53634a2ffc94b78b61985e3cdffbad09ab20a1480e1bec9bdf2',
 };
+
+/** A call that is not a transfer, used to craft batches that hide an extra call. */
+export const nonTransferCall: StarknetCall = {
+  contractAddress: Accounts.account3.address,
+  entrypoint: 'approve',
+  calldata: [Accounts.account2.address, '0x1', '0x0'],
+};
+
+/**
+ * Re-encodes a transaction (internal hex) with other calls. compiledCalldata is compiled from `compiledFrom`,
+ * which defaults to the calls themselves, and can differ to craft a transaction whose compiledCalldata hides a call.
+ */
+export function rawTxWithCalls(
+  internalHex: string,
+  calls: StarknetCall[],
+  compiledFrom: StarknetCall[] = calls
+): string {
+  const data = JSON.parse(Buffer.from(internalHex, 'hex').toString('utf-8'));
+  data.calls = calls;
+  data.compiledCalldata = compileExecuteCalldata(compiledFrom);
+  return Buffer.from(JSON.stringify(data), 'utf-8').toString('hex');
+}

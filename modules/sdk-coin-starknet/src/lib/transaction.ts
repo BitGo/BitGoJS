@@ -8,6 +8,8 @@ import {
 import { BaseCoin as CoinConfig } from '@bitgo/statics';
 import { defaultResourceBounds } from './constants';
 import {
+  ParsedTransferData,
+  StarknetCall,
   StarknetResourceBounds,
   StarknetTransactionData,
   StarknetTransactionType,
@@ -28,6 +30,34 @@ function resolveCompiledCalldata(data: StarknetTransactionData): string[] {
 
 function resolveResourceBounds(data: StarknetTransactionData): StarknetResourceBounds {
   return data.resourceBounds ?? defaultResourceBounds();
+}
+
+/**
+ * Parse the calls of an INVOKE as transfers. Returns an empty list when no call is a transfer, so other
+ * transactions (such as a UDC deploy) keep their own handling.
+ *
+ * @obligation a batch that mixes transfer calls with other calls, or transfers more than one token contract,
+ * MUST throw. Every call of an INVOKE executes, so the outputs shown to a verifier would otherwise leave out calls
+ * that still run, or add up amounts of different assets
+ */
+function parseTransfers(calls: StarknetCall[]): ParsedTransferData[] {
+  const transfers = calls
+    .map(parseTransferCall)
+    .filter((transfer): transfer is ParsedTransferData => transfer !== undefined);
+  if (transfers.length === 0) {
+    return [];
+  }
+  if (transfers.length !== calls.length) {
+    throw new InvalidTransactionError('Transaction mixes transfer calls with other calls');
+  }
+  if (new Set(transfers.map((transfer) => utils.normalizeAddress(transfer.tokenContract))).size > 1) {
+    throw new InvalidTransactionError('Transaction transfers more than one token contract');
+  }
+  return transfers;
+}
+
+function sumAmounts(transfers: ParsedTransferData[]): string {
+  return transfers.reduce((total, transfer) => total + BigInt(transfer.amount), 0n).toString();
 }
 
 export class Transaction extends BaseTransaction {
@@ -112,16 +142,17 @@ export class Transaction extends BaseTransaction {
       nonce: data.nonce,
       type: TransactionType.Send,
     };
-
     const firstCall = data.calls[0];
-    if (!firstCall) {
-      return result;
-    }
 
-    const transfer = parseTransferCall(firstCall);
-    if (transfer) {
-      result.recipient = transfer.recipient;
-      result.amount = transfer.amount;
+    const transfers = parseTransfers(data.calls);
+    if (transfers.length > 0) {
+      result.recipients = transfers;
+      // recipient and amount are a matching pair, so they are only set for a single transfer. Read the
+      // per-recipient values of a bulk transaction from recipients.
+      if (transfers.length === 1) {
+        result.recipient = transfers[0].recipient;
+        result.amount = transfers[0].amount;
+      }
       return result;
     }
 
@@ -144,20 +175,19 @@ export class Transaction extends BaseTransaction {
   explainTransaction(): StarknetTransactionExplanation {
     const result = this.toJson();
     const displayOrder = ['id', 'outputAmount', 'changeAmount', 'outputs', 'changeOutputs', 'fee'];
-    const outputs: TransactionRecipient[] = [];
-
-    if (result.recipient && result.amount) {
-      outputs.push({
-        address: result.recipient,
-        amount: result.amount,
-      });
-    }
+    // A UDC deploy has no transfers: it is explained through its recipient and amount.
+    const outputs: TransactionRecipient[] = result.recipients
+      ? result.recipients.map((transfer) => ({ address: transfer.recipient, amount: transfer.amount }))
+      : result.recipient && result.amount
+      ? [{ address: result.recipient, amount: result.amount }]
+      : [];
+    const outputAmount = result.recipients ? sumAmounts(result.recipients) : result.amount || '0';
 
     return {
       displayOrder,
       id: this.id,
       outputs,
-      outputAmount: result.amount || '0',
+      outputAmount,
       fee: { fee: '0' },
       type: result.type,
       changeOutputs: [],

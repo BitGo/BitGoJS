@@ -261,6 +261,35 @@ export function validateRawTransaction(tx: StarknetTransactionData): void {
     if (!tx.contractAddressSalt) {
       throw new Error('Missing contract address salt for deploy account transaction');
     }
+    return;
+  }
+  validateCompiledCalldata(tx);
+}
+
+/**
+ * The calls of an INVOKE are shown to verifiers, but compiledCalldata is what is hashed, signed and broadcast. The
+ * two MUST describe the same calls, or a call could execute without ever being listed.
+ *
+ * @obligation reject an INVOKE whose compiledCalldata differs from the calldata compiled from its calls
+ * @edge compiledCalldata is only checked when both it and the calls are present
+ */
+function validateCompiledCalldata(tx: StarknetTransactionData): void {
+  const compiled = tx.compiledCalldata;
+  if (!compiled || compiled.length === 0 || !tx.calls || tx.calls.length === 0) {
+    return;
+  }
+  const expected = compileExecuteCalldata(tx.calls);
+  const matches =
+    expected.length === compiled.length &&
+    expected.every((felt, index) => {
+      try {
+        return BigInt(felt) === BigInt(compiled[index]);
+      } catch {
+        return false;
+      }
+    });
+  if (!matches) {
+    throw new Error('compiledCalldata does not match the transaction calls');
   }
 }
 
