@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.8.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.8.1...%40bitgo%2Fabstract-utxo%4013.8.2) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/abstract-utxo
+
+
+
+
+
 ## [13.8.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-utxo%4013.8.0...%40bitgo%2Fabstract-utxo%4013.8.1) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/abstract-utxo

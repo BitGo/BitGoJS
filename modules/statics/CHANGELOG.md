@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.39.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.38.0...%40bitgo%2Fstatics%4059.39.0) (2026-12-15)
+
+### Bug Fixes
+
+* **statics:** rename BSC USDT display name ([05bac15](https://github.com/BitGo/BitGoJS/commit/05bac15afe5e407b996a95a5ca263e5f7d8bd735))
+
+### Features
+
+* add new tokens from AMS API ([995b209](https://github.com/BitGo/BitGoJS/commit/995b2097211150657560e66b30f73cddcc1e08b5))
+* **statics:** add xrp:agb MPT token and ofc wrapper ([180bae2](https://github.com/BitGo/BitGoJS/commit/180bae2c268a2b1999af0d80ba7bc08e2d834ae7))
+* **statics:** enable rebase token feature for eth:usdplus ([ec5e6c7](https://github.com/BitGo/BitGoJS/commit/ec5e6c7f3beaf7f40a8628fe1411c5655956b91f))
+* **statics:** expose Cardano Shelley bech32 HRP for ada networks ([261ab45](https://github.com/BitGo/BitGoJS/commit/261ab45425784aa4866bfb28d59f8bacc72a8fc0)), closes [#11810](https://github.com/BitGo/BitGoJS/issues/11810)
+* **statics:** whitelist-guarded AMS refresh of already-registered coins ([75c717a](https://github.com/BitGo/BitGoJS/commit/75c717aae300c8c52638d53514ceb27af2ab5241)), closes [#9970](https://github.com/BitGo/BitGoJS/issues/9970) [#9922](https://github.com/BitGo/BitGoJS/issues/9922)
+
+
 # [59.38.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.37.0...%40bitgo%2Fstatics%4059.38.0) (2026-12-10)
 
 ### Features

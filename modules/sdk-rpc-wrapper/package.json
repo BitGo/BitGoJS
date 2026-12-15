@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/sdk-rpc-wrapper",
-  "version": "2.5.69",
+  "version": "2.5.70",
   "description": "Bitgo SDK wrapper to handle EVM RPC events",
   "main": "./dist/src/index.js",
   "type": "./dist/src/index.d.ts",
@@ -13,12 +13,12 @@
     "fmt": "prettier --write '{src,test}/**/*.{ts,js,json}'"
   },
   "dependencies": {
-    "@bitgo/sdk-core": "^40.13.1"
+    "@bitgo/sdk-core": "^40.14.0"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.0.3",
-    "@bitgo/sdk-coin-eth": "^26.8.12",
-    "@bitgo/sdk-test": "^9.1.104"
+    "@bitgo/sdk-api": "^4.1.0",
+    "@bitgo/sdk-coin-eth": "^26.8.13",
+    "@bitgo/sdk-test": "^9.1.105"
   },
   "author": "Bitgo DEFI Team <defi-team@bitgo.com>",
   "license": "MIT",

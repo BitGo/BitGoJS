@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.3.20](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-near%403.3.19...%40bitgo%2Fsdk-coin-near%403.3.20) (2026-12-15)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-near
+
+
+
+
+
 ## [3.3.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-near%403.3.18...%40bitgo%2Fsdk-coin-near%403.3.19) (2026-12-10)
 
 ### Bug Fixes

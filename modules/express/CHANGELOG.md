@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [17.12.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.4...%40bitgo%2Fexpress%4017.12.0) (2026-12-15)
+
+### Features
+
+* add a KRS backup-provider option to safe creation ([9535bee](https://github.com/BitGo/BitGoJS/commit/9535bee070a87496532f14887c8f728c95363a87))
+
+
 ## [17.11.4](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.11.3...%40bitgo%2Fexpress%4017.11.4) (2026-12-10)
 
 ### Bug Fixes

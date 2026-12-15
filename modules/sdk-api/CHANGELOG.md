@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [4.1.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%404.0.3...%40bitgo%2Fsdk-api%404.1.0) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-api,sdk-core:** harden yield mechanics and user-agent detection ([e36b483](https://github.com/BitGo/BitGoJS/commit/e36b48386cb19fb503d4e5cd8f62b79d090875d1))
+
+### Features
+
+* **sdk-api,sdk-core:** cooperatively yield during password rotation ([43116ea](https://github.com/BitGo/BitGoJS/commit/43116ea957fdb157ca122f5b7dfc9b4126ac1933))
+
+
 ## [4.0.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-api%404.0.2...%40bitgo%2Fsdk-api%404.0.3) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-api

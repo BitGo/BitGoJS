@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [11.26.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-lib%4011.25.3...%40bitgo%2Futxo-lib%4011.26.0) (2026-12-15)
+
+### Features
+
+* **utxo-lib:** add Zcash NU7 and NU8 v5 branch markers ([05fce29](https://github.com/BitGo/BitGoJS/commit/05fce29543f1dee27ef28c1b9cac709c9c7127ce))
+
+
 ## [11.25.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-lib%4011.25.2...%40bitgo%2Futxo-lib%4011.25.3) (2026-12-04)
 
 **Note:** Version bump only for package @bitgo/utxo-lib

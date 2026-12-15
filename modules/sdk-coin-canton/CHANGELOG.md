@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.41.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.41.1...%40bitgo%2Fsdk-coin-canton%401.41.2) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-coin-canton:** support V3 hashing for governance locks ([d4ce6bb](https://github.com/BitGo/BitGoJS/commit/d4ce6bb91c4874ad8590e27961b4bf83ea37a6f6))
+* **sdk-coin-canton:** use base units for governance lock intent amounts ([ee74cf4](https://github.com/BitGo/BitGoJS/commit/ee74cf49ccc71a7fb7116e91c33ee7d9a8c4bdfe))
+* **sdk-coin-canton:** verify governance locks against caller params ([ff3b2ed](https://github.com/BitGo/BitGoJS/commit/ff3b2ed14863af003f0ec6d4fbbb86eddaefd0a5))
+
+
 ## [1.41.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.41.0...%40bitgo%2Fsdk-coin-canton%401.41.1) (2026-12-10)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-canton

@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.14.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.13.1...%40bitgo%2Fsdk-core%4040.14.0) (2026-12-15)
+
+### Bug Fixes
+
+* **sdk-api,sdk-core:** harden yield mechanics and user-agent detection ([e36b483](https://github.com/BitGo/BitGoJS/commit/e36b48386cb19fb503d4e5cd8f62b79d090875d1))
+* **sdk-coin-canton:** support V3 hashing for governance locks ([d4ce6bb](https://github.com/BitGo/BitGoJS/commit/d4ce6bb91c4874ad8590e27961b4bf83ea37a6f6))
+* **sdk-core,sdk-coin-flrp:** supply FLRP staking intent through the TSS signing path ([870ab26](https://github.com/BitGo/BitGoJS/commit/870ab2647a8c6007172ffdc1c22d02237d8f1dd8))
+* **sdk-core:** tolerate clock skew in offline EdDSA key generation ([fb6dfef](https://github.com/BitGo/BitGoJS/commit/fb6dfefbee5166cd3d7a8591f91b2ebdf5250846))
+
+### Features
+
+* add a KRS backup-provider option to safe creation ([9535bee](https://github.com/BitGo/BitGoJS/commit/9535bee070a87496532f14887c8f728c95363a87))
+* **sdk-api,sdk-core:** cooperatively yield during password rotation ([43116ea](https://github.com/BitGo/BitGoJS/commit/43116ea957fdb157ca122f5b7dfc9b4126ac1933))
+* **sdk-core:** add password-based key retrieval for EdDSA retrofit ([3e77500](https://github.com/BitGo/BitGoJS/commit/3e7750035e99773f47e7b333052c89ef209de43a))
+* **sdk-core:** verify CoinCover safe-root issuance proofs ([17d1c0a](https://github.com/BitGo/BitGoJS/commit/17d1c0ac5181faa18aff24e18252afb9c8675914))
+
+
 ## [40.13.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.13.0...%40bitgo%2Fsdk-core%4040.13.1) (2026-12-10)
 
 ### Bug Fixes
