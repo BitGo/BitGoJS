@@ -621,13 +621,28 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
   });
 
   describe('verifyTransaction', () => {
-    it('should return true when no recipients are specified', async () => {
+    it('should throw when no recipients are specified', async () => {
       const txHex = await buildSerializedTx([{ token: mockToken, to: mockRecipient, amount: '10' }]);
-      const result = await coin.verifyTransaction({
-        txPrebuild: { txHex },
-        txParams: {},
-      });
-      assert.strictEqual(result, true);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: {},
+          }),
+        /requires at least one declared recipient/
+      );
+    });
+
+    it('should throw when recipients array is empty', async () => {
+      const txHex = await buildSerializedTx([{ token: mockToken, to: mockRecipient, amount: '10' }]);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: { recipients: [] },
+          }),
+        /requires at least one declared recipient/
+      );
     });
 
     it('should return true when recipients match operations', async () => {
@@ -683,9 +698,16 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       );
     });
 
-    it('should return true when no txHex is provided', async () => {
-      const result = await coin.verifyTransaction({ txPrebuild: {}, txParams: {} });
-      assert.strictEqual(result, true);
+    it('should throw when no txHex is provided', async () => {
+      await assert.rejects(() => coin.verifyTransaction({ txPrebuild: {}, txParams: {} }), /missing txHex/);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: {},
+            txParams: { recipients: [{ address: mockRecipient, amount: '100000000' }] },
+          }),
+        /missing txHex/
+      );
     });
   });
 
@@ -705,7 +727,10 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
 
       const result = await coin.verifyTransaction({
         txPrebuild: { txHex },
-        txParams: { feeToken: feeToken },
+        txParams: {
+          feeToken: feeToken,
+          recipients: [{ address: mockRecipient, amount: '100000000' }],
+        },
       });
       assert.strictEqual(result, true);
     });
@@ -728,7 +753,10 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
         () =>
           coin.verifyTransaction({
             txPrebuild: { txHex },
-            txParams: { feeToken: wrongFeeToken },
+            txParams: {
+              feeToken: wrongFeeToken,
+              recipients: [{ address: mockRecipient, amount: '100000000' }],
+            },
           }),
         /Fee token mismatch/
       );
@@ -750,7 +778,10 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
         () =>
           coin.verifyTransaction({
             txPrebuild: { txHex },
-            txParams: { feeToken: expectedFeeToken },
+            txParams: {
+              feeToken: expectedFeeToken,
+              recipients: [{ address: mockRecipient, amount: '100000000' }],
+            },
           }),
         /Fee token mismatch/
       );
@@ -769,10 +800,12 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       const tx = (await builder.build()) as Tip20Transaction;
       const txHex = await tx.serialize();
 
-      // No feeToken in txParams - should not verify, just pass
+      // No feeToken in txParams - should not verify fee token, just verify recipients and pass
       const result = await coin.verifyTransaction({
         txPrebuild: { txHex },
-        txParams: {},
+        txParams: {
+          recipients: [{ address: mockRecipient, amount: '100000000' }],
+        },
       });
       assert.strictEqual(result, true);
     });
@@ -1084,10 +1117,14 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       );
     });
 
-    it('should verify a Tip20Token raw call targeting its own contract when no recipients are given', async () => {
+    it('should reject a Tip20Token raw call to its own contract when no recipients are given (CECHO-2962)', async () => {
+      // Arbitrary raw calls (such as approve(attacker, MAX)) targeting the token contract must not
+      // pass unverified when recipients are omitted.
+      const approveCalldata =
+        '0x095ea7b30000000000000000000000001111111111111111111111111111111111111111ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
       const builder = new Tip20TransactionBuilder(coins.get('ttempo'));
       builder
-        .addRawCall({ to: alphaUsdToken, data: '0xdeadbeef' })
+        .addRawCall({ to: alphaUsdToken, data: approveCalldata })
         .nonce(0)
         .gas(100000n)
         .maxFeePerGas(TX_PARAMS.defaultMaxFeePerGas)
@@ -1095,13 +1132,15 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       const tx = (await builder.build()) as Tip20Transaction;
       const txHex = await tx.serialize();
 
-      const result = await tokenCoin.verifyTransaction(toVerifyOptions(txHex, {}));
-      assert.strictEqual(result, true);
+      await assert.rejects(
+        () => tokenCoin.verifyTransaction(toVerifyOptions(txHex, {})),
+        /requires at least one declared recipient/
+      );
     });
 
-    it('should allow consolidation-flagged raw calls to other contracts (platform-driven builds)', async () => {
-      // wallet.consolidate() passes verification.consolidationToBaseAddress; those builds are
-      // platform-driven and not user send requests, so the raw-call target check opts out.
+    it('should reject consolidation-flagged arbitrary raw calls (CECHO-2962)', async () => {
+      const walletBaseAddress = ethers.utils.getAddress('0x2476602c78e9a5e0563320c78878faa3952b256f');
+      const mockWallet = { coinSpecific: () => ({ baseAddress: walletBaseAddress }) };
       const builder = new Tip20TransactionBuilder(coins.get('ttempo'));
       builder
         .addRawCall({ to: betaUsdToken, data: '0xdeadbeef' })
@@ -1112,11 +1151,15 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
       const tx = (await builder.build()) as Tip20Transaction;
       const txHex = await tx.serialize();
 
-      const result = await tokenCoin.verifyTransaction({
-        ...toVerifyOptions(txHex, {}),
-        verification: { consolidationToBaseAddress: true },
-      });
-      assert.strictEqual(result, true);
+      await assert.rejects(
+        () =>
+          tokenCoin.verifyTransaction({
+            ...toVerifyOptions(txHex, {}),
+            wallet: mockWallet as unknown as VerifyEthTransactionOptions['wallet'],
+            verification: { consolidationToBaseAddress: true },
+          }),
+        /not a canonical ERC-20 transfer/
+      );
     });
 
     it('should reject a Tip20Token txParams.tokenName conflicting with the wallet contract', async () => {
@@ -1142,6 +1185,560 @@ describe('Tempo coin - parseTransaction / verifyTransaction', () => {
         })
       );
       assert.strictEqual(result, true);
+    });
+  });
+
+  describe('verifyTransaction fail-closed intent, recipient, and consolidation guards (CECHO-2962)', () => {
+    const alphaUsdToken = ethers.utils.getAddress(TESTNET_TOKENS.alphaUSD.address);
+    const betaUsdToken = ethers.utils.getAddress(TESTNET_TOKENS.betaUSD.address);
+    const walletBaseAddress = ethers.utils.getAddress('0x2476602c78e9a5e0563320c78878faa3952b256f');
+    const attackerAddress = ethers.utils.getAddress('0x1111111111111111111111111111111111111111');
+    const mockWallet = { coinSpecific: () => ({ baseAddress: walletBaseAddress }) };
+    const mockRootAddressWallet = { coinSpecific: () => ({ rootAddress: walletBaseAddress }) };
+    const erc20Iface = new ethers.utils.Interface(['function transfer(address to, uint256 amount)']);
+
+    let tokenCoin: BaseCoin;
+
+    before(function () {
+      const alphaUsdConfig = tokens.testnet.tempo.tokens.find((t) => t.type === 'ttempo:alphausd');
+      assert.ok(alphaUsdConfig, 'ttempo:alphausd config must exist in statics');
+      bitgo.safeRegister('ttempo:alphausd', Tip20Token.createTokenConstructor(alphaUsdConfig));
+      tokenCoin = bitgo.coin('ttempo:alphausd');
+    });
+
+    async function buildRawCallTx(to: string, data: string, value?: string): Promise<string> {
+      const builder = new Tip20TransactionBuilder(coins.get('ttempo'));
+      builder
+        .addRawCall({ to, data, ...(value !== undefined && { value }) })
+        .nonce(0)
+        .gas(150000n)
+        .maxFeePerGas(TX_PARAMS.defaultMaxFeePerGas)
+        .maxPriorityFeePerGas(TX_PARAMS.defaultMaxPriorityFeePerGas);
+      const tx = (await builder.build()) as Tip20Transaction;
+      return tx.serialize();
+    }
+
+    it('should reject missing or empty recipients on payment/contractCall/customTx for token ops', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }]);
+      const intentTypes = [undefined, 'payment', 'transfer', 'contractCall', 'contract-call', 'customTx', 'custom-tx'];
+
+      for (const type of intentTypes) {
+        const paramVariants = [type ? { type } : {}, type ? { type, recipients: [] } : { recipients: [] }];
+        for (const txParams of paramVariants) {
+          await assert.rejects(
+            () => coin.verifyTransaction({ txPrebuild: { txHex }, txParams }),
+            /requires at least one declared recipient/,
+            `base coin should reject missing/empty recipients for type=${String(type)}`
+          );
+          await assert.rejects(
+            () =>
+              tokenCoin.verifyTransaction({
+                txPrebuild: { txHex },
+                txParams,
+              } as unknown as VerifyEthTransactionOptions),
+            /requires at least one declared recipient/,
+            `Tip20Token should reject missing/empty recipients for type=${String(type)}`
+          );
+        }
+      }
+    });
+
+    it('should reject missing or empty recipients on payment/contractCall/customTx for raw calls', async () => {
+      const calldata = erc20Iface.encodeFunctionData('transfer', [attackerAddress, '1000000']);
+      const txHex = await buildRawCallTx(alphaUsdToken, calldata);
+      const intentTypes = [undefined, 'payment', 'transfer', 'contractCall', 'contract-call', 'customTx', 'custom-tx'];
+
+      for (const type of intentTypes) {
+        const paramVariants = [type ? { type } : {}, type ? { type, recipients: [] } : { recipients: [] }];
+        for (const txParams of paramVariants) {
+          await assert.rejects(
+            () => coin.verifyTransaction({ txPrebuild: { txHex }, txParams }),
+            /requires at least one declared recipient/,
+            `base coin should reject missing/empty recipients on raw call for type=${String(type)}`
+          );
+          await assert.rejects(
+            () =>
+              tokenCoin.verifyTransaction({
+                txPrebuild: { txHex },
+                txParams,
+              } as unknown as VerifyEthTransactionOptions),
+            /requires at least one declared recipient/,
+            `Tip20Token should reject missing/empty recipients on raw call for type=${String(type)}`
+          );
+        }
+      }
+    });
+
+    it('should reject unsupported and unknown intent types (with/without recipients or consolidation)', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }]);
+      const unsupportedTypes = [
+        'bridgeFunds',
+        'tokenApproval',
+        'transferToken',
+        'defiApprove',
+        'stake',
+        'unknownIntent',
+        ' transfer ',
+      ];
+      for (const type of unsupportedTypes) {
+        await assert.rejects(
+          () => coin.verifyTransaction({ txPrebuild: { txHex }, txParams: { type } }),
+          /is not supported on Tempo/,
+          `should reject unsupported type '${type}' without recipients`
+        );
+        await assert.rejects(
+          () =>
+            coin.verifyTransaction({
+              txPrebuild: { txHex },
+              txParams: { type, recipients: [{ address: mockRecipient, amount: '10000000' }] },
+            }),
+          /is not supported on Tempo/,
+          `should reject unsupported type '${type}' even with recipients`
+        );
+        await assert.rejects(
+          () =>
+            coin.verifyTransaction({
+              txPrebuild: { txHex },
+              txParams: { type },
+              wallet: mockWallet,
+              verification: { consolidationToBaseAddress: true },
+            }),
+          /is not supported on Tempo/,
+          `consolidationToBaseAddress must not rescue unsupported type '${type}'`
+        );
+      }
+    });
+
+    it('should reject malformed intent types (blank string, null, non-string)', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: walletBaseAddress, amount: '10' }]);
+
+      for (const malformedType of ['', '   ', null, 123]) {
+        await assert.rejects(
+          () =>
+            coin.verifyTransaction({
+              txPrebuild: { txHex },
+              txParams: {
+                type: malformedType as unknown as string,
+                recipients: [{ address: walletBaseAddress, amount: '10000000' }],
+              },
+            }),
+          /Invalid transaction intent type/
+        );
+        await assert.rejects(
+          () =>
+            coin.verifyTransaction({
+              txPrebuild: { txHex },
+              txParams: { type: malformedType as unknown as string },
+              wallet: mockWallet,
+              verification: { consolidationToBaseAddress: true },
+            }),
+          /Invalid transaction intent type/
+        );
+      }
+    });
+
+    it('should verify legitimate transfer and payment intents with token and memo transfers', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '25', memo: '42' }]);
+
+      for (const type of ['transfer', 'payment']) {
+        const result = await coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: {
+            type,
+            tokenName: 'ttempo:alphausd',
+            recipients: [{ address: `${mockRecipient}?memoId=42`, amount: '25000000' }],
+          },
+        });
+        assert.strictEqual(result, true);
+      }
+    });
+
+    it('should verify legitimate consolidations to the wallet base address', async () => {
+      const opTxHex = await buildSerializedTx([{ token: alphaUsdToken, to: walletBaseAddress, amount: '50' }]);
+      const erc20TransferData = erc20Iface.encodeFunctionData('transfer', [walletBaseAddress, '50000000']);
+      const rawTxHex = await buildRawCallTx(alphaUsdToken, erc20TransferData, '0');
+
+      // Declared consolidation intent types (camelCase and kebab-case)
+      for (const type of ['consolidate', 'consolidateToken', 'consolidate-token']) {
+        assert.strictEqual(
+          await coin.verifyTransaction({
+            txPrebuild: { txHex: opTxHex },
+            txParams: { type },
+            wallet: mockWallet,
+          }),
+          true
+        );
+        assert.strictEqual(
+          await tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: opTxHex },
+            txParams: { type },
+            wallet: mockWallet,
+          } as unknown as VerifyEthTransactionOptions),
+          true
+        );
+        assert.strictEqual(
+          await tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: rawTxHex },
+            txParams: { type },
+            wallet: mockWallet,
+          } as unknown as VerifyEthTransactionOptions),
+          true
+        );
+      }
+
+      // Caller consolidationToBaseAddress flag with omitted type (baseAddress and rootAddress)
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: opTxHex },
+          txParams: {},
+          wallet: mockRootAddressWallet,
+          verification: { consolidationToBaseAddress: true },
+        }),
+        true
+      );
+
+      // consolidateId with omitted type
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: opTxHex, consolidateId: 'consolidate-1' },
+          txParams: {},
+          wallet: mockWallet,
+        }),
+        true
+      );
+    });
+
+    it('should reject invalid consolidation recipient, token, value, or missing wallet', async () => {
+      const attackerOpTxHex = await buildSerializedTx([{ token: alphaUsdToken, to: attackerAddress, amount: '50' }]);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: attackerOpTxHex },
+            txParams: { type: 'consolidate' },
+            wallet: mockWallet,
+          }),
+        /Consolidation operation 0 recipient mismatch/
+      );
+
+      const attackerRawTxHex = await buildRawCallTx(
+        alphaUsdToken,
+        erc20Iface.encodeFunctionData('transfer', [attackerAddress, '50000000']),
+        '0'
+      );
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: attackerRawTxHex },
+            txParams: { type: 'consolidate' },
+            wallet: mockWallet,
+          }),
+        /Consolidation raw call 0 recipient mismatch/
+      );
+
+      // Wrong token contract on Tip20Token consolidation (operation and ERC-20 raw transfer)
+      const wrongTokenOpTxHex = await buildSerializedTx([{ token: betaUsdToken, to: walletBaseAddress, amount: '50' }]);
+      await assert.rejects(
+        () =>
+          tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: wrongTokenOpTxHex },
+            txParams: { type: 'consolidate' },
+            wallet: mockWallet,
+          } as unknown as VerifyEthTransactionOptions),
+        /token contract mismatch/
+      );
+
+      const wrongTokenRawTxHex = await buildRawCallTx(
+        betaUsdToken,
+        erc20Iface.encodeFunctionData('transfer', [walletBaseAddress, '50000000']),
+        '0'
+      );
+      await assert.rejects(
+        () =>
+          tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: wrongTokenRawTxHex },
+            txParams: { type: 'consolidate' },
+            wallet: mockWallet,
+          } as unknown as VerifyEthTransactionOptions),
+        /instead of the expected token contract/
+      );
+
+      // Non-zero native value on consolidation raw call
+      const valuedRawTxHex = await buildRawCallTx(
+        alphaUsdToken,
+        erc20Iface.encodeFunctionData('transfer', [walletBaseAddress, '50000000']),
+        '1'
+      );
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: valuedRawTxHex },
+            txParams: { type: 'consolidate' },
+            wallet: mockWallet,
+          }),
+        /must not carry native value/
+      );
+
+      // Missing wallet / baseAddress fails closed
+      const validOpTxHex = await buildSerializedTx([{ token: alphaUsdToken, to: walletBaseAddress, amount: '50' }]);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: validOpTxHex },
+            txParams: { type: 'consolidate' },
+          }),
+        /Unable to determine base address for consolidation/
+      );
+
+      // consolidationToBaseAddress cannot rescue an explicit non-consolidation type missing recipients
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: validOpTxHex },
+            txParams: { type: 'contractCall' },
+            wallet: mockWallet,
+            verification: { consolidationToBaseAddress: true },
+          }),
+        /contractCall transaction requires at least one declared recipient/
+      );
+    });
+
+    async function buildFillNonceTx(to: string, value = '1', data = '0x', nonce = 7): Promise<string> {
+      const tx = new Tip20Transaction(
+        coins.get('ttempo'),
+        {
+          type: '0x76',
+          chainId: 42429,
+          nonce,
+          maxFeePerGas: BigInt(TX_PARAMS.defaultMaxFeePerGas),
+          maxPriorityFeePerGas: BigInt(TX_PARAMS.defaultMaxFeePerGas),
+          gas: 21000n,
+          calls: [{ to, value: BigInt(value), data }],
+          accessList: [],
+        },
+        [],
+        [{ to, value, data }]
+      );
+      return tx.serialize();
+    }
+
+    it('should verify legitimate fillNonce transactions to wallet baseAddress or declared receiveAddress', async () => {
+      const selfSend1Wei = await buildFillNonceTx(walletBaseAddress, '1', '0x', 7);
+      const selfSend0Wei = await buildFillNonceTx(walletBaseAddress, '0', '0x', 0);
+      const receiveAddr = ethers.utils.getAddress('0x3333333333333333333333333333333333333333');
+      const receiveSend = await buildFillNonceTx(receiveAddr, '1', '0x', 12);
+
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: selfSend1Wei },
+          txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockWallet,
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: selfSend0Wei },
+          txParams: { type: 'fillNonce', nonce: 0 } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockRootAddressWallet,
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: receiveSend },
+          txParams: {
+            type: 'fillNonce',
+            receiveAddress: receiveAddr,
+            nonce: 12,
+          } as VerifyEthTransactionOptions['txParams'],
+          wallet: mockWallet,
+        }),
+        true
+      );
+    });
+
+    it('should reject fillNonce transactions with wrong destination, calldata, value, nonce, or token ops', async () => {
+      const wrongDestTx = await buildFillNonceTx(attackerAddress, '1', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: wrongDestTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction destination does not match wallet base address/
+      );
+
+      const receiveAddr = ethers.utils.getAddress('0x3333333333333333333333333333333333333333');
+      const baseAddrTx = await buildFillNonceTx(walletBaseAddress, '1', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: {
+              type: 'fillNonce',
+              receiveAddress: receiveAddr,
+              nonce: 7,
+            } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction destination does not match the declared receive address/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: {
+              type: 'fillNonce',
+              receiveAddress: 'not-an-address',
+            } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce declared receiveAddress is not a valid EVM address/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce' },
+          }),
+        /fillNonce transaction requires a wallet base address/
+      );
+
+      const calldataTx = await buildFillNonceTx(walletBaseAddress, '0', '0xdeadbeef', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: calldataTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction must not carry calldata/
+      );
+
+      const highValueTx = await buildFillNonceTx(walletBaseAddress, '2', '0x', 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: highValueTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction value must be 0 or 1 wei/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce', nonce: 8 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction nonce 7 does not match the declared nonce 8/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: baseAddrTx },
+            txParams: { type: 'fillNonce', nonce: -1 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce declared nonce must be a non-negative integer/
+      );
+
+      const tokenOpTx = await buildSerializedTx([{ token: alphaUsdToken, to: walletBaseAddress, amount: '10' }], 7);
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex: tokenOpTx },
+            txParams: { type: 'fillNonce', nonce: 7 } as VerifyEthTransactionOptions['txParams'],
+            wallet: mockWallet,
+          }),
+        /fillNonce transaction must contain exactly one self-send call/
+      );
+    });
+
+    it('should verify acceleration transactions and enforce declared nonce', async () => {
+      const txHex = await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }], 42);
+
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: { type: 'acceleration' },
+        }),
+        true
+      );
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: { type: 'acceleration', nonce: 42 } as VerifyEthTransactionOptions['txParams'],
+        }),
+        true
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: { type: 'acceleration', nonce: 43 } as VerifyEthTransactionOptions['txParams'],
+          }),
+        /acceleration transaction nonce 42 does not match the declared nonce 43/
+      );
+
+      await assert.rejects(
+        () =>
+          coin.verifyTransaction({
+            txPrebuild: { txHex },
+            txParams: { type: 'acceleration', nonce: 'abc' } as unknown as VerifyEthTransactionOptions['txParams'],
+          }),
+        /acceleration declared nonce must be a non-negative integer/
+      );
+    });
+
+    it('should enforce the expected token contract on acceleration raw calls', async () => {
+      const transferToAttacker = erc20Iface.encodeFunctionData('transfer', [attackerAddress, '1000000']);
+      const transferToRecipient = erc20Iface.encodeFunctionData('transfer', [mockRecipient, '1000000']);
+
+      // TIP-20 wallet: a replacement transaction calling any other contract is a token substitution.
+      const substitutedTxHex = await buildRawCallTx(betaUsdToken, transferToAttacker);
+      await assert.rejects(
+        () =>
+          tokenCoin.verifyTransaction({
+            txPrebuild: { txHex: substitutedTxHex },
+            txParams: { type: 'acceleration' },
+          } as unknown as VerifyEthTransactionOptions),
+        /Raw call 0 targets .* instead of the expected token contract .*refusing to verify a call to an unexpected contract/
+      );
+
+      // TIP-20 wallet: a replacement transaction that calls the wallet's own token contract is valid.
+      assert.strictEqual(
+        await tokenCoin.verifyTransaction({
+          txPrebuild: { txHex: await buildRawCallTx(alphaUsdToken, transferToRecipient) },
+          txParams: { type: 'acceleration' },
+        } as unknown as VerifyEthTransactionOptions),
+        true
+      );
+
+      // TIP-20 wallet: a token-operation replacement stays valid (operations are checked above).
+      assert.strictEqual(
+        await tokenCoin.verifyTransaction({
+          txPrebuild: { txHex: await buildSerializedTx([{ token: alphaUsdToken, to: mockRecipient, amount: '10' }]) },
+          txParams: { type: 'acceleration' },
+        } as unknown as VerifyEthTransactionOptions),
+        true
+      );
+
+      // Native Tempo coin: no token identity to enforce, so arbitrary contract calls still verify.
+      assert.strictEqual(
+        await coin.verifyTransaction({
+          txPrebuild: { txHex: await buildRawCallTx(betaUsdToken, transferToAttacker) },
+          txParams: { type: 'acceleration' },
+        }),
+        true
+      );
     });
   });
 });
@@ -1348,10 +1945,10 @@ describe('Tempo coin - verifyTransaction with raw calls', () => {
     coin = bitgo.coin('ttempo');
   });
 
-  async function buildRawCallTx(contract: string, calldata: string, nonce = 0): Promise<string> {
+  async function buildRawCallTx(contract: string, calldata: string, nonce = 0, value?: string): Promise<string> {
     const builder = new Tip20TransactionBuilder(coins.get('ttempo'));
     builder
-      .addRawCall({ to: contract, data: calldata })
+      .addRawCall({ to: contract, data: calldata, ...(value !== undefined && { value }) })
       .nonce(nonce)
       .gas(150000n)
       .maxFeePerGas(TX_PARAMS.defaultMaxFeePerGas)
@@ -1369,6 +1966,101 @@ describe('Tempo coin - verifyTransaction with raw calls', () => {
       },
     });
     assert.strictEqual(result, true);
+  });
+
+  it('should verify raw call transactions for contractCall and customTx intent types', async () => {
+    const txHex = await buildRawCallTx(mockContract, mockCalldata);
+    for (const type of ['contractCall', 'contract-call', 'customTx', 'custom-tx']) {
+      const result = await coin.verifyTransaction({
+        txPrebuild: { txHex },
+        txParams: {
+          type,
+          recipients: [{ address: mockContract, amount: '0', data: mockCalldata }],
+        },
+      });
+      assert.strictEqual(result, true);
+    }
+  });
+
+  it('should verify a raw call transaction with matching non-zero value and default zero value', async () => {
+    const valuedTxHex = await buildRawCallTx(mockContract, mockCalldata, 0, '123456');
+    assert.strictEqual(
+      await coin.verifyTransaction({
+        txPrebuild: { txHex: valuedTxHex },
+        txParams: {
+          type: 'contractCall',
+          recipients: [{ address: mockContract, amount: '123456', data: mockCalldata }],
+        },
+      }),
+      true
+    );
+
+    const zeroTxHex = await buildRawCallTx(mockContract, mockCalldata, 0, '0');
+    assert.strictEqual(
+      await coin.verifyTransaction({
+        txPrebuild: { txHex: zeroTxHex },
+        txParams: {
+          type: 'contractCall',
+          recipients: [{ address: mockContract, data: mockCalldata }],
+        },
+      }),
+      true
+    );
+  });
+
+  it('should throw when raw call value does not match declared recipient amount', async () => {
+    const valuedTxHex = await buildRawCallTx(mockContract, mockCalldata, 0, '500000');
+
+    // Declared amount '0' vs actual '500000'
+    await assert.rejects(
+      () =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex: valuedTxHex },
+          txParams: {
+            type: 'contractCall',
+            recipients: [{ address: mockContract, amount: '0', data: mockCalldata }],
+          },
+        }),
+      /value mismatch/
+    );
+
+    // Omitted amount (defaults to '0') vs actual '500000'
+    await assert.rejects(
+      () =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex: valuedTxHex },
+          txParams: {
+            type: 'customTx',
+            recipients: [{ address: mockContract, data: mockCalldata }],
+          },
+        }),
+      /value mismatch/
+    );
+
+    // Declared amount '100000' vs actual '500000'
+    await assert.rejects(
+      () =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex: valuedTxHex },
+          txParams: {
+            recipients: [{ address: mockContract, amount: '100000', data: mockCalldata }],
+          },
+        }),
+      /value mismatch/
+    );
+
+    // Declared non-zero amount vs actual '0'
+    const zeroTxHex = await buildRawCallTx(mockContract, mockCalldata, 0, '0');
+    await assert.rejects(
+      () =>
+        coin.verifyTransaction({
+          txPrebuild: { txHex: zeroTxHex },
+          txParams: {
+            recipients: [{ address: mockContract, amount: '500000', data: mockCalldata }],
+          },
+        }),
+      /value mismatch/
+    );
   });
 
   it('should throw when raw call address does not match recipient', async () => {
