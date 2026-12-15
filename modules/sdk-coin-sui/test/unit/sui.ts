@@ -780,6 +780,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-0',
           },
         ],
       });
@@ -869,6 +870,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-0',
           },
         ],
       });
@@ -1220,6 +1222,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-0',
           },
         ],
       });
@@ -1330,6 +1333,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-0',
           },
         ],
       });
@@ -1812,6 +1816,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-1',
           },
           {
             transactions: [
@@ -1855,6 +1860,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-2',
           },
         ],
       });
@@ -1914,6 +1920,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-1',
           },
           {
             transactions: [
@@ -1957,6 +1964,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui',
+            txRequestId: 'tsui-2',
           },
         ],
       });
@@ -2388,6 +2396,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-1',
           },
           {
             transactions: [
@@ -2431,6 +2440,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-2',
           },
         ],
       });
@@ -2567,6 +2577,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-1',
           },
           {
             transactions: [
@@ -2610,6 +2621,7 @@ describe('SUI:', function () {
               },
             ],
             walletCoin: 'tsui:deep',
+            txRequestId: 'tsui:deep-2',
           },
         ],
       });
