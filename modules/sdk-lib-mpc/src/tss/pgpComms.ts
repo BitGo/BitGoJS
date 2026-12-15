@@ -30,6 +30,15 @@ export interface VerifyMpsMessageOptions {
   allowClockSkew?: boolean;
 }
 
+export interface ExtractKeyOptions {
+  /**
+   * Accept a key whose self-signature is dated up to `SIGNATURE_DATE_TOLERANCE_MS` ahead of
+   * the local clock — e.g. a peer ceremony key generated on a machine whose clock has drifted.
+   * Off by default. The key's cryptographic validity is still checked.
+   */
+  allowClockSkew?: boolean;
+}
+
 /**
  * PGP detached-signs raw WASM bytes with the given private key.
  * Returns an MPSSignedMessage with the base64-encoded payload and armored signature.
@@ -86,14 +95,34 @@ function clockSkewTolerantVerificationDate(signature: pgp.Signature): Date {
 }
 
 /**
+ * `getEncryptionKey` checks the key's self-signatures and expiry against `date`. Validating at the
+ * key's own creation time, clamped to [now, now + tolerance] like `clockSkewTolerantVerificationDate`,
+ * lifts the future-dated rejection by exactly the observed skew without moving expiry checks forward
+ * by the full window, so a key that is valid now still passes. A peer whose clock is behind ours
+ * needs no allowance: its timestamps are already in our past.
+ */
+function keyValidationDate(key: pgp.Key, options: ExtractKeyOptions): Date | undefined {
+  if (!options.allowClockSkew) {
+    return undefined;
+  }
+  const now = Date.now();
+  const created = Math.max(
+    key.keyPacket.created.getTime(),
+    ...key.subkeys.map((subkey) => subkey.keyPacket.created.getTime())
+  );
+  return new Date(Math.min(Math.max(created, now), now + SIGNATURE_DATE_TOLERANCE_MS));
+}
+
+/**
  * Extracts the X25519 public key bytes from a GPG key's encryption subkey.
  * Works for both public-only and private keys — use this for third-party keys (e.g. BitGo's).
  *
  * @param key - A GPG key with an X25519 encryption subkey.
+ * @param options - Pass `allowClockSkew` to accept a peer key dated ahead of the local clock.
  * @returns 32-byte X25519 public key.
  */
-export async function extractEd25519PublicKey(key: pgp.Key): Promise<Buffer> {
-  const { keyPacket } = await key.getEncryptionKey();
+export async function extractEd25519PublicKey(key: pgp.Key, options: ExtractKeyOptions = {}): Promise<Buffer> {
+  const { keyPacket } = await key.getEncryptionKey(undefined, keyValidationDate(key, options));
   return Buffer.from((keyPacket.publicParams as { Q: Uint8Array }).Q).subarray(1);
 }
 
@@ -103,10 +132,14 @@ export async function extractEd25519PublicKey(key: pgp.Key): Promise<Buffer> {
  * reversal in one place so sdk-core only deals with plain Buffers.
  *
  * @param privateKey - An ed25519 GPG private key with an X25519 encryption subkey.
+ * @param options - Pass `allowClockSkew` to accept a key dated ahead of the local clock.
  * @returns  [pk, sk] — 32-byte X25519 public key and private scalar.
  */
-export async function extractEd25519KeyPair(privateKey: pgp.PrivateKey): Promise<[Buffer, Buffer]> {
-  const encKey = await privateKey.getEncryptionKey();
+export async function extractEd25519KeyPair(
+  privateKey: pgp.PrivateKey,
+  options: ExtractKeyOptions = {}
+): Promise<[Buffer, Buffer]> {
+  const encKey = await privateKey.getEncryptionKey(undefined, keyValidationDate(privateKey, options));
   const pk = Buffer.from((encKey.keyPacket.publicParams as { Q: Uint8Array }).Q).subarray(1);
   const sk = Buffer.from(
     (encKey.keyPacket as unknown as { privateParams: { d: Uint8Array } }).privateParams.d

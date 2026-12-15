@@ -761,10 +761,13 @@ export class EddsaMPCv2Utils extends BaseEddsaUtils {
     }
 
     const bitgoKeyObj = await pgp.readKey({ armoredKey: bitgoGpgPubKey });
-    const bitgoPk = await MPSComms.extractEd25519PublicKey(bitgoKeyObj);
+    const bitgoPk = await MPSComms.extractEd25519PublicKey(bitgoKeyObj, OFFLINE_KEYGEN_SIGNATURE_VERIFICATION);
 
     const counterPartyKeyObj = await pgp.readKey({ armoredKey: counterPartyGpgPubKey });
-    const counterPartyPk = await MPSComms.extractEd25519PublicKey(counterPartyKeyObj);
+    const counterPartyPk = await MPSComms.extractEd25519PublicKey(
+      counterPartyKeyObj,
+      OFFLINE_KEYGEN_SIGNATURE_VERIFICATION
+    );
 
     const dkg = new EddsaMPSDkg.DKG(3, 2, partyId);
     await dkg.initDkg(ownSk, [counterPartyPk, bitgoPk]);

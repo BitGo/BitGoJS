@@ -11,12 +11,13 @@ const PAYLOAD = Buffer.from('deadbeefcafebabe', 'hex');
 type MpsComms = typeof EddsaMpsComms | typeof RedPallasMpsComms;
 type KeyPair = { privateKey: pgp.PrivateKey; publicKey: pgp.PublicKey };
 
-async function generateKeyPair(name: string, date?: Date): Promise<KeyPair> {
+async function generateKeyPair(name: string, date?: Date, keyExpirationTime?: number): Promise<KeyPair> {
   const { privateKey, publicKey } = await pgp.generateKey({
     userIDs: [{ name }],
     curve: 'ed25519',
     format: 'object',
     date,
+    keyExpirationTime,
   });
   return { privateKey, publicKey };
 }
@@ -159,5 +160,68 @@ describe('MPC comms layers share one PGP implementation', function () {
 
   it('ECDSA DKLS uses the shared clock-skew tolerance', function () {
     assert.strictEqual(DklsComms.SIGNATURE_DATE_TOLERANCE_MS, PgpComms.SIGNATURE_DATE_TOLERANCE_MS);
+  });
+});
+
+describe('pgpComms extractEd25519PublicKey clock skew', function () {
+  it('extracts a current key without the option', async function () {
+    const peer = await generateKeyPair('current-peer');
+    const pk = await PgpComms.extractEd25519PublicKey(peer.publicKey);
+    assert.strictEqual(pk.length, 32);
+  });
+
+  it('rejects a key generated ahead of the local clock by default', async function () {
+    const ahead = await generateKeyPair('ahead-peer', new Date(Date.now() + 5 * MINUTE_MS));
+    await assert.rejects(PgpComms.extractEd25519PublicKey(ahead.publicKey), FUTURE_SIGNATURE_ERROR);
+  });
+
+  it('accepts a key generated ahead when allowClockSkew is set', async function () {
+    const ahead = await generateKeyPair('ahead-peer', new Date(Date.now() + 5 * MINUTE_MS));
+    const pk = await PgpComms.extractEd25519PublicKey(ahead.publicKey, { allowClockSkew: true });
+    assert.strictEqual(pk.length, 32);
+  });
+
+  it('extracts a private key pair generated ahead when allowClockSkew is set', async function () {
+    const ahead = await generateKeyPair('ahead-peer', new Date(Date.now() + 5 * MINUTE_MS));
+    const [pk, sk] = await PgpComms.extractEd25519KeyPair(ahead.privateKey, { allowClockSkew: true });
+    assert.strictEqual(pk.length, 32);
+    assert.strictEqual(sk.length, 32);
+  });
+
+  it('accepts a key generated behind the local clock with and without the option', async function () {
+    const behind = await generateKeyPair('behind-peer', new Date(Date.now() - 6 * 60 * MINUTE_MS));
+    assert.strictEqual((await PgpComms.extractEd25519PublicKey(behind.publicKey)).length, 32);
+    assert.strictEqual((await PgpComms.extractEd25519PublicKey(behind.publicKey, { allowClockSkew: true })).length, 32);
+  });
+
+  it('accepts a currently valid key that expires within the tolerance window when allowClockSkew is set', async function () {
+    const expiring = await generateKeyPair('expiring-peer', undefined, 60 * 60);
+    assert.strictEqual((await PgpComms.extractEd25519PublicKey(expiring.publicKey)).length, 32);
+    assert.strictEqual(
+      (await PgpComms.extractEd25519PublicKey(expiring.publicKey, { allowClockSkew: true })).length,
+      32
+    );
+  });
+
+  it('accepts a skewed key with a short lifetime when allowClockSkew is set', async function () {
+    const shortLived = await generateKeyPair('short-lived-ahead-peer', new Date(Date.now() + 5 * MINUTE_MS), 10 * 60);
+    const pk = await PgpComms.extractEd25519PublicKey(shortLived.publicKey, { allowClockSkew: true });
+    assert.strictEqual(pk.length, 32);
+  });
+
+  it('still rejects a key that has already expired when allowClockSkew is set', async function () {
+    const expired = await generateKeyPair('expired-peer', new Date(Date.now() - 2 * 60 * MINUTE_MS), 60 * 60);
+    await assert.rejects(PgpComms.extractEd25519PublicKey(expired.publicKey, { allowClockSkew: true }), /expired/i);
+  });
+
+  it('rejects a key generated beyond the tolerance even when allowClockSkew is set', async function () {
+    const ahead = await generateKeyPair(
+      'far-ahead-peer',
+      new Date(Date.now() + PgpComms.SIGNATURE_DATE_TOLERANCE_MS + 5 * MINUTE_MS)
+    );
+    await assert.rejects(
+      PgpComms.extractEd25519PublicKey(ahead.publicKey, { allowClockSkew: true }),
+      FUTURE_SIGNATURE_ERROR
+    );
   });
 });
