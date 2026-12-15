@@ -4046,12 +4046,10 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
       return;
     }
 
-    const txBuilder = this.getTransactionBuilder();
-    txBuilder.from(txHex);
-    const txJson = (await txBuilder.build()).toJson();
-    const to = (txJson.to ?? '').toLowerCase();
-    const value = txJson.value ?? '0';
-    const data = (txJson.data || '0x').toLowerCase();
+    // Decode the signed bytes directly: the typed builder classifies calldata by selector and throws
+    // `Unsupported transaction type` for selectors it maps to a type it cannot load (for example
+    // WETH `withdraw(uint256)` shares 0x2e1a7d4d with staking withdraw).
+    const { to, value, data } = this.decodeRawTssTxFields(txHex);
     const mismatch = (message: string, address = to, amount = value): Promise<never> =>
       throwRecipientMismatch(message, [{ address, amount }]);
 
@@ -4130,12 +4128,7 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
     txHex: string | undefined,
     throwRecipientMismatch: (message: string, mismatchedRecipients: Recipient[]) => Promise<never>
   ): Promise<void> {
-    const txBuilder = this.getTransactionBuilder();
-    txBuilder.from(txHex);
-    const txJson = (await txBuilder.build()).toJson();
-    const to = (txJson.to ?? '').toLowerCase();
-    const value = txJson.value ?? '0';
-    const data = (txJson.data || '0x').toLowerCase();
+    const { to, value, data } = this.decodeRawTssTxFields(txHex);
     const mismatch = (message: string, address = to, amount = value): Promise<never> =>
       throwRecipientMismatch(message, [{ address, amount }]);
 
