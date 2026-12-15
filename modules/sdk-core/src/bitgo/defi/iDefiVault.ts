@@ -66,10 +66,27 @@ export interface ConcreteDepositResult {
 
 export interface Erc4626DepositResult {
   operationId: string;
+  /** Both leg ids — `depositToVault` only returns normally once both legs are issued. */
   txRequestIds: { approve: string; deposit: string };
   /** Set when a wallet policy gated the legs; ids of the legs' pending approvals. */
   pendingApprovalIds?: { approve?: string; deposit?: string };
 }
+
+/**
+ * `resumeDeposit` while the D7 create-time stop holds: the approve leg
+ * exists but is not signed-or-later, so the deposit leg does not exist yet.
+ * Resume again once the approve approval resolves and the approve signs.
+ */
+export interface ApproveOnlyResumeResult {
+  operationId: string;
+  /** The approve leg's transaction request id. */
+  txRequestIds: { approve: string };
+  /** The approve leg's pending approval, when it is gated — the approval the user must resolve. */
+  pendingApprovalIds?: { approve: string };
+}
+
+/** `resumeDeposit`'s result: the fully-created deposit, or the approve-only state while the stop holds. */
+export type ResumeDepositResult = Erc4626DepositResult | ApproveOnlyResumeResult;
 
 /**
  * @deprecated Renamed to {@link Erc4626DepositResult}. Alias kept for
@@ -117,7 +134,7 @@ export interface WrapResult {
 
 export interface IDefiVault {
   depositToVault(params: DepositToVaultOptions): Promise<DepositResult>;
-  resumeDeposit(params: ResumeDepositOptions): Promise<DepositResult>;
+  resumeDeposit(params: ResumeDepositOptions): Promise<ResumeDepositResult>;
   getOperation(params: GetOperationOptions): Promise<DefiOperation>;
   listOperations(params: ListOperationsOptions): Promise<DefiOperationListResult>;
   getVaultConfig(params: GetVaultConfigOptions): Promise<GetVaultResponse>;
