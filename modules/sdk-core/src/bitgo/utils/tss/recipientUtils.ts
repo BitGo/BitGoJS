@@ -62,6 +62,10 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'wrap',
   'unwrap',
   'finalizeUnwrap',
+  // Solana confidential transfer: a shield and an unshield move the sender's own funds and carry no recipients.
+  // Matched against txParams.type (buildParams.type, from wallet.sendMany) and against the persisted
+  // intent.intentType, which is the same camelCase spelling, so the pendingApproval re-sign path matches too.
+  'confidentialTransfer',
   // Smart contract invocations with no explicit SDK-level recipients
   'contractCall',
 

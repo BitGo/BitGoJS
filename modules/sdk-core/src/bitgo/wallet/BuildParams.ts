@@ -185,6 +185,12 @@ export const BuildParams = t.exact(
       wrapParams: t.unknown,
       // ERC-7984 unwrap (unshield): { tokenName, amount } passthrough to WP
       unwrapParams: t.unknown,
+      // Solana confidential transfer: 'transfer' | 'shield' | 'unshield'. A transfer takes one recipient; a shield and an
+      // unshield take no recipients, so the token is tokenName and the amount is the top-level amount string. That
+      // amount is deliberately NOT whitelisted: whitelisting it would forward the top-level amount of every
+      // wallet.send() to the /tx/build request of every other coin. The TSS prebuild keeps it in buildParams for
+      // this type only (see prebuildTransactionTxRequests).
+      operation: t.unknown,
       // Top-level { value, symbol } amount for recipient-less intents (e.g. bridgeFunds). Without this
       // key the exact BuildParams codec rejects the intent's declared amount before signing.
       intentAmount: t.unknown,

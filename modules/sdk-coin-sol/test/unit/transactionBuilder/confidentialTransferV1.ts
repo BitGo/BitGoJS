@@ -1,5 +1,7 @@
 import 'should';
 import nacl from 'tweetnacl';
+import { coins } from '@bitgo/statics';
+import { TransactionType } from '@bitgo/sdk-core';
 import { SystemProgram } from '@solana/web3.js';
 import { decodeV1Message, KeyPair, parseWireTransaction, Sol, Transaction, Utils } from '../../../src';
 import { verifyV1Signatures } from '../../../src/lib/serialization/parseWireTransaction';
@@ -162,6 +164,26 @@ describe('Solana Confidential Transfer Builder - v1', () => {
     await (Sol.prototype.broadcastTransaction as (opts: { serializedSignedTransaction: string }) => Promise<never>)
       .call(coin, { serializedSignedTransaction: oversized.toString('base64') })
       .should.be.rejectedWith(/exceeds the 4096-byte size limit/);
+  });
+
+  it('should explain a parsed v1 confidential transfer wire larger than the 1232-byte legacy packet limit', async () => {
+    const builder = ctBuilder();
+    addTransfer(builder);
+    builder.version(1).transactionConfig(v1Config);
+    const built = (await builder.build()) as Transaction;
+    const wire = Buffer.from(built.toBroadcastFormat(), 'base64');
+    // Guard the fixture: the regression only applies to wires the legacy serializer cannot hold.
+    wire.length.should.be.greaterThan(1232);
+
+    // Parse it back the way verifyTransaction does, on the testnet config used by staging.
+    const parsed = new Transaction(coins.get('tsol'));
+    parsed.fromRawTransaction(wire.toString('base64'));
+    parsed.type.should.equal(TransactionType.ConfidentialTransfer);
+
+    const explained = parsed.explainTransaction();
+    explained.type.should.equal('ConfidentialTransfer');
+    explained.outputs.should.deepEqual([]);
+    explained.outputAmount.should.equal('0');
   });
 
   it('should leave the non-v1 path unchanged (v0/legacy default)', async () => {

@@ -18,7 +18,7 @@ import {
   ZK_ELGAMAL_PROOF_PROGRAM_ID,
   CT_EXT_DISCRIMINATOR,
 } from '../../src/lib/constants';
-import { matchConfidentialTransferInstructions } from '../../src/lib/utils';
+import { isConfidentialTransferSpendInstructionSet, matchConfidentialTransferInstructions } from '../../src/lib/utils';
 import BigNumber from 'bignumber.js';
 import {
   TOKEN_2022_PROGRAM_ID,
@@ -794,6 +794,62 @@ describe('getInstructionType - transferCheckedWithFee', function () {
     it('returns false for unrelated programs carrying CT-looking bytes', function () {
       matchConfidentialTransferInstructions([
         instruction(SystemProgram.programId, Buffer.from([CT_EXT_DISCRIMINATOR, 2])),
+      ]).should.be.false();
+    });
+  });
+
+  describe('isConfidentialTransferSpendInstructionSet', function () {
+    const instruction = (programId: PublicKey, data: Buffer): TransactionInstruction =>
+      new TransactionInstruction({ programId, keys: [], data });
+    const ctInstruction = (): TransactionInstruction =>
+      instruction(TOKEN_2022_PROGRAM_ID, Buffer.from([CT_EXT_DISCRIMINATOR, 7]));
+    const proofInstruction = (): TransactionInstruction =>
+      instruction(new PublicKey(ZK_ELGAMAL_PROOF_PROGRAM_ID), Buffer.from([0, 1, 2]));
+    const nonceAdvance = (): TransactionInstruction =>
+      SystemProgram.nonceAdvance({ noncePubkey: PublicKey.unique(), authorizedPubkey: PublicKey.unique() });
+    const systemTransfer = (): TransactionInstruction =>
+      SystemProgram.transfer({ fromPubkey: PublicKey.unique(), toPubkey: PublicKey.unique(), lamports: 1 });
+
+    it('accepts CT, proof, compute-budget, memo and nonce-advance instructions', function () {
+      isConfidentialTransferSpendInstructionSet([
+        nonceAdvance(),
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }),
+        instruction(new PublicKey(MEMO_PROGRAM_PK), Buffer.from('memo')),
+        proofInstruction(),
+        ctInstruction(),
+      ]).should.be.true();
+    });
+
+    it('rejects an empty instruction list', function () {
+      isConfidentialTransferSpendInstructionSet([]).should.be.false();
+    });
+
+    it('rejects a system transfer added next to the CT instructions', function () {
+      isConfidentialTransferSpendInstructionSet([
+        proofInstruction(),
+        ctInstruction(),
+        systemTransfer(),
+      ]).should.be.false();
+    });
+
+    it('rejects a token transfer added next to the CT instructions', function () {
+      isConfidentialTransferSpendInstructionSet([
+        ctInstruction(),
+        instruction(TOKEN_2022_PROGRAM_ID, Buffer.from([3, 1, 0, 0, 0, 0, 0, 0, 0])),
+      ]).should.be.false();
+    });
+
+    it('rejects a Token-2022 instruction with an unknown CT sub-discriminator', function () {
+      isConfidentialTransferSpendInstructionSet([
+        ctInstruction(),
+        instruction(TOKEN_2022_PROGRAM_ID, Buffer.from([CT_EXT_DISCRIMINATOR, 0xff])),
+      ]).should.be.false();
+    });
+
+    it('rejects a system instruction that cannot be decoded', function () {
+      isConfidentialTransferSpendInstructionSet([
+        ctInstruction(),
+        instruction(SystemProgram.programId, Buffer.alloc(0)),
       ]).should.be.false();
     });
   });

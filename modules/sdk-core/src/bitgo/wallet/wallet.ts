@@ -4770,6 +4770,22 @@ export class Wallet implements IWallet {
           params.preview
         );
         break;
+      case 'confidentialTransfer':
+        txRequest = await this.tssUtils!.prebuildTxWithIntent(
+          {
+            reqId,
+            intentType: 'confidentialTransfer',
+            sequenceId: params.sequenceId,
+            comment: params.comment,
+            recipients: params.recipients || [],
+            tokenName: params.tokenName,
+            operation: params.operation,
+            amount: typeof params.amount === 'string' ? params.amount : undefined,
+          },
+          apiVersion,
+          params.preview
+        );
+        break;
       case 'unwrap':
         txRequest = await this.tssUtils!.prebuildTxWithIntent(
           {
@@ -5242,7 +5258,12 @@ export class Wallet implements IWallet {
       unsignedTx = txRequest.unsignedTxs[0];
     }
 
-    const whitelistedParams = _.pick(params, this.prebuildWhitelistedParams());
+    // A shield or an unshield names its amount at the top level. It is not a build param of any other coin, so it is
+    // kept here only for this type: a preview prebuild is re-created from its buildParams when it is sent.
+    const whitelistedParams = {
+      ..._.pick(params, this.prebuildWhitelistedParams()),
+      ...(params.type === 'confidentialTransfer' && params.amount !== undefined && { amount: params.amount }),
+    };
     return {
       walletId: this.id(),
       wallet: this,

@@ -346,6 +346,35 @@ export function matchConfidentialTransferInstructions(instructions: TransactionI
 }
 
 /**
+ * Returns true when every instruction is one a confidential-transfer spend (transfer, deposit, withdraw) is built
+ * from: a CT extension or zk-elgamal-proof instruction, compute-budget, memo or AdvanceNonceAccount. Any other
+ * instruction (a system transfer, a token transfer, a stake, ...) makes the transaction something else that merely
+ * contains a CT instruction, so a caller must not treat it as a plain CT spend.
+ */
+export function isConfidentialTransferSpendInstructionSet(instructions: TransactionInstruction[]): boolean {
+  return (
+    instructions.length > 0 &&
+    instructions.every((instruction) => {
+      if (isConfidentialTransferRawInstruction(instruction)) {
+        return true;
+      }
+      const programId = instruction.programId.toString();
+      if (programId === COMPUTE_BUDGET || programId === MEMO_PROGRAM_PK) {
+        return true;
+      }
+      if (programId === SystemProgram.programId.toString()) {
+        try {
+          return SystemInstruction.decodeInstructionType(instruction) === 'AdvanceNonceAccount';
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    })
+  );
+}
+
+/**
  * Returns true if the instruction is a confidential transfer instruction
  * (Token-2022 CT extension or zk-elgamal-proof program).
  *
