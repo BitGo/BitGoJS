@@ -200,7 +200,21 @@ describe('Sui Hashi Builder', () => {
       explanation.outputs.should.deepEqual([{ address: testData.recipients[0].address, amount: '100000' }]);
       explanation.outputAmount.should.equal('100000');
       rebuilt.type.should.equal(TransactionType.ContractCall);
-      should(rebuilt.outputs[0].coin).equal('tsui:hbtc');
+    });
+
+    it('should report no inputs or outputs for a mint, which moves no hBTC itself', async function () {
+      const built = (await mintBuilder().build()) as HashiTransaction;
+      built.inputs.should.deepEqual([]);
+      built.outputs.should.deepEqual([]);
+
+      const rebuilt = (await factory.from(built.toBroadcastFormat()).build()) as HashiTransaction;
+      rebuilt.inputs.should.deepEqual([]);
+      rebuilt.outputs.should.deepEqual([]);
+
+      const deserialized = new HashiTransaction(coins.get('tsui'));
+      deserialized.fromRawTransaction(built.toBroadcastFormat());
+      deserialized.inputs.should.deepEqual([]);
+      deserialized.outputs.should.deepEqual([]);
     });
 
     it('should reject invalid mint params', function () {
@@ -383,6 +397,7 @@ describe('Sui Hashi Builder', () => {
 
       rebuilt.explainTransaction().outputs.should.deepEqual([{ address: P2WPKH, amount: '5000' }]);
       rebuilt.inputs.should.deepEqual([{ address: testData.sender.address, value: '5000', coin: 'tsui:hbtc' }]);
+      rebuilt.outputs.should.deepEqual([{ address: P2WPKH, value: '5000', coin: 'tsui:hbtc' }]);
     });
 
     it('should reject missing or invalid redeem params', function () {
@@ -803,14 +818,15 @@ describe('Sui Hashi Builder', () => {
       });
     });
 
-    it('should explain a mint with the mainnet hBTC token name', async function () {
+    it('should explain a mainnet mint and report no inputs or outputs', async function () {
       const { raw } = await roundTrip(mainnetMintBuilder());
       const rebuilt = (await mainnetFactory.from(raw).build()) as HashiTransaction;
 
       rebuilt
         .explainTransaction()
         .outputs.should.deepEqual([{ address: testData.recipients[0].address, amount: '100000' }]);
-      should(rebuilt.outputs[0].coin).equal('sui:hbtc');
+      rebuilt.inputs.should.deepEqual([]);
+      rebuilt.outputs.should.deepEqual([]);
     });
 
     it('should build a redeem to P2WPKH and P2TR mainnet addresses with the mainnet coin type', async function () {
@@ -830,6 +846,7 @@ describe('Sui Hashi Builder', () => {
 
       rebuilt.explainTransaction().outputs.should.deepEqual([{ address: MAINNET_P2WPKH, amount: '5000' }]);
       rebuilt.inputs.should.deepEqual([{ address: testData.sender.address, value: '5000', coin: 'sui:hbtc' }]);
+      rebuilt.outputs.should.deepEqual([{ address: MAINNET_P2WPKH, value: '5000', coin: 'sui:hbtc' }]);
     });
 
     it('should reject a redeem to a testnet Bitcoin address', function () {
