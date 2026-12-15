@@ -254,13 +254,19 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
     }
     const operation = this.operation;
     const coin = getHashiConfig(this._coinConfig.network.type).hbtcTokenName;
+    if (operation.kind === 'mint') {
+      // A mint only registers the Bitcoin deposit with Hashi, which mints the hBTC in a later transaction of its
+      // own, so this transaction moves no hBTC.
+      this._inputs = [];
+      this._outputs = [];
+      return;
+    }
+    this._inputs = [{ address: this._suiTransaction.sender, value: operation.amountSats, coin }];
     this._outputs = this.recipients(operation).map((recipient) => ({
       address: recipient.address,
       value: String(recipient.amount),
       coin,
     }));
-    this._inputs =
-      operation.kind === 'redeem' ? [{ address: this._suiTransaction.sender, value: operation.amountSats, coin }] : [];
   }
 
   /** @inheritdoc */
@@ -294,8 +300,8 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
   }
 
   /**
-   * A mint pays the recipient; a redeem pays the Bitcoin destination, rebuilt as a bech32 address from the
-   * witness program on the configured network.
+   * A mint names the recipient that Hashi later mints the hBTC to; a redeem pays the Bitcoin destination, rebuilt as
+   * a bech32 address from the witness program on the configured network.
    */
   private recipients(operation: HashiOperation): TransactionRecipient[] {
     return operation.kind === 'mint'
