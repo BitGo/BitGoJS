@@ -225,6 +225,46 @@ describe('TSS payment verification', function () {
       const txParams = { type: 'transfer', recipients: [{ address: otherRecipient, amount: '77', data }] };
       await expectMismatch(verify(txParams, txHex), /amount in txPrebuild does not match/);
     });
+
+    // WETH withdraw(uint256) is 0x2e1a7d4d, the same selector the builder maps to StakingWithdraw. The
+    // builder cannot load that type, so the verifier must read the signed bytes directly (DEFI-1580).
+    describe('WETH unwrap shares the staking withdraw selector', function () {
+      const weth = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
+      const withdraw = calldata('withdraw', ['uint256'], ['50000000000000']);
+      // relay.link appends non-canonical trailing bytes after the amount
+      const withdrawWithTrailingBytes = withdraw + '756e697800000000000c';
+
+      it('uses the staking withdraw selector', function () {
+        withdraw.slice(0, 10).should.equal('0x2e1a7d4d');
+      });
+
+      it('verifies an exact WETH withdraw', async function () {
+        const txHex = await buildTx({ to: weth, data: withdraw });
+        const txParams = { type: 'transfer', recipients: [{ address: weth, amount: '0', data: withdraw }] };
+        (await verify(txParams, txHex)).should.be.true();
+      });
+
+      it('verifies a WETH withdraw carrying trailing calldata bytes', async function () {
+        const txHex = await buildTx({ to: weth, data: withdrawWithTrailingBytes });
+        const txParams = {
+          type: 'transfer',
+          recipients: [{ address: weth, amount: '0', data: withdrawWithTrailingBytes }],
+        };
+        (await verify(txParams, txHex)).should.be.true();
+      });
+
+      it('rejects a WETH withdraw whose amount differs from the declared calldata', async function () {
+        const txHex = await buildTx({ to: weth, data: calldata('withdraw', ['uint256'], ['50000000000001']) });
+        const txParams = { type: 'transfer', recipients: [{ address: weth, amount: '0', data: withdraw }] };
+        await expectMismatch(verify(txParams, txHex), /calldata does not match/);
+      });
+
+      it('rejects a WETH withdraw sent to a different contract', async function () {
+        const txHex = await buildTx({ to: otherRecipient, data: withdraw });
+        const txParams = { type: 'transfer', recipients: [{ address: weth, amount: '0', data: withdraw }] };
+        await expectMismatch(verify(txParams, txHex), /destination address does not match/);
+      });
+    });
   });
 
   describe('batch payments', function () {
