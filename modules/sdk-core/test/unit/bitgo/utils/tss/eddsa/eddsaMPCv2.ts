@@ -857,6 +857,40 @@ describe('EddsaMPCv2Utils.createOfflineKeyGenRound1Share', () => {
     assert.ok(rawBytes.length > 0, 'signedMsg1 should verify against user GPG key');
   });
 
+  describe('counterparty key generated on a machine with a clock ahead of ours', () => {
+    let aheadCounterPartyPublicKey: string;
+
+    before('generate a counterparty key dated ahead of the local clock', async () => {
+      const { publicKey } = await pgp.generateKey({
+        userIDs: [{ name: 'ahead-counterparty' }],
+        curve: 'ed25519',
+        format: 'armored',
+        date: new Date(Date.now() + 5 * 60 * 1000),
+      });
+      aheadCounterPartyPublicKey = publicKey;
+    });
+
+    it('accepts it in round 1', async () => {
+      const result = await eddsaMPCv2Utils.createOfflineKeyGenRound1Share({
+        walletPassphrase,
+        encryptedUserGpgPrvKey: sjcl.encrypt(walletPassphrase, userGpgKeyPair.privateKey),
+        bitgoGpgPubKey: bitgoGpgKeyPair.publicKey,
+        counterPartyGpgPubKey: aheadCounterPartyPublicKey,
+      });
+      assert.ok(result.signedMsg1.message, 'signedMsg1.message should be set');
+    });
+
+    it('accepts a BitGo key dated ahead of the local clock in round 1', async () => {
+      const result = await eddsaMPCv2Utils.createOfflineKeyGenRound1Share({
+        walletPassphrase,
+        encryptedUserGpgPrvKey: sjcl.encrypt(walletPassphrase, userGpgKeyPair.privateKey),
+        bitgoGpgPubKey: aheadCounterPartyPublicKey,
+        counterPartyGpgPubKey: backupGpgKeyPair.publicKey,
+      });
+      assert.ok(result.signedMsg1.message, 'signedMsg1.message should be set');
+    });
+  });
+
   it('should reject invalid encryptedUserGpgPrvKey', async () => {
     await assert.rejects(
       () =>

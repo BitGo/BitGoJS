@@ -1,6 +1,6 @@
 import * as pgpComms from '../pgpComms';
 
-export type { VerifyMpsMessageOptions } from '../pgpComms';
+export type { VerifyMpsMessageOptions, ExtractKeyOptions } from '../pgpComms';
 
 // Plain assignments, not `export { … } from`: TypeScript compiles a re-export into a getter-only
 // property, which sinon cannot stub, and callers' tests stub these through the protocol namespace.
