@@ -13166,6 +13166,7 @@ export const botTokens = [
         'custody-bitgo-switzerland' as CoinFeature,
         'custody-bitgo-sister-trust-one' as CoinFeature,
         'custody-bitgo-korea' as CoinFeature,
+        'receipt-token' as CoinFeature,
       ],
       ['custody-bitgo-singapore' as CoinFeature]
     ),
