@@ -985,6 +985,55 @@ describe('recipientUtils', function () {
         assert.strictEqual(result.recipients?.[0].tokenName, undefined);
       });
 
+      it('keeps tokenName when the chain passed is the token itself (wallet loaded via its token coin)', function () {
+        // Regression: a tsol:usdcv2 withdrawal loads the wallet through the token coin, so the
+        // signing caller passes 'tsol:usdcv2' as the chain name. A plain symbol-vs-chain comparison
+        // saw them equal, treated the transfer as native, dropped tokenName, and the coin layer then
+        // replayed the owner address against the token account: "Tx outputs does not match".
+        const intent = {
+          intentType: 'payment',
+          recipients: [
+            {
+              address: { address: 'CHc8TiF9xoXoqoYEaQgVVwh2wXLjdAuHvD54SikuLZff' },
+              amount: { value: '1000000', symbol: 'tsol:usdcv2' },
+            },
+          ],
+        } as unknown as PopulatedIntent; // partial fixture: only the fields under test
+        const txRequest = makeTxRequest({ intent });
+        const result = resolveEffectiveTxParams(txRequest, {}, 'tsol:usdcv2');
+        assert.strictEqual(result.recipients?.[0].tokenName, 'tsol:usdcv2');
+      });
+
+      it('does NOT set tokenName for a native transfer signed from a token wallet', function () {
+        const intent = {
+          intentType: 'payment',
+          recipients: [
+            {
+              address: { address: 'RecipientAddress111111111111111111111111111' },
+              amount: { value: '5000000000', symbol: 'tsol' },
+            },
+          ],
+        } as unknown as PopulatedIntent; // partial fixture: only the fields under test
+        const txRequest = makeTxRequest({ intent });
+        const result = resolveEffectiveTxParams(txRequest, {}, 'tsol:usdcv2');
+        assert.strictEqual(result.recipients?.[0].tokenName, undefined);
+      });
+
+      it('keeps the symbol for tokens statics does not know when the chain differs', function () {
+        const intent = {
+          intentType: 'payment',
+          recipients: [
+            {
+              address: { address: 'RecipientAddress111111111111111111111111111' },
+              amount: { value: '1', symbol: 'tsol:unknown-token' },
+            },
+          ],
+        } as unknown as PopulatedIntent; // partial fixture: only the fields under test
+        const txRequest = makeTxRequest({ intent });
+        const result = resolveEffectiveTxParams(txRequest, {}, 'tsol');
+        assert.strictEqual(result.recipients?.[0].tokenName, 'tsol:unknown-token');
+      });
+
       it('prefers tokenData.tokenName over amount.symbol (uses distinct values to verify)', function () {
         const txRequest = makeTxRequest({
           intent: {

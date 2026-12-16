@@ -1826,3 +1826,79 @@ describe('EcdsaMPCv2Utils.signTxRequest assert', () => {
     );
   });
 });
+
+describe('EcdsaMPCv2Utils.signTxRequest token recipient verification', () => {
+  const tokenSymbol = 'hteth:stgusd1';
+  const recipientAddress = '0x' + '11'.repeat(20);
+  const serializedTxHex = 'f86c808504a817c80082520894' + '00'.repeat(20) + '80808080';
+
+  async function captureVerifiedRecipients(chain: string, symbol: string) {
+    const mockBg = {
+      getEnv: sinon.stub().returns('test'),
+      setRequestTracer: sinon.stub(),
+      encrypt: sinon.stub().resolves('encrypted'),
+      decrypt: sinon.stub().resolves('decrypted'),
+      post: sinon.stub().returns({
+        send: sinon.stub().returnsThis(),
+        set: sinon.stub().returnsThis(),
+        result: sinon.stub().rejects(new Error('mock: HTTP not available')),
+      }),
+    } as unknown as BitGoBase;
+    const verifyTransaction = sinon.stub().resolves(true);
+    const mockCoin = {
+      getHashFunction: sinon.stub().callsFake(() => createKeccakHash('keccak256') as Hash),
+      verifyTransaction,
+      getMPCAlgorithm: sinon.stub().returns('ecdsa'),
+      getChain: sinon.stub().returns(chain),
+      getConfig: sinon.stub().returns({ family: 'hteth' }),
+    } as unknown as IBaseCoin;
+    const mockWallet = {
+      id: sinon.stub().returns('wallet-token'),
+      multisigType: sinon.stub().returns('tss'),
+      multisigTypeVersion: sinon.stub().returns('MPCv2'),
+    } as unknown as IWallet;
+    const utils = new EcdsaMPCv2Utils(mockBg, mockCoin, mockWallet);
+    sinon.stub(utils as any, 'pickBitgoPubGpgKeyForSigning').resolves(bitgoGpgKey.public);
+
+    const txRequest = {
+      txRequestId: 'token-recipient-test',
+      apiVersion: 'full',
+      walletId: 'wallet-token',
+      intent: {
+        intentType: 'payment',
+        recipients: [{ address: { address: recipientAddress }, amount: { value: '1', symbol } }],
+      },
+      transactions: [
+        { unsignedTx: { derivationPath: 'm/0', signableHex: serializedTxHex, serializedTxHex }, signatureShares: [] },
+      ],
+    } as unknown as TxRequest;
+
+    await utils
+      .signTxRequest({
+        txRequest,
+        prv: 'fake-prv',
+        reqId: { inc: sinon.stub(), toString: sinon.stub().returns('test-req') } as any,
+      })
+      .catch(() => undefined);
+
+    assert.strictEqual(verifyTransaction.callCount, 1, 'verifyTransaction must be reached');
+    return verifyTransaction.firstCall.args[0].txParams.recipients;
+  }
+
+  afterEach(() => sinon.restore());
+
+  it('keeps tokenName when the wallet is loaded via its token coin and no txParams are supplied', async () => {
+    const recipients = await captureVerifiedRecipients(tokenSymbol, tokenSymbol);
+    assert.strictEqual(recipients[0].tokenName, tokenSymbol);
+  });
+
+  it('keeps tokenName when the wallet is loaded via the base coin', async () => {
+    const recipients = await captureVerifiedRecipients('hteth', tokenSymbol);
+    assert.strictEqual(recipients[0].tokenName, tokenSymbol);
+  });
+
+  it('does not set tokenName for a native transfer signed through a token coin', async () => {
+    const recipients = await captureVerifiedRecipients(tokenSymbol, 'hteth');
+    assert.strictEqual(recipients[0].tokenName, undefined);
+  });
+});
