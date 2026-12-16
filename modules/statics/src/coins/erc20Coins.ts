@@ -15238,7 +15238,7 @@ export const erc20Coins = [
     6,
     '0xcac524bca292aaade2df8a05cc58f0a65b1b3bb9',
     UnderlyingAsset['sepeth:pyusd'],
-    [...ACCOUNT_COIN_DEFAULT_FEATURES, CoinFeature.STABLECOIN],
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN],
     undefined,
     undefined,
     Networks.test.sepolia

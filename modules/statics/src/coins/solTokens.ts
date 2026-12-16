@@ -870,6 +870,8 @@ export const solTokens = [
         CoinFeature.CUSTODY_BITGO_SINGAPORE,
         CoinFeature.CUSTODY_BITGO_CUSTODY_MENA_FZE,
         CoinFeature.CUSTODY_BITGO_MENA_FZE,
+        CoinFeature.CUSTODY_BITGO_EUROPE_APS,
+        CoinFeature.CUSTODY_BITGO_FRANKFURT,
       ],
       SOL_TOKEN_FEATURES
     )
@@ -4508,7 +4510,7 @@ export const solTokens = [
     'DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT', // https://solscan.io/token/DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT
     'DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT',
     UnderlyingAsset['sol:usde'],
-    [...SOL_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...SOL_TOKEN_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   solToken(
     'a17c6aff-5123-4c27-9c30-a7224f16a794',
