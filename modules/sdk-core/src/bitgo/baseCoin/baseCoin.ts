@@ -33,6 +33,7 @@ import {
   MPCAlgorithm,
   MultisigType,
   ParsedTransaction,
+  NoRecipientIntentSpec,
   ParseTransactionOptions,
   PrecreateBitGoOptions,
   PresignTransactionOptions,
@@ -701,6 +702,14 @@ export abstract class BaseCoin implements IBaseCoin {
    */
   setCoinSpecificFieldsInIntent(intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions): void {
     return;
+  }
+
+  /**
+   * Declarative table of no-recipient intent validators keyed by declared intentType.
+   * Returns an empty map by default (fail-closed).
+   */
+  getNoRecipientIntentValidators(): Record<string, NoRecipientIntentSpec> {
+    return {};
   }
 
   /** @inheritDoc */
