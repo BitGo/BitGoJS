@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.16.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.15.0...%40bitgo%2Fsdk-core%4040.16.0) (2026-12-17)
+
+### Bug Fixes
+
+* **sdk-core:** keep token recipient tokenName when wallet loaded via token coin ([2aafef3](https://github.com/BitGo/BitGoJS/commit/2aafef3f2e8762ba699fea0d9101163b49762cf5))
+* **sdk-core:** tolerate clock skew in peer GPG key extraction ([c648b29](https://github.com/BitGo/BitGoJS/commit/c648b299b1d1cd044f643e4b478e03b3bc69cdfd))
+
+### Features
+
+* pin CoinCover attestation keys in SDK environments ([3a47639](https://github.com/BitGo/BitGoJS/commit/3a47639c1880b1e26be94723ddc16f08ae12d769))
+* **sdk-core:** add confidentialTransfer intent for Solana CT ([37eadcd](https://github.com/BitGo/BitGoJS/commit/37eadcd6f78697de74789a2b7ab88d5a92f4012d))
+
+
 # [40.15.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.14.0...%40bitgo%2Fsdk-core%4040.15.0) (2026-12-15)
 
 ### Bug Fixes

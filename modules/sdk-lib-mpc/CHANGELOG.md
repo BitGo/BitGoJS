@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.7.3](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-mpc%4011.7.2...%40bitgo%2Fsdk-lib-mpc%4011.7.3) (2026-12-17)
+
+### Bug Fixes
+
+* **sdk-core:** tolerate clock skew in peer GPG key extraction ([c648b29](https://github.com/BitGo/BitGoJS/commit/c648b299b1d1cd044f643e4b478e03b3bc69cdfd))
+
+
 ## [11.7.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-lib-mpc%4011.7.1...%40bitgo%2Fsdk-lib-mpc%4011.7.2) (2026-12-15)
 
 ### Bug Fixes

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [54.8.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.7.3...bitgo%4054.8.0) (2026-12-17)
+
+### Features
+
+* **sdk-core:** add confidentialTransfer intent for Solana CT ([37eadcd](https://github.com/BitGo/BitGoJS/commit/37eadcd6f78697de74789a2b7ab88d5a92f4012d))
+
+
 ## [54.7.3](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.7.2...bitgo%4054.7.3) (2026-12-15)
 
 **Note:** Version bump only for package bitgo

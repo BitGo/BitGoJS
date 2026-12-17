@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [25.7.9](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.8...%40bitgo%2Fabstract-eth%4025.7.9) (2026-12-17)
+
+### Bug Fixes
+
+* **abstract-eth:** decode raw tx in TSS payment verification ([f299200](https://github.com/BitGo/BitGoJS/commit/f29920037a9804b7dd0aa741db5205fc5e67f17a))
+
+
 ## [25.7.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.7...%40bitgo%2Fabstract-eth%4025.7.8) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/abstract-eth

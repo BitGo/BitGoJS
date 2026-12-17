@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.40.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.39.1...%40bitgo%2Fstatics%4059.40.0) (2026-12-17)
+
+### Bug Fixes
+
+* correct Solana veur/vchf mints and meta decimals ([90c8444](https://github.com/BitGo/BitGoJS/commit/90c8444f49a894fdbe463d937c7190936ce30f2a))
+* **statics:** gate CSHLD-2586 assets for BitGo Europe entities ([d29971e](https://github.com/BitGo/BitGoJS/commit/d29971ef4b641fcd29ad90f2e38bb19f65e1d88b))
+
+### Features
+
+* **statics:** add receipt-token feature to eth:papy ([03918bf](https://github.com/BitGo/BitGoJS/commit/03918bfb7b2d8be0c2949efa970964e58be1b694))
+
+
 ## [59.39.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.39.0...%40bitgo%2Fstatics%4059.39.1) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/statics
