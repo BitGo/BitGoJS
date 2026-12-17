@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.18.25](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tao%401.18.24...%40bitgo%2Fsdk-coin-tao%401.18.25) (2026-12-17)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-tao
+
+
+
+
+
 ## [1.18.24](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-tao%401.18.23...%40bitgo%2Fsdk-coin-tao%401.18.24) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-tao

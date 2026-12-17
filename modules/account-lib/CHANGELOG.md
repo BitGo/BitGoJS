@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [27.25.25](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Faccount-lib%4027.25.24...%40bitgo%2Faccount-lib%4027.25.25) (2026-12-17)
+
+**Note:** Version bump only for package @bitgo/account-lib
+
+
+
+
+
 ## [27.25.24](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Faccount-lib%4027.25.23...%40bitgo%2Faccount-lib%4027.25.24) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/account-lib

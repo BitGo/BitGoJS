@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [17.13.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.12.1...%40bitgo%2Fexpress%4017.13.0) (2026-12-17)
+
+### Features
+
+* **sdk-core:** add confidentialTransfer intent for Solana CT ([37eadcd](https://github.com/BitGo/BitGoJS/commit/37eadcd6f78697de74789a2b7ab88d5a92f4012d))
+
+
 ## [17.12.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.12.0...%40bitgo%2Fexpress%4017.12.1) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/express

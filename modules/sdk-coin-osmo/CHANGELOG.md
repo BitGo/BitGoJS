@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.8.22](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-osmo%403.8.21...%40bitgo%2Fsdk-coin-osmo%403.8.22) (2026-12-17)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-osmo
+
+
+
+
+
 ## [3.8.21](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-osmo%403.8.20...%40bitgo%2Fsdk-coin-osmo%403.8.21) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-osmo

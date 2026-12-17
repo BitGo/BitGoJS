@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.6.58](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fweb-demo%403.6.57...%40bitgo%2Fweb-demo%403.6.58) (2026-12-17)
+
+**Note:** Version bump only for package @bitgo/web-demo
+
+
+
+
+
 ## [3.6.57](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fweb-demo%403.6.56...%40bitgo%2Fweb-demo%403.6.57) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/web-demo
