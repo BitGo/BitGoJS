@@ -67,7 +67,7 @@ export const solTokens = [
     'a1b2c3d4-5e6f-4a7b-9c9d-0e1f2a3b4c5d',
     'sol:meta',
     'MetaDAO',
-    9,
+    6,
     'METAwkXcqyXKy1AtsSgJ8JiUHwGCafnZL38n3vYmeta', // https://solscan.io/token/METAwkXcqyXKy1AtsSgJ8JiUHwGCafnZL38n3vYmeta
     'METAwkXcqyXKy1AtsSgJ8JiUHwGCafnZL38n3vYmeta',
     UnderlyingAsset['sol:meta'],
@@ -1439,8 +1439,8 @@ export const solTokens = [
     'sol:vchf',
     'VNX Swiss Franc',
     9,
-    'ahhdru5yzdjvkkr3wbnudaymvql2ucjmq63szlfhsch',
-    'ahhdru5yzdjvkkr3wbnudaymvql2ucjmq63szlfhsch',
+    'AhhdRu5YZdjVkKR3wbnUDaymVQL2ucjMQ63sZ3LFHsch',
+    'AhhdRu5YZdjVkKR3wbnUDaymVQL2ucjMQ63sZ3LFHsch',
     UnderlyingAsset['sol:vchf'],
     SOL_TOKEN_FEATURES
   ),
@@ -1449,8 +1449,8 @@ export const solTokens = [
     'sol:veur',
     'VNX Euro',
     9,
-    'c4kkr9nzu3vbyedcgutu6Lkmi6mkz81sx6grmk5px519',
-    'c4kkr9nzu3vbyedcgutu6Lkmi6mkz81sx6grmk5px519',
+    'C4Kkr9NZU3VbyedcgutU6LKmi6MKz81sx6gRmk5pX519',
+    'C4Kkr9NZU3VbyedcgutU6LKmi6MKz81sx6gRmk5pX519',
     UnderlyingAsset['sol:veur'],
     SOL_TOKEN_FEATURES
   ),
