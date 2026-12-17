@@ -19,6 +19,7 @@ import {
   SystemInstruction,
   VersionedTransaction,
 } from '@solana/web3.js';
+import { ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import BigNumber from 'bignumber.js';
 import base58 from 'bs58';
 import { explainSolTransaction, KeyPair } from '.';
@@ -676,7 +677,17 @@ export class Transaction extends BaseTransaction {
     // Testnet uses WASM-based parsing (no @solana/web3.js dependency).
     // This validates the WASM path against production traffic before
     // replacing the legacy implementation for all networks.
-    if (this._coinConfig.name === 'tsol') {
+    //
+    // A v1 confidential-transfer spend (transfer, withdraw, deposit) is explained from its decoded
+    // instructions instead: it carries inline zk proofs well past the 1232-byte legacy packet limit,
+    // so re-serializing it through the legacy SolTransaction overflows, and the wasm parser cannot
+    // read the v1 wire. A CT enablement creates a token account and keeps the wasm path, which is
+    // what reports its token enablements.
+    const isV1ConfidentialTransferSpend =
+      !!this._v1TransactionBytes &&
+      this._type === TransactionType.ConfidentialTransfer &&
+      !this._solTransaction.instructions.some((ix) => ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID));
+    if (this._coinConfig.name === 'tsol' && !isV1ConfidentialTransferSpend) {
       // explainTransaction should work on unsigned/partially-signed transactions
       // (e.g., during parseTransaction round-trips where null signatures become
       // zero-filled buffers). Use serialize without signature validation since

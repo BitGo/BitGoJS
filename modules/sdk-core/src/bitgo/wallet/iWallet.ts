@@ -353,6 +353,18 @@ export interface PrebuildTransactionOptions {
     amount: string;
   };
   /**
+   * Solana confidential transfer (`type: 'confidentialTransfer'`): `transfer` to another owner, `shield` (public to
+   * private) or `unshield` (private to public). A transfer takes the usual single entry of `recipients` (destination
+   * owner address, exact amount in base units as a positive integer string, token name). A shield or an unshield
+   * moves the sender's own balance and takes no recipients: pass `tokenName` and `amount` instead.
+   */
+  operation?: 'transfer' | 'shield' | 'unshield';
+  /**
+   * Solana confidential shield / unshield: exact amount in base units. It must be a positive integer string (a number
+   * is rejected); the type is wider only because `SendOptions.amount` is `string | number`.
+   */
+  amount?: string | number;
+  /**
    * Parameters for executing DAML commands on Canton.
    */
   cantonCommandParams?: CantonCommandParams;

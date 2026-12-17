@@ -367,6 +367,38 @@ export interface UnwrapIntentParams {
   amount: string;
 }
 
+/**
+ * Operations a client can request for a Solana confidential-transfer (Token-2022) intent.
+ *  - transfer: the sender's confidential balance to another owner's confidential balance
+ *    (the recipient is the destination owner address)
+ *  - shield:   the sender's own public balance to the sender's own confidential balance
+ *  - unshield: the sender's own confidential balance to the sender's own public balance
+ * Shield and unshield move the sender's own balance and take no recipients.
+ */
+export type ConfidentialTransferOperation = 'transfer' | 'shield' | 'unshield';
+
+export const CONFIDENTIAL_TRANSFER_OPERATIONS: readonly ConfidentialTransferOperation[] = [
+  'transfer',
+  'shield',
+  'unshield',
+];
+
+/**
+ * Operation names Wallet Platform builds for a confidential-transfer intent. Wallet Platform has no
+ * standalone apply-pending-balance operation: it clubs that step into a transfer or withdraw when the
+ * sender has pending credits.
+ */
+export type ConfidentialTransferWpOperation = 'transfer' | 'withdraw' | 'deposit';
+
+/** Client operation to the Wallet Platform operation: shield is a deposit, unshield is a withdraw. */
+export const CONFIDENTIAL_TRANSFER_WP_OPERATION: Readonly<
+  Record<ConfidentialTransferOperation, ConfidentialTransferWpOperation>
+> = {
+  transfer: 'transfer',
+  shield: 'deposit',
+  unshield: 'withdraw',
+};
+
 export interface IntentOptionsForMessage extends IntentOptionsBase {
   isWalletConnectTx?: true;
   messageRaw: string;
@@ -452,9 +484,10 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
   isWalletConnectTx?: boolean;
   transferOfferId?: string;
   /**
-   * Amount for intents that use a top-level amount instead of recipients (e.g. bridgeFunds).
+   * Amount for intents that use a top-level amount instead of recipients: `{ value, symbol }` for bridgeFunds, a
+   * base-unit string for a Solana confidentialTransfer shield or unshield.
    */
-  amount?: { value: string; symbol: string };
+  amount?: { value: string; symbol: string } | string;
   /**
    * TIP-20 token address to use for paying transaction fees (Tempo only).
    */
@@ -475,6 +508,12 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
   wrapParams?: WrapIntentParams;
   /** ERC-7984 unwrap (unshield) fields flattened onto the WP intent. */
   unwrapParams?: UnwrapIntentParams;
+  /**
+   * Solana confidentialTransfer intent: the operation Wallet Platform builds. For a transfer the token, amount and
+   * destination come from the single entry of `recipients`, as in a plain sendMany. A shield and an unshield take
+   * no recipients: the token is `tokenName` and the amount is `amount` (base units, a positive integer string).
+   */
+  operation?: ConfidentialTransferOperation;
   /** Canton party ID of the end investor to onboard or offboard (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
   endInvestorPartyId?: string;
   /** Reason for rejecting the onboarding offer (cantonEndInvestorOnboardingReject intent). */
@@ -556,6 +595,10 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   numberOfSplits?: number;
   nonce?: string | number;
   token?: string;
+  /** Solana confidentialTransfer intent: the operation WP builds (shield is sent as deposit, unshield as withdraw). */
+  operation?: ConfidentialTransferWpOperation;
+  /** Solana confidentialTransfer intent: destination owner address (transfer only). */
+  recipientAddress?: string;
   enableTokens?: TokenEnablement[];
   /**
    * Solana confidential transfer: also run ConfigureAccount after ATA creation so the

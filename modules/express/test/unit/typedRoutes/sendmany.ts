@@ -1449,5 +1449,50 @@ describe('SendMany V2 codec tests', function () {
         assert.strictEqual(decoded.pendingApproval, undefined);
       });
     });
+
+    describe('confidential transfer operation', function () {
+      const recipients = [{ address: 'addr', amount: '1000', tokenName: 'tsol:cttest' }];
+      const decodeBody = (operation: unknown) =>
+        assertDecode(t.type(SendManyRequestBody), { type: 'confidentialTransfer', recipients, operation });
+
+      it('should accept a transfer, a shield and an unshield with the usual recipient', function () {
+        for (const operation of ['transfer', 'shield', 'unshield']) {
+          const decoded = decodeBody(operation);
+          assert.strictEqual(decoded.operation, operation);
+          assert.deepStrictEqual(decoded.recipients, recipients);
+        }
+      });
+
+      it('should accept a shield and an unshield with the token and the amount and no recipients', function () {
+        for (const operation of ['shield', 'unshield']) {
+          const decoded = assertDecode(t.type(SendManyRequestBody), {
+            type: 'confidentialTransfer',
+            operation,
+            tokenName: 'tsol:cttest',
+            amount: '1000',
+          });
+          assert.strictEqual(decoded.operation, operation);
+          assert.strictEqual(decoded.tokenName, 'tsol:cttest');
+          assert.strictEqual(decoded.amount, '1000');
+          assert.strictEqual(decoded.recipients, undefined);
+        }
+      });
+
+      it('should leave the value of operation and amount to the SDK, so no other coin starts failing on a stray one', function () {
+        const decoded = assertDecode(t.type(SendManyRequestBody), {
+          type: 'confidentialTransfer',
+          operation: 'deposit',
+          tokenName: 'tsol:cttest',
+          amount: 1000,
+        });
+        assert.strictEqual(decoded.operation, 'deposit');
+        assert.strictEqual(decoded.amount, 1000);
+      });
+
+      it('should leave the body valid when operation is absent', function () {
+        const decoded = assertDecode(t.type(SendManyRequestBody), { type: 'transfer' });
+        assert.strictEqual(decoded.operation, undefined);
+      });
+    });
   });
 });

@@ -1778,6 +1778,110 @@ describe('V2 Wallet:', function () {
       await solWallet.buildTokenEnablements(params);
       txRequestNock.isDone().should.equal(true);
     });
+
+    describe('confidentialTransfer', () => {
+      const recipient = {
+        address: '5FHwkrdxntdK24hgQU8qgBjn35Y1zwhz1GZwCkP2UJnM',
+        amount: '1500',
+        tokenName: 'tsol:cttest',
+      };
+      const txRequest = {
+        apiVersion: 'full',
+        txRequestId: 'ct-tx-request-id',
+        transactions: [{ unsignedTx: { serializedTxHex: 'fake transaction', feeInfo: { fee: 10000 } } }],
+      };
+
+      afterEach(() => {
+        sinon.restore();
+      });
+
+      it('creates the intent from the recipient and the operation and returns the fee info', async function () {
+        const prebuildTxWithIntent = sinon.stub(EDDSAUtils.default.prototype, 'prebuildTxWithIntent');
+        prebuildTxWithIntent.resolves(txRequest as any);
+
+        const prebuild = await solWallet.prebuildTransaction({
+          type: 'confidentialTransfer',
+          operation: 'transfer',
+          recipients: [recipient],
+          preview: true,
+        });
+
+        sinon.assert.calledOnce(prebuildTxWithIntent);
+        const intentParams = prebuildTxWithIntent.args[0][0];
+        intentParams.intentType.should.equal('confidentialTransfer');
+        intentParams.operation!.should.equal('transfer');
+        intentParams.recipients!.should.deepEqual([recipient]);
+        prebuild.txRequestId!.should.equal('ct-tx-request-id');
+        prebuild.feeInfo!.should.deepEqual({ fee: 10000 });
+      });
+
+      for (const operation of ['shield', 'unshield'] as const) {
+        it(`passes a ${operation} with the token and the amount and no recipients through to the intent`, async function () {
+          const prebuildTxWithIntent = sinon.stub(EDDSAUtils.default.prototype, 'prebuildTxWithIntent');
+          prebuildTxWithIntent.resolves(txRequest as any);
+
+          await solWallet.prebuildTransaction({
+            type: 'confidentialTransfer',
+            operation,
+            tokenName: 'tsol:cttest',
+            amount: '1500',
+            preview: true,
+          });
+
+          sinon.assert.calledOnce(prebuildTxWithIntent);
+          const intentParams = prebuildTxWithIntent.args[0][0];
+          intentParams.intentType.should.equal('confidentialTransfer');
+          intentParams.operation!.should.equal(operation);
+          intentParams.tokenName!.should.equal('tsol:cttest');
+          intentParams.amount!.should.equal('1500');
+          intentParams.recipients!.should.deepEqual([]);
+        });
+      }
+
+      it('keeps the amount of a shield in the build params, so a preview can be sent as it was built', async function () {
+        sinon.stub(EDDSAUtils.default.prototype, 'prebuildTxWithIntent').resolves(txRequest as any);
+
+        const prebuild = await solWallet.prebuildTransaction({
+          type: 'confidentialTransfer',
+          operation: 'shield',
+          tokenName: 'tsol:cttest',
+          amount: '1500',
+          preview: true,
+        });
+
+        const buildParams = prebuild.buildParams as any;
+        buildParams.operation.should.equal('shield');
+        buildParams.tokenName.should.equal('tsol:cttest');
+        buildParams.amount.should.equal('1500');
+        buildParams.should.not.have.property('recipients');
+      });
+
+      it('does not add an amount to the build params of another type', async function () {
+        sinon.stub(EDDSAUtils.default.prototype, 'prebuildTxWithIntent').resolves(txRequest as any);
+
+        const prebuild = await solWallet.prebuildTransaction({
+          type: 'enabletoken',
+          recipients: [recipient],
+          amount: '1500',
+        });
+
+        (prebuild.buildParams as any).should.not.have.property('amount');
+      });
+
+      it('keeps the operation and the recipients in the whitelisted build params', async function () {
+        sinon.stub(EDDSAUtils.default.prototype, 'prebuildTxWithIntent').resolves(txRequest as any);
+
+        const prebuild = await solWallet.prebuildTransaction({
+          type: 'confidentialTransfer',
+          operation: 'transfer',
+          recipients: [recipient],
+        });
+
+        const buildParams = prebuild.buildParams as any;
+        buildParams.operation.should.equal('transfer');
+        buildParams.recipients.should.deepEqual([recipient]);
+      });
+    });
   });
 
   describe('Accelerate Transaction', function () {

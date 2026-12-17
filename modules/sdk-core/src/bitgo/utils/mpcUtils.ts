@@ -8,6 +8,8 @@ import { BitGoBase } from '../bitgoBase';
 import { AddKeychainOptions, Keychain, KeyType, WebauthnKeyEncryptionInfo } from '../keychain';
 import { encryptText, getBitgoGpgPubKey } from './opengpgUtils';
 import {
+  CONFIDENTIAL_TRANSFER_OPERATIONS,
+  CONFIDENTIAL_TRANSFER_WP_OPERATION,
   IntentRecipient,
   PopulatedIntent,
   PrebuildTransactionWithIntentOptions,
@@ -323,6 +325,59 @@ export abstract class MpcUtils {
           throw new Error(`invalid cantonGovernanceLockProvisionalUnlock intent: ${errors}`);
         }
       );
+    }
+
+    if (params.intentType === 'confidentialTransfer') {
+      assert(baseCoin.getFamily() === 'sol', `'confidentialTransfer' intent is only supported for the sol coin family`);
+      const { operation } = params;
+      assert(
+        operation !== undefined && CONFIDENTIAL_TRANSFER_OPERATIONS.includes(operation),
+        `'operation' must be one of ${CONFIDENTIAL_TRANSFER_OPERATIONS.join(', ')} for ${params.intentType} intent`
+      );
+      // Wallet Platform builds one confidential operation per request. A transfer is the usual sendMany body with
+      // exactly one recipient (the destination, the amount and the token). A shield and an unshield move the
+      // sender's own balance and have no destination, so they take no recipients: the token and the amount are
+      // top-level.
+      const [recipient] = params.recipients ?? [];
+      if (operation === 'transfer') {
+        assert(
+          params.recipients?.length === 1,
+          `exactly one recipient is required for a ${operation} operation of ${params.intentType} intent, got ${
+            params.recipients?.length ?? 0
+          }`
+        );
+        assert(
+          typeof recipient.address === 'string' && recipient.address.length > 0,
+          `the recipient 'address' is required for a ${operation} operation of ${params.intentType} intent`
+        );
+      } else {
+        assert(
+          recipient === undefined,
+          `recipients are not allowed for a ${operation} operation of ${params.intentType} intent`
+        );
+      }
+      const tokenName = recipient?.tokenName ?? params.tokenName;
+      const amount = recipient?.amount ?? params.amount;
+      assert(
+        typeof tokenName === 'string' && tokenName.length > 0,
+        `the 'tokenName' is required for a ${operation} operation of ${params.intentType} intent`
+      );
+      assert(
+        typeof amount === 'string' && /^[1-9]\d*$/.test(amount),
+        `the 'amount' must be a positive integer string for a ${operation} operation of ${params.intentType} intent`
+      );
+      // The proofs are built server-side. The shape is the one Wallet Platform accepts at
+      // POST /api/v2/wallet/{id}/txrequests, which names the operations transfer, deposit and withdraw.
+      return {
+        intentType: params.intentType,
+        sequenceId: params.sequenceId,
+        comment: params.comment,
+        token: tokenName,
+        operation: CONFIDENTIAL_TRANSFER_WP_OPERATION[operation],
+        amount,
+        ...(operation === 'transfer' && { recipientAddress: recipient.address }),
+        version: 1,
+      };
     }
 
     if (params.intentType === 'finalizeUnwrap') {

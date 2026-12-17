@@ -371,6 +371,22 @@ export const SendManyRequestBody = {
   /** Parameters for bridging transactions (e.g., BTC to sBTC). Used with type: 'bridging'. */
   bridgingParams: optional(BridgingParamsCodec),
 
+  /**
+   * Operation of a Solana confidential transfer (Token-2022), used with type: 'confidentialTransfer': 'transfer' sends
+   * to the recipient, 'shield' moves public balance to private, 'unshield' moves private balance to public.
+   * A transfer takes exactly one recipient (destination, amount in base units as a positive whole-number string, token
+   * name); a shield and an unshield take no recipients, only tokenName and amount. Any string is accepted here: the
+   * SDK validates the value for a confidential transfer, and every other coin and type ignores the field, so a
+   * stray value must not turn their requests into a 400. (Not t.unknown: the request codec's encode type must be JSON.)
+   */
+  operation: optional(t.string),
+
+  /**
+   * Exact amount in base units of a Solana confidential shield or unshield. The SDK requires a positive integer
+   * string; the codec also accepts a number so that no other coin's request starts failing on a stray amount.
+   */
+  amount: optional(t.union([t.number, t.string])),
+
   /** Low fee transaction ID (for CPFP - Child Pays For Parent) */
   lowFeeTxid: optional(t.string),
 

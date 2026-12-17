@@ -68,6 +68,19 @@ describe('BuildParams', function () {
     );
   });
 
+  it('should whitelist the confidential transfer operation alongside the recipients', function () {
+    const recipients = [{ address: 'recipient', amount: '1000', tokenName: 'tsol:cttest' }];
+    assert.deepStrictEqual(
+      BuildParams.encode({ type: 'confidentialTransfer', operation: 'transfer', recipients, unknownField: 'x' } as any),
+      { type: 'confidentialTransfer', operation: 'transfer', recipients }
+    );
+  });
+
+  it('should strip a top-level amount, which wallet.send() keeps next to the recipients', function () {
+    const recipients = [{ address: 'recipient', amount: '1000' }];
+    assert.deepStrictEqual(BuildParams.encode({ recipients, amount: '1000' } as any), { recipients });
+  });
+
   it('should strip unknown params while keeping bridgingParams', function () {
     assert.deepStrictEqual(
       BuildParams.encode({

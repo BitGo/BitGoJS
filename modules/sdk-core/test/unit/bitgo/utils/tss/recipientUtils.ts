@@ -44,6 +44,8 @@ describe('recipientUtils', function () {
         'wrap',
         'unwrap',
         'finalizeUnwrap',
+        // Solana confidential transfer (shield / unshield carry no recipients)
+        'confidentialTransfer',
         'contractCall',
         // Staking — 'delegate' also covers SOL solDelegateIntent
         'delegate',
@@ -590,6 +592,16 @@ describe('recipientUtils', function () {
         const intent: PopulatedIntent = { intentType };
         const txRequest = makeTxRequest({ intent });
         assert.doesNotThrow(() => resolveEffectiveTxParams(txRequest, undefined));
+      }
+    });
+
+    it('does not require recipients for a Solana confidentialTransfer shield or unshield', function () {
+      for (const operation of ['deposit', 'withdraw']) {
+        const txRequest = makeTxRequest({
+          intent: { intentType: 'confidentialTransfer', token: 'tsol:cttest', operation, amount: '1500' } as any,
+        });
+        assert.doesNotThrow(() => resolveEffectiveTxParams(txRequest, undefined));
+        assert.doesNotThrow(() => resolveEffectiveTxParams(txRequest, { type: 'confidentialTransfer' }));
       }
     });
 
