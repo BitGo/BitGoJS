@@ -3815,3 +3815,52 @@ describe('EddsaMPCv2Utils.createKeychains with retrofit wiring', () => {
     assert.strictEqual(capturedPayloads[0].walletId, undefined, 'walletId must be absent when no retrofit');
   });
 });
+
+describe('EddsaMPCv2Utils.signTxRequest token recipient verification', () => {
+  const recipientAddress = 'CHc8TiF9xoXoqoYEaQgVVwh2wXLjdAuHvD54SikuLZff';
+  const txRequest = {
+    txRequestId: 'txreq-token',
+    walletId: 'wallet-token',
+    enterpriseId: 'enterprise-token',
+    apiVersion: 'full',
+    transactions: [{ unsignedTx: { signableHex: 'deadbeef', derivationPath: 'm/0', serializedTxHex: 'deadbeef' } }],
+    intent: {
+      intentType: 'payment',
+      recipients: [{ address: { address: recipientAddress }, amount: { value: '1', symbol: 'tsol:usdcv2' } }],
+    },
+    unsignedTxs: [],
+  } as unknown as TxRequest;
+
+  async function captureVerifiedTxParams(chain: string): Promise<{ recipients?: { tokenName?: string }[] }> {
+    const verifyTransaction = sinon.stub().resolves(true);
+    const baseCoin = {
+      getMPCAlgorithm: () => 'eddsa',
+      getChain: () => chain,
+      verifyTransaction,
+    } as unknown as IBaseCoin;
+    const wallet = {
+      id: () => 'wallet-token',
+      multisigType: () => 'tss',
+    } as unknown as IWallet;
+    const utils = new EddsaMPCv2Utils({ setRequestTracer: sinon.stub() } as unknown as BitGoBase, baseCoin, wallet);
+    sinon.stub(utils as any, 'pickBitgoPubGpgKeyForSigning').resolves({ armor: () => 'key' });
+    // Signing itself is out of scope; verification runs before the WASM rounds and the rounds throw on a bad share.
+    await utils
+      .signTxRequest({ txRequest, prv: 'bm90IGEgc2hhcmU=', reqId: new RequestTracer() })
+      .catch(() => undefined);
+    assert.strictEqual(verifyTransaction.callCount, 1);
+    return verifyTransaction.firstCall.args[0].txParams;
+  }
+
+  afterEach(() => sinon.restore());
+
+  it('keeps tokenName when the wallet is loaded via its token coin and no txParams are supplied', async () => {
+    const txParams = await captureVerifiedTxParams('tsol:usdcv2');
+    assert.strictEqual(txParams.recipients?.[0].tokenName, 'tsol:usdcv2');
+  });
+
+  it('keeps tokenName when the wallet is loaded via the native coin', async () => {
+    const txParams = await captureVerifiedTxParams('tsol');
+    assert.strictEqual(txParams.recipients?.[0].tokenName, 'tsol:usdcv2');
+  });
+});

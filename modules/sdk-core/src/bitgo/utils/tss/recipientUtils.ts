@@ -1,3 +1,4 @@
+import { coins } from '@bitgo/statics';
 import { TransactionParams } from '../../baseCoin';
 import { InvalidTransactionError } from '../../errors';
 import { PopulatedIntent, TxRequest } from './baseTypes';
@@ -158,10 +159,9 @@ function getIntentRecipientAddress(address: string | { address: string } | undef
  * mapped to ITransactionRecipient shape when txParams.recipients is absent.
  *
  * tokenName is derived from tokenData.tokenName when present, otherwise from
- * amount.symbol when chainName is provided and symbol differs from it.
- * ECDSA MPCv1 and MPCv2 callers supply the signing coin's chain name to retain
- * token identity on stored-request approvals. This fallback only affects
- * reconstructed recipients; a nonempty caller-supplied recipient list is
+ * amount.symbol when statics knows that symbol as a token (falling back to the
+ * chainName comparison for symbols statics does not know). This fallback only
+ * affects reconstructed recipients; a nonempty caller-supplied recipient list is
  * preserved unchanged.
  *
  * Staking intents (BSC delegate/undelegate, CELO stake/unstake, etc.) are
@@ -175,7 +175,7 @@ function getIntentRecipientAddress(address: string | { address: string } | undef
  * @param txRequest - the transaction request containing the persisted intent
  * @param txParams - the caller-supplied transaction parameters (may be undefined)
  * @param chainName - the base chain name (e.g. 'sol', 'tsol') used to exclude
- *   native-coin transfers from tokenName; pass baseCoin.getChain()
+ *   native-coin transfers from tokenName for symbols statics does not know; pass baseCoin.getChain()
  */
 export function resolveEffectiveTxParams(
   txRequest: TxRequest,
@@ -183,12 +183,18 @@ export function resolveEffectiveTxParams(
   chainName?: string
 ): TransactionParams {
   const intentRecipients = (txRequest.intent as PopulatedIntent)?.recipients?.map((intentRecipient) => {
-    // Prefer tokenData.tokenName; fall back to amount.symbol when chainName is
-    // provided and differs from it. When absent, skip the symbol fallback.
+    // Prefer tokenData.tokenName; otherwise take amount.symbol when it names a token.
+    // Statics decides when it knows the symbol, so token identity survives a wallet opened
+    // through its token coin (a tsol:usdcv2 withdrawal loads the wallet as tsol:usdcv2, where
+    // symbol === chain and a plain chain comparison would call the transfer native and
+    // drop tokenName, breaking the coin layer's owner → token-account check).
+    // Unknown symbols (unsupported tokens, named after their mint) keep the chain comparison.
     const { symbol } = intentRecipient.amount;
-    const tokenName =
-      intentRecipient.tokenData?.tokenName ||
-      (chainName !== undefined && symbol && symbol !== chainName ? symbol : undefined);
+    const staticsSymbol = symbol ? coins.getOrUndefined(symbol) : undefined;
+    const symbolIsToken = staticsSymbol
+      ? staticsSymbol.isToken === true
+      : chainName !== undefined && symbol !== chainName;
+    const tokenName = intentRecipient.tokenData?.tokenName || (symbol && symbolIsToken ? symbol : undefined);
     return {
       address: getIntentRecipientAddress(intentRecipient.address),
       amount: intentRecipient.amount.value,
