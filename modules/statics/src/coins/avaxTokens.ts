@@ -297,7 +297,7 @@ export const avaxTokens = [
     18,
     '0x1c20e891bab6b1727d14da358fae2984ed9b59eb',
     UnderlyingAsset['avaxc:tusd'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   avaxErc20(
     '4b2f8744-bbcd-4b18-ae84-52ef0647d09c',
@@ -524,7 +524,8 @@ export const avaxTokens = [
     'Frax Share',
     18,
     '0x214db107654ff987ad859f34125307783fc8e387',
-    UnderlyingAsset['avaxc:fxs']
+    UnderlyingAsset['avaxc:fxs'],
+    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE
   ),
   avaxErc20(
     '158e619a-7a1d-4ffa-b448-2801256b1c67',

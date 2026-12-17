@@ -607,7 +607,7 @@ export const polygonTokens = [
     18,
     '0x9a71012b13ca4d3d0cdc72a177df3ef03b0e76a3',
     UnderlyingAsset['polygon:bal'],
-    POLYGON_TOKEN_FEATURES
+    POLYGON_TOKEN_FEATURES_EXCLUDE_EUROPE
   ),
   polygonErc20(
     '15618ee0-be3d-4ae3-9ce7-7dff7aa624b1',

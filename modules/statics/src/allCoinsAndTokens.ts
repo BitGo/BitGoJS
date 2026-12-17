@@ -8405,7 +8405,8 @@ export const allCoinsAndTokens = [
     'Testnet Infrared Bera',
     18,
     '0x5bdc3cae6fb270ef07579c428bb630e73c8d623b',
-    UnderlyingAsset['tbera:ibera']
+    UnderlyingAsset['tbera:ibera'],
+    ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE
   ),
   coredaoErc20(
     '7dfd048f-7718-46e7-8cdb-864a3fc27b1b',

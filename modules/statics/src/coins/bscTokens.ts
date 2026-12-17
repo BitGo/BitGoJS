@@ -775,7 +775,7 @@ export const bscTokens = [
     18,
     '0xdce07662ca8ebc241316a15b611c89711414dd1a',
     UnderlyingAsset['bsc:ocean'],
-    BSC_TOKEN_FEATURES
+    BSC_TOKEN_FEATURES_EXCLUDE_EUROPE
   ),
   bscToken(
     '69c3ec6e-ac5f-422e-9d36-09942547af94',
