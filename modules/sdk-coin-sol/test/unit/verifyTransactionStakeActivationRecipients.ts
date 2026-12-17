@@ -183,7 +183,14 @@ describe('SOL verifyTransaction: staking intents with an empty recipients list',
     });
 
     it('accepts a delegate', async function () {
-      (await verify(await delegate(), { type: 'delegate', recipients: [] })).should.equal(true);
+      (
+        await verify(await delegate(), {
+          type: 'delegate',
+          stakingAddress: stakeAccount,
+          validatorAddress: splitAccount,
+          recipients: [],
+        })
+      ).should.equal(true);
     });
 
     // A deactivation may legitimately carry a transfer, so the parser alone does not reject an appended one: the empty

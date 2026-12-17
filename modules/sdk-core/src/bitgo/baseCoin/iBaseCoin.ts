@@ -334,6 +334,16 @@ export interface TransactionParams {
   stakingOptions?: StakingOptions;
   /** Base64-encoded serialized transaction for Sui customTx intent verification. */
   rawTx?: string;
+  /** SOL authorize intent: new withdraw authority public key. */
+  newWithdrawPublicKey?: string;
+  /** SOL authorize intent: target stake account address. */
+  stakeAccount?: string;
+  /** SOL delegate/deactivate/unstake intent: single target stake account address. */
+  stakingAddress?: string;
+  /** SOL delegate/deactivate intent: target stake account addresses (multi-stake). */
+  stakingAddresses?: string[];
+  /** SOL delegate intent: target validator vote account address. */
+  validatorAddress?: string;
 }
 
 /**
@@ -348,6 +358,18 @@ export interface StakingOptions {
   /** Delegation duration in seconds (FLRP; absent on other coins' staking shapes). */
   durationSeconds?: string | number;
   rewardAddress?: string;
+}
+
+/**
+ * Specification for validating a no-recipient transaction intent against its decoded transaction.
+ *
+ * Coins return a map of `intentType -> NoRecipientIntentSpec` from `getNoRecipientIntentValidators()`.
+ * `verifyNoRecipientIntent` checks that `txParams.type` is registered, that the decoded transaction
+ * type is in `expectedDecodedTypes`, and then runs `verifyIntentFields` (if provided).
+ */
+export interface NoRecipientIntentSpec<TExplained = unknown> {
+  expectedDecodedTypes: string[];
+  verifyIntentFields?: (explainedTx: TExplained, txParams: TransactionParams) => void;
 }
 
 export interface AddressVerificationData {
@@ -833,6 +855,11 @@ export interface IBaseCoin {
     wallet?: IWallet
   ): Promise<ITransactionExplanation<any, string | number> | undefined>;
   verifyTransaction(params: VerifyTransactionOptions): Promise<boolean>;
+  /**
+   * Declarative table of no-recipient intent validators keyed by declared intentType.
+   * Base default is empty (fail-closed when verified via `verifyNoRecipientIntent`).
+   */
+  getNoRecipientIntentValidators?(): Record<string, NoRecipientIntentSpec>;
   verifyAddress(params: VerifyAddressOptions): Promise<boolean>;
   isWalletAddress(params: VerifyAddressOptions | TssVerifyAddressOptions, wallet?: IWallet): Promise<boolean>;
   deriveAddress(params: DeriveAddressOptions): Promise<DeriveAddressResult>;

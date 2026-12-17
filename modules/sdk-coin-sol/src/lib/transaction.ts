@@ -1,3 +1,4 @@
+import assert from 'assert';
 import {
   PublicKey as BasePublicKey,
   BaseTransaction,
@@ -23,12 +24,7 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import BigNumber from 'bignumber.js';
 import base58 from 'bs58';
 import { explainSolTransaction, KeyPair } from '.';
-import {
-  InstructionBuilderTypes,
-  UNAVAILABLE_TEXT,
-  validInstructionData,
-  ValidInstructionTypesEnum,
-} from './constants';
+import { InstructionBuilderTypes, UNAVAILABLE_TEXT, ValidInstructionTypesEnum } from './constants';
 import {
   AtaInit,
   DurableNonceParams,
@@ -36,6 +32,7 @@ import {
   Memo,
   Nonce,
   StakingActivate,
+  StakingAuthorize,
   StakingAuthorizeParams,
   StakingWithdraw,
   TokenTransfer,
@@ -45,7 +42,8 @@ import {
   VersionedTransactionData,
   WalletInit,
 } from './iface';
-import { instructionParamsFactory } from './instructionParamsFactory';
+import { AuthorizeInstructionView, summarizeStakingAuthorize } from './stakingAuthorizeSummary';
+import { decodeRawAuthorizeType, instructionParamsFactory } from './instructionParamsFactory';
 import { parseWireTransaction } from './serialization/parseWireTransaction';
 import { decodeV1Message, V1DecodedMessage } from './serialization/codecs/v1/message';
 import {
@@ -721,6 +719,7 @@ export class Transaction extends BaseTransaction {
     const outputs: TransactionRecipient[] = [];
     // Create a separate array for token enablements
     const tokenEnablements: ITokenEnablement[] = [];
+    const authorizeInstructions: AuthorizeInstructionView[] = [];
 
     for (const instruction of decodedInstructions) {
       switch (instruction.type) {
@@ -779,6 +778,22 @@ export class Transaction extends BaseTransaction {
             tokenAddress: ataInit.params.mintAddress,
           });
           break;
+        case InstructionBuilderTypes.StakingAuthorize: {
+          const { params } = instruction as StakingAuthorize;
+          // Collect every Authorize instruction and summarise them once, after the loop.
+          // Selecting per-instruction here is what allowed a decoy instruction to overwrite
+          // the real withdraw-authority change — see summarizeStakingAuthorize.
+          authorizeInstructions.push({
+            stakingAddress: params.stakingAddress,
+            oldAuthorizeAddress: params.oldAuthorizeAddress,
+            newAuthorizeAddress: params.newAuthorizeAddress,
+            authorizeType: params.authorizeType,
+            // The legacy parser reports the custodian in newWithdrawAddress; the raw parser
+            // in custodianAddress. Neither indicates which authority is being changed.
+            custodianAddress: params.custodianAddress || params.newWithdrawAddress || undefined,
+          });
+          break;
+        }
         case InstructionBuilderTypes.CustomInstruction:
           // Custom instructions are arbitrary and cannot be explained
           break;
@@ -798,7 +813,14 @@ export class Transaction extends BaseTransaction {
       }
     }
 
-    return this.getExplainedTransaction(outputAmount, outputs, memo, durableNonce, tokenEnablements);
+    return this.getExplainedTransaction(
+      outputAmount,
+      outputs,
+      memo,
+      durableNonce,
+      tokenEnablements,
+      summarizeStakingAuthorize(authorizeInstructions)
+    );
   }
 
   private calculateFee(): string {
@@ -819,7 +841,8 @@ export class Transaction extends BaseTransaction {
     outputs: TransactionRecipient[],
     memo: undefined | string = undefined,
     durableNonce: undefined | DurableNonceParams = undefined,
-    tokenEnablements: ITokenEnablement[] = []
+    tokenEnablements: ITokenEnablement[] = [],
+    stakingAuthorize: StakingAuthorizeParams | undefined = undefined
   ): TransactionExplanation {
     const feeString = this.calculateFee();
 
@@ -855,6 +878,7 @@ export class Transaction extends BaseTransaction {
       blockhash: this.getNonce(),
       durableNonce: durableNonce,
       tokenEnablements: tokenEnablements,
+      ...(stakingAuthorize && { stakingAuthorize }),
     };
 
     return explanation;
@@ -867,22 +891,25 @@ export class Transaction extends BaseTransaction {
       walletNonceAddress: nonceInstruction.noncePubkey.toString(),
       authWalletAddress: nonceInstruction.authorizedPubkey.toString(),
     };
-    const data = instructions[1].data.toString('hex');
-    const stakingAuthorizeParams: StakingAuthorizeParams =
-      data === validInstructionData
-        ? {
-            stakingAddress: instructions[1].keys[0].pubkey.toString(),
-            oldWithdrawAddress: instructions[1].keys[2].pubkey.toString(),
-            newWithdrawAddress: instructions[1].keys[3].pubkey.toString(),
-            custodianAddress: instructions[1].keys[4].pubkey.toString(),
-          }
-        : {
-            stakingAddress: instructions[1].keys[0].pubkey.toString(),
-            oldWithdrawAddress: '',
-            newWithdrawAddress: '',
-            oldStakingAuthorityAddress: instructions[1].keys[2].pubkey.toString(),
-            newStakingAuthorityAddress: instructions[1].keys[3].pubkey.toString(),
-          };
+    // validateRawMsgInstruction accepts a nonce advance followed by one or two AuthorizeChecked
+    // instructions, so summarise all of them rather than only instructions[1]. Reading just the
+    // first one reported empty withdraw fields whenever the Staker change came first.
+    const stakingAuthorizeParams = summarizeStakingAuthorize(
+      instructions.slice(1).map((instruction) => {
+        // AuthorizeChecked requires the stake account, clock sysvar, current authority and new
+        // authority; the lockup custodian is optional. Fail explicitly rather than reading past
+        // the end of a malformed key list.
+        assert(instruction.keys.length >= 4, 'Invalid number of keys in authorize instruction');
+        return {
+          stakingAddress: instruction.keys[0].pubkey.toString(),
+          oldAuthorizeAddress: instruction.keys[2].pubkey.toString(),
+          newAuthorizeAddress: instruction.keys[3].pubkey.toString(),
+          custodianAddress: instruction.keys[4]?.pubkey.toString(),
+          // Same decoder as the parser, so explain and verification can never disagree on the authority type.
+          authorizeType: decodeRawAuthorizeType(instruction),
+        };
+      })
+    );
     const feeString = this.calculateFee();
     return {
       displayOrder: [
