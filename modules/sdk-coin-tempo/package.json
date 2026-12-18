@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/sdk-coin-tempo",
-  "version": "1.16.15",
+  "version": "1.16.16",
   "description": "BitGo SDK coin library for Tempo",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -40,17 +40,17 @@
     ]
   },
   "dependencies": {
-    "@bitgo/abstract-eth": "^25.7.9",
-    "@bitgo/sdk-core": "^40.16.0",
+    "@bitgo/abstract-eth": "^25.7.10",
+    "@bitgo/sdk-core": "^40.17.0",
     "@bitgo/sdk-lib-mpc": "^11.7.3",
     "@bitgo/secp256k1": "^1.11.1",
-    "@bitgo/statics": "^59.40.0",
+    "@bitgo/statics": "^59.41.0",
     "@ethereumjs/common": "^2.6.5",
     "ethers": "^5.7.2"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.1.2",
-    "@bitgo/sdk-test": "^9.1.107"
+    "@bitgo/sdk-api": "^4.1.3",
+    "@bitgo/sdk-test": "^9.1.108"
   },
   "files": [
     "dist"

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.41.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.40.0...%40bitgo%2Fstatics%4059.41.0) (2026-12-18)
+
+### Features
+
+* add new tokens from AMS API ([0a5557b](https://github.com/BitGo/BitGoJS/commit/0a5557b7f3a3d05a7bb0fd7929636e6b05923c6a))
+* add new tokens from AMS API ([627a173](https://github.com/BitGo/BitGoJS/commit/627a17369dc62ee26da78c9cbaf296a628d4b96d))
+
+
 # [59.40.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.39.1...%40bitgo%2Fstatics%4059.40.0) (2026-12-17)
 
 ### Bug Fixes

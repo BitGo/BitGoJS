@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.11.21](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-opeth%4018.11.20...%40bitgo%2Fsdk-coin-opeth%4018.11.21) (2026-12-18)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-opeth
+
+
+
+
+
 ## [18.11.20](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-opeth%4018.11.19...%40bitgo%2Fsdk-coin-opeth%4018.11.20) (2026-12-17)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-opeth

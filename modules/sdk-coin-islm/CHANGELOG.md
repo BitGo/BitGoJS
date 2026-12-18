@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.8.16](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-islm%402.8.15...%40bitgo%2Fsdk-coin-islm%402.8.16) (2026-12-18)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-islm
+
+
+
+
+
 ## [2.8.15](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-islm%402.8.14...%40bitgo%2Fsdk-coin-islm%402.8.15) (2026-12-17)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-islm

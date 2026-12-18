@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [17.14.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.13.0...%40bitgo%2Fexpress%4017.14.0) (2026-12-18)
+
+### Features
+
+* **express:** support walletPassword-based wallet retrofit ([dfacbfe](https://github.com/BitGo/BitGoJS/commit/dfacbfe13f50f156b27699495d367dafa2fe7a36))
+
+
 # [17.13.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fexpress%4017.12.1...%40bitgo%2Fexpress%4017.13.0) (2026-12-17)
 
 ### Features
