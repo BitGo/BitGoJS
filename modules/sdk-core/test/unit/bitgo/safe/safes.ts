@@ -730,6 +730,40 @@ describe('Safes', function () {
       sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
     });
 
+    it('waits for sibling root key requests to settle before rejecting a failed ceremony', async function () {
+      mockBitGo.coin('tbtc');
+      const keychains = keychainsByCoin['tbtc'];
+      let resolveBackup!: (keychain: { id: string }) => void;
+      const backupPromise = new Promise<{ id: string }>((resolve) => {
+        resolveBackup = resolve;
+      });
+      keychains.add = sinon.stub().rejects(new Error('user key boom'));
+      keychains.createBackup = sinon.stub().returns(backupPromise);
+      const send = sinon.stub().returns({
+        result: sinon.stub().resolves({ ...safeDataWire, status: 'archived' }),
+      });
+      mockBitGo.post.returns({ send });
+
+      const keysPromise = safes.createSafeKeys({
+        label: 'my safe',
+        passphrase: 'pw',
+        safeId: 'safe-1',
+        enabledRootSlots: ['secp256k1Multisig'],
+      });
+      let rejection: Error | undefined;
+      keysPromise.catch((error) => {
+        rejection = error;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      (rejection === undefined).should.equal(true);
+      sinon.assert.notCalled(send);
+
+      resolveBackup({ id: 'tbtc-backup' });
+      await keysPromise.should.be.rejectedWith(/user key boom/);
+      sinon.assert.calledWith(mockBitGo.post, '/enterprise/test-enterprise-id/safes/safe-1/archive');
+    });
+
     it('notes when archiving also fails', async function () {
       keychainsByCoin['tsol'] = makeKeychains('tsol');
       keychainsByCoin['tsol'].createMpc = sinon.stub().rejects(new Error('eddsa boom'));
