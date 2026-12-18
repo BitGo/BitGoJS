@@ -159,6 +159,10 @@ import {
   WalletInitResult,
   GetAccountResourcesOptions,
   GetAccountResourcesResponse,
+  GetTokenStatusOptions,
+  GetTokenStatusResponse,
+  ListTokenReceiveAddressesOptions,
+  ListTokenReceiveAddressesResponse,
   GetResourceDelegationsOptions,
   GetResourceDelegationsResponse,
 } from './iWallet';
@@ -168,6 +172,14 @@ const debug = require('debug')('bitgo:v2:wallet');
 type ManageUnspents = 'consolidate' | 'fanout';
 
 const whitelistedSendParams = TxSendBody.type.types.flatMap((t) => Object.keys(t.props));
+const TOKEN_RECEIVE_ADDRESSES_MAX_LIMIT = 50;
+
+function validateErc3643StringParam(name: 'token' | 'addressId' | 'prevId', value: unknown): string {
+  if (!_.isString(value) || value.length === 0) {
+    throw new Error(`${name} must be a non-empty string`);
+  }
+  return value;
+}
 
 // TxSendBody in @bitgo/public-types does not declare unstakingParams yet, so /tx/initiate would
 // drop it. Extend locally until the codec has it.
@@ -1664,6 +1676,66 @@ export class Wallet implements IWallet {
     if (params?.nextBatchPrevId !== undefined) queryParams.nextBatchPrevId = params.nextBatchPrevId;
 
     return this.bitgo.get(this.url('/resourcedelegations')).query(queryParams).result();
+  }
+
+  /**
+   * Get address-scoped ERC-3643 token status for an owned wallet address.
+   * Defaults to the canonical base address; live mode performs fresh reads and
+   * operational mode returns only the persisted flush projection.
+   */
+  async getTokenStatus(params: GetTokenStatusOptions): Promise<GetTokenStatusResponse> {
+    if (!params) {
+      throw new Error('token must be a non-empty string');
+    }
+    const token = validateErc3643StringParam('token', params.token);
+    const query: Record<string, string | boolean> = {};
+    if (params.addressId !== undefined) {
+      query.addressId = validateErc3643StringParam('addressId', params.addressId);
+    }
+    if (params.includeFlush !== undefined) {
+      if (!_.isBoolean(params.includeFlush)) {
+        throw new Error('includeFlush must be a boolean');
+      }
+      query.includeFlush = params.includeFlush;
+    }
+    if (params.mode !== undefined) {
+      if (params.mode !== 'live' && params.mode !== 'operational') {
+        throw new Error("mode must be 'live' or 'operational'");
+      }
+      query.mode = params.mode;
+    }
+
+    return this.bitgo
+      .get(this.url('/token/' + encodeURIComponent(token) + '/status'))
+      .query(query)
+      .result();
+  }
+
+  /**
+   * List bounded, metadata-only owned ERC-3643 receive-address candidates.
+   */
+  async listTokenReceiveAddresses(
+    params: ListTokenReceiveAddressesOptions
+  ): Promise<ListTokenReceiveAddressesResponse> {
+    if (!params) {
+      throw new Error('token must be a non-empty string');
+    }
+    const token = validateErc3643StringParam('token', params.token);
+    const query: Record<string, string | number> = {};
+    if (params.limit !== undefined) {
+      if (!Number.isInteger(params.limit) || params.limit < 1 || params.limit > TOKEN_RECEIVE_ADDRESSES_MAX_LIMIT) {
+        throw new Error(`limit must be an integer between 1 and ${TOKEN_RECEIVE_ADDRESSES_MAX_LIMIT}`);
+      }
+      query.limit = params.limit;
+    }
+    if (params.prevId !== undefined) {
+      query.prevId = validateErc3643StringParam('prevId', params.prevId);
+    }
+
+    return this.bitgo
+      .get(this.url('/token/' + encodeURIComponent(token) + '/addresses'))
+      .query(query)
+      .result();
   }
 
   async updateWalletBuildDefaults(params: UpdateBuildDefaultOptions): Promise<unknown> {

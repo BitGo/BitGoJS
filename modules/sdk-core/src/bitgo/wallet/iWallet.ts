@@ -883,6 +883,186 @@ export interface GetResourceDelegationsResponse {
   };
 }
 
+export type TokenStatusMode = 'live' | 'operational';
+
+export interface GetTokenStatusOptions {
+  /** Configured ERC-3643 token identifier, e.g. `hteth:erc3643`. */
+  token: string;
+  /** Owned address record id; omit for the canonical base address. */
+  addressId?: string;
+  /** Include the latest flush projection in live mode; ignored by operational mode (always returns it). */
+  includeFlush?: boolean;
+  /** Read mode, default `live`. Operational returns only the persisted projection with no chain RPC. */
+  mode?: TokenStatusMode;
+}
+
+export interface ListTokenReceiveAddressesOptions {
+  /** Configured ERC-3643 token identifier, e.g. `hteth:erc3643`. */
+  token: string;
+  /** Page size 1..50 (server limit). */
+  limit?: number;
+  /** Opaque pagination cursor from a previous `nextBatchPrevId`. */
+  prevId?: string;
+}
+
+export type TokenStatusFact<T> =
+  | { status: 'available'; value: T }
+  | { status: 'unavailable'; reason: string; retryable: boolean; detail?: string };
+
+export type TokenStatusVerification =
+  | { status: 'verified' }
+  | { status: 'not_verified' }
+  | { status: 'no_identity_registered_for_token' }
+  | { status: 'unavailable'; reason: string; retryable: boolean; detail?: string };
+
+export type TokenStatusObservation =
+  | {
+      snapshot: 'available';
+      checkedAt: string;
+      chain: string;
+      network: string;
+      token: string;
+      block: { number: number; hash?: string };
+    }
+  | {
+      snapshot: 'unavailable';
+      checkedAt: string;
+      chain: string;
+      network: string;
+      token: string;
+      reason: string;
+      retryable: boolean;
+    };
+
+export interface TokenStatusRestrictions {
+  paused: TokenStatusFact<boolean>;
+  frozen: TokenStatusFact<boolean>;
+  balance: TokenStatusFact<string>;
+  frozenTokens: TokenStatusFact<string>;
+  freeBalance: TokenStatusFact<string>;
+  identityAddress?: string | null;
+}
+
+export interface TokenStatusSelectedAddress {
+  id?: string | null;
+  address: string;
+  kind: 'base' | 'address';
+  forwarderVersion?: string;
+  pendingDeployment?: boolean;
+}
+
+export type TokenStatusFlushState =
+  | 'blocked_before_submission'
+  | 'skipped_no_balance'
+  | 'abandoned'
+  | 'preparing'
+  | 'queued'
+  | 'pending'
+  | 'confirmed'
+  | 'reverted'
+  | 'unknown';
+
+export type TokenStatusFlushSubmissionPhase =
+  | 'not_started'
+  | 'nonce_assigned'
+  | 'ready_to_enqueue'
+  | 'enqueued'
+  | 'broadcast_observed';
+
+export type TokenStatusFlushRetryDisposition =
+  | 'automatic_read_retry'
+  | 'manual_after_remediation'
+  | 'reconcile_before_retry'
+  | 'none';
+
+export type TokenStatusFlushQueueOutcome = 'abandoned' | 'admin_removed';
+
+export interface TokenStatusFlushProjection {
+  operationId: string;
+  attemptId: string;
+  attemptNumber: number;
+  chain: string;
+  /** Public wallet id (same form as the sibling walletId). */
+  wallet: string;
+  token: string;
+  sourceForwarder: string;
+  parentAddress: string;
+  lastUpdatedAt: string;
+  retryDisposition: TokenStatusFlushRetryDisposition;
+  reconciliationRequired: boolean;
+  state: TokenStatusFlushState;
+  submissionPhase: TokenStatusFlushSubmissionPhase;
+  reason?: string;
+  sendQueueId?: string;
+  txid?: string;
+  queueOutcome?: TokenStatusFlushQueueOutcome;
+  signedTxid?: string;
+  observedBlock?: { number: number; hash?: string };
+  feeString?: string;
+  triggerKey?: string;
+  sourceDepositTxid?: string;
+}
+
+interface TokenStatusCommonResponse {
+  walletId: string;
+  chain: string;
+  network: string;
+  token: string;
+  contractAddress: string;
+  baseAddress: string;
+  selectedAddress: TokenStatusSelectedAddress;
+}
+
+export interface TokenStatusLiveResponse extends TokenStatusCommonResponse {
+  mode: 'live';
+  verification: TokenStatusVerification;
+  restrictions: TokenStatusRestrictions;
+  observation: TokenStatusObservation;
+  flush?: TokenStatusFlushProjection | null;
+}
+
+export interface TokenStatusOperationalResponse extends TokenStatusCommonResponse {
+  mode: 'operational';
+  verification: null;
+  restrictions: null;
+  observation: null;
+  flush: TokenStatusFlushProjection | null;
+}
+
+export type GetTokenStatusResponse = TokenStatusLiveResponse | TokenStatusOperationalResponse;
+
+export interface TokenReceiveBaseCandidate {
+  selection: { kind: 'base' };
+  addressId: null;
+  address: string;
+  addressKind: 'base';
+}
+
+type TokenReceiveOwnedCandidateIdentity = {
+  selection: { kind: 'address'; addressId: string };
+  addressId: string;
+  address: string;
+  addressKind: 'forwarder';
+  walletVersion?: string;
+  forwarderVersion?: string;
+  pendingDeployment?: boolean;
+};
+
+export type TokenReceiveOwnedCandidate = TokenReceiveOwnedCandidateIdentity &
+  ({ supported: true } | { supported: false; reason: string });
+
+export interface ListTokenReceiveAddressesResponse {
+  walletId: string;
+  chain: string;
+  network: string;
+  token: string;
+  contractAddress: string;
+  baseAddress: string;
+  base: TokenReceiveBaseCandidate;
+  candidates: TokenReceiveOwnedCandidate[];
+  nextBatchPrevId?: string;
+}
+
 export type CreateAddressFormat = 'base58' | 'cashaddr';
 
 export interface CreateAddressOptions {
@@ -1426,6 +1606,8 @@ export interface IWallet {
   updateAddress(params?: UpdateAddressOptions): Promise<any>;
   getAccountResources(params: GetAccountResourcesOptions): Promise<GetAccountResourcesResponse>;
   getResourceDelegations(params?: GetResourceDelegationsOptions): Promise<GetResourceDelegationsResponse>;
+  getTokenStatus(params: GetTokenStatusOptions): Promise<GetTokenStatusResponse>;
+  listTokenReceiveAddresses(params: ListTokenReceiveAddressesOptions): Promise<ListTokenReceiveAddressesResponse>;
   listWebhooks(params?: PaginationOptions): Promise<any>;
   simulateWebhook(params?: SimulateWebhookOptions): Promise<any>;
   addWebhook(params?: ModifyWebhookOptions): Promise<any>;
