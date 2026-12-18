@@ -53,6 +53,43 @@ describe('@bitgo/argon2', function () {
       });
       assert.strictEqual(hash, '29cd44c3290116f122b8f90511a1c3a1e6b88396160a4c296afdcce06cb224c1');
     });
+
+    it('argon2id produces expected encoded output', async function () {
+      const hash = await argon2id({ ...rfcParams, outputType: 'encoded' });
+      assert.strictEqual(
+        hash,
+        '$argon2id$v=19$m=32,t=3,p=4$AgICAgICAgICAgICAgICAg$A6q5ZcEgAcnX0NLeMxksBJS2hLsUgZbXPB3xrK9tDC4'
+      );
+    });
+
+    it('argon2i produces expected encoded output', async function () {
+      const hash = await argon2i({ ...rfcParams, outputType: 'encoded' });
+      assert.strictEqual(
+        hash,
+        '$argon2i$v=19$m=32,t=3,p=4$AgICAgICAgICAgICAgICAg$qadRDm201Yi6NBTNDglNSA1oP5e5zLYSpUT+jvZbqOA'
+      );
+    });
+
+    it('argon2d produces expected encoded output', async function () {
+      const hash = await argon2d({ ...rfcParams, outputType: 'encoded' });
+      assert.strictEqual(
+        hash,
+        '$argon2d$v=19$m=32,t=3,p=4$AgICAgICAgICAgICAgICAg$njTDGkeGbODDCpDGndIQItUymjt1+cUTci3SVB/pOho'
+      );
+    });
+
+    it('argon2id with a secret produces expected output', async function () {
+      const hash = await argon2id({
+        password: 'password',
+        salt: 'somesalt12345678',
+        iterations: 1,
+        parallelism: 1,
+        memorySize: 256,
+        hashLength: 32,
+        secret: 'mysecret',
+      });
+      assert.strictEqual(hash, '890848a89c6555233d00e087eee8b77dbb4b70c31d9833a98adaa0bf0ced6e5e');
+    });
   });
 
   describe('argon2id', function () {
@@ -85,6 +122,7 @@ describe('@bitgo/argon2', function () {
         outputType: 'binary',
       });
       assert(hash instanceof Uint8Array);
+      assert.strictEqual(Buffer.isBuffer(hash), false);
       assert.strictEqual(hash.length, 32);
     });
 
@@ -277,6 +315,10 @@ describe('@bitgo/argon2', function () {
         hash: encoded,
       });
       assert.strictEqual(result, true);
+    });
+
+    it('should reject a malformed hash', async function () {
+      await assert.rejects(() => argon2Verify({ password: 'test-password', hash: 'not-a-hash' }), /invalid hash/i);
     });
   });
 
