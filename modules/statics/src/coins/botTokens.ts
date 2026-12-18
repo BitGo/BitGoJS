@@ -7825,6 +7825,24 @@ export const botTokens = [
     undefined,
     Networks.test.sol
   ),
+  AccountCtors.terc20(
+    '322e2134-fd8b-4659-a40b-46ca223cda4c',
+    'hteth:jpyttt',
+    'JPY Test Token',
+    18,
+    '0x7721d36e19bc9b17d05a6da5432304fa92fc563a',
+    'hteth:jpyttt' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.test.hoodi
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
@@ -20921,6 +20939,62 @@ export const botTokens = [
       'custody-bitgo-korea' as CoinFeature,
     ]),
     AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.solToken(
+    'e4b75c23-7641-4909-aaf1-d8462de55c79',
+    'sol:qzkzt',
+    'QZKZT stablecoin issued by KASE',
+    2,
+    'jWdNkPRHSvSZr1vRv3vcTjpVS9QrYfvJTs2tRZomvaK',
+    'jWdNkPRHSvSZr1vRv3vcTjpVS9QrYfvJTs2tRZomvaK',
+    'sol:qzkzt' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '9c0b8e62-1f9d-4f03-8a74-e044df2f8f0f',
+    'eth:inx',
+    'Infinex',
+    18,
+    '0xdef1b2d939edc0e4d35806c59b3166f790175afe',
+    'eth:inx' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '2abc9870-4bdd-4738-beb2-468cc3df5f67',
+    'eth:btccx',
+    'BTC Concrete Custodial Asset',
+    18,
+    '0x852724426b2851487b278a3377449bf26b06c1ba',
+    'eth:btccx' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
     undefined,
     undefined,
     undefined

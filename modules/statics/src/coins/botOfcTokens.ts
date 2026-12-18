@@ -701,6 +701,20 @@ export const botOfcTokens = [
     undefined,
     undefined
   ),
+  AccountCtors.tofcerc20(
+    '65979084-ab0f-4483-8231-7598507798a1',
+    'ofchteth:jpyttt',
+    'JPY Test Token',
+    18,
+    'hteth:jpyttt' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'hteth'
+  ),
   AccountCtors.ofcerc20(
     '26f46d44-700d-4e32-8845-fb181e6d8027',
     'ofceth:gusdcq',
@@ -9276,5 +9290,45 @@ export const botOfcTokens = [
     undefined,
     undefined,
     undefined
+  ),
+  AccountCtors.ofcsolToken(
+    '2227b552-929c-457e-80bd-54d09caa3b41',
+    'ofcsol:qzkzt',
+    'QZKZT stablecoin issued by KASE',
+    2,
+    'sol:qzkzt' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.ofcerc20(
+    'a0a333d2-4d87-4bca-811e-19acef2e4985',
+    'ofceth:inx',
+    'Infinex',
+    18,
+    'eth:inx' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'eth'
+  ),
+  AccountCtors.ofcerc20(
+    '6d5c119b-937f-42e3-862e-f888b434ecf6',
+    'ofceth:btccx',
+    'BTC Concrete Custodial Asset',
+    18,
+    'eth:btccx' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'eth'
   ),
 ];
