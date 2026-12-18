@@ -5,6 +5,7 @@
 export const SENSITIVE_REQUEST_KEYS = new Set([
   'password',
   'passphrase',
+  'walletpassword',
   'walletpassphrase',
   'prv',
   'privatekey',

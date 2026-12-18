@@ -67,8 +67,21 @@ describe('Wallet retrofit codec tests', function () {
       assert.throws(() => assertDecode(t.type(WalletRetrofitBody), _.omit(validBody, 'enterprise')));
     });
 
-    it('should reject body with missing encryptedMaterial', function () {
-      assert.throws(() => assertDecode(t.type(WalletRetrofitBody), _.omit(validBody, 'encryptedMaterial')));
+    it('should accept body with walletPassword instead of encryptedMaterial', function () {
+      const body = {
+        ..._.omit(validBody, 'encryptedMaterial'),
+        walletPassword: 'current wallet passphrase',
+      };
+      const decoded = assertDecode(t.type(WalletRetrofitBody), body);
+      assert.strictEqual(decoded.walletPassword, 'current wallet passphrase');
+    });
+
+    it('should reject body with non-string walletPassword', function () {
+      const body = {
+        ..._.omit(validBody, 'encryptedMaterial'),
+        walletPassword: 123,
+      };
+      assert.throws(() => assertDecode(t.type(WalletRetrofitBody), body));
     });
 
     it('should reject body with encryptedMaterial missing encryptedUserKey', function () {

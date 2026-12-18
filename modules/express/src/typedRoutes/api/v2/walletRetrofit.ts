@@ -29,15 +29,22 @@ export const WalletRetrofitBody = {
   originalPasscodeEncryptionCode: optional(t.string),
   /** The encrypted MPCv1 keycard material needed to seed the MPCv2 key generation ceremony. Box
    *  values pasted from a PDF may wrap across lines: the controller strips whitespace from any
-   *  box that fails to parse as JSON. */
-  encryptedMaterial: t.type({
-    /** Box A from the wallet's keycard: the MPCv1 user key share, encrypted with the wallet passphrase. */
-    encryptedUserKey: t.string,
-    /** Box B from the wallet's keycard: the MPCv1 backup key share, encrypted with the wallet passphrase. */
-    encryptedBackupKey: t.string,
-    /** Box D from the wallet's keycard: the wallet passphrase, encrypted with the passcode encryption code. */
-    encryptedWalletPassphrase: t.string,
-  }),
+   *  box that fails to parse as JSON. Exactly one of encryptedMaterial or walletPassword must
+   *  be sent. */
+  encryptedMaterial: optional(
+    t.type({
+      /** Box A from the wallet's keycard: the MPCv1 user key share, encrypted with the wallet passphrase. */
+      encryptedUserKey: t.string,
+      /** Box B from the wallet's keycard: the MPCv1 backup key share, encrypted with the wallet passphrase. */
+      encryptedBackupKey: t.string,
+      /** Box D from the wallet's keycard: the wallet passphrase, encrypted with the passcode encryption code. */
+      encryptedWalletPassphrase: t.string,
+    })
+  ),
+  /** The current wallet passphrase. When provided, the wallet's stored MPCv1 user and backup keys are
+   *  fetched from the server and decrypted with it — no keycard material is needed. Exactly one of
+   *  walletPassword or encryptedMaterial must be sent. */
+  walletPassword: optional(t.string),
 } as const;
 
 export const WalletRetrofitResponse200 = t.type({
@@ -79,12 +86,16 @@ export const WalletRetrofitResponse = {
  * seeded from the wallet's MPCv1 key material, and uploads the resulting new user, backup, and BitGo
  * keychains to BitGo.
  *
- * The wallet's MPCv1 keycard material is required: the encrypted user key (Box A), the encrypted
- * backup key (Box B), and the wallet passphrase encrypted with the passcode encryption code (Box D).
+ * The MPCv1 seed material is required, in one of two forms: the wallet's keycard material — the
+ * encrypted user key (Box A), the encrypted backup key (Box B), and the wallet passphrase encrypted
+ * with the passcode encryption code (Box D) — or the current `walletPassword`, with which the
+ * wallet's stored MPCv1 user and backup keys are fetched from the server and decrypted. Exactly
+ * one of `encryptedMaterial` or `walletPassword` must be sent.
  *
  * ⓘ The wallet's passcode encryption code is fetched server-side via passcoderecovery, which
  * requires an unlocked login session: the request must carry a short-lived access token (a
- * long-lived API token lacks the required user_manage scope) and a valid otp.
+ * long-lived API token lacks the required user_manage scope) and a valid otp. This holds for
+ * both seed paths — the password path unlocks with the same otp.
  *
  * ⓘ Pass a fresh random `originalPasscodeEncryptionCode` to give the new keychain its own
  * server-side recovery code. Without it, server-assisted passcode recovery is unavailable

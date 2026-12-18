@@ -25,9 +25,20 @@ describe('Wallet Retrofit handler', function () {
       encryptedWalletPassphrase: 'box-d',
     },
   };
+  const passwordBody = {
+    coin: 'tsol',
+    id: 'wallet-id',
+    otp: '0000000',
+    passphrase: 'new-passphrase',
+    enterprise: 'enterprise-id',
+    originalPasscodeEncryptionCode: '654321',
+    walletPassword: 'wallet-passphrase',
+  };
 
   function makeRequest(walletResult: unknown, finalizationError?: Error) {
     const recreateMpc = sinon.stub().resolves(keychains);
+    const retrofitMpcWithPassword = sinon.stub().resolves(keychains);
+    const walletsGet = sinon.stub().resolves({ keyIds: () => ['user-key', 'backup-key', 'bitgo-key'] });
     const finalizationRequest = {
       result: sinon.stub(),
       send: sinon.stub(),
@@ -39,7 +50,9 @@ describe('Wallet Retrofit handler', function () {
       finalizationRequest.result.resolves(walletResult);
     }
     const bitgo = {
-      coin: sinon.stub().returns({ keychains: () => ({ recreateMpc }) }),
+      coin: sinon
+        .stub()
+        .returns({ keychains: () => ({ recreateMpc, retrofitMpcWithPassword }), wallets: () => ({ get: walletsGet }) }),
       microservicesUrl: sinon.stub().callsFake((path: string) => `https://staging.example${path}`),
       post: sinon.stub().returns(finalizationRequest),
     };
@@ -47,7 +60,9 @@ describe('Wallet Retrofit handler', function () {
       bitgo,
       decoded: requestBody,
       finalizationRequest,
+      retrofitMpcWithPassword,
       recreateMpc,
+      walletsGet,
     };
   }
 
@@ -127,5 +142,93 @@ describe('Wallet Retrofit handler', function () {
         return true;
       }
     );
+  });
+
+  it('runs the password-based retrofit when walletPassword is sent', async function () {
+    const wallet = { id: 'wallet-id', keys: ['user-key', 'backup-key', 'bitgo-key'], multisigTypeVersion: 'MPCv2' };
+    const fixture = makeRequest(wallet);
+    const typedRequest = {
+      ...fixture,
+      decoded: passwordBody,
+    } as unknown as ExpressApiRouteRequest<'express.wallet.retrofit', 'post'>;
+
+    const result = await handleV2WalletRetrofit(typedRequest);
+
+    assert.ok(fixture.walletsGet.calledOnceWith({ id: 'wallet-id' }));
+    assert.ok(
+      fixture.retrofitMpcWithPassword.calledOnceWith({
+        walletId: 'wallet-id',
+        userKeychainId: 'user-key',
+        backupKeychainId: 'backup-key',
+        passphrase: 'wallet-passphrase',
+        newPassphrase: 'new-passphrase',
+        otp: '0000000',
+        enterprise: 'enterprise-id',
+        originalPasscodeEncryptionCode: '654321',
+      })
+    );
+    assert.ok(fixture.recreateMpc.notCalled);
+    assert.ok(
+      fixture.finalizationRequest.send.calledOnceWith({
+        userKeyId: 'user-key',
+        backupKeyId: 'backup-key',
+        bitGoKeyId: 'bitgo-key',
+      })
+    );
+
+    const decoded = WalletRetrofitResponse[200].decode(result);
+    assert.strictEqual(decoded._tag, 'Right');
+  });
+
+  it('rejects when both walletPassword and encryptedMaterial are sent', async function () {
+    const fixture = makeRequest(undefined);
+    const typedRequest = {
+      ...fixture,
+      decoded: { ...passwordBody, encryptedMaterial: requestBody.encryptedMaterial },
+    } as unknown as ExpressApiRouteRequest<'express.wallet.retrofit', 'post'>;
+
+    await assert.rejects(
+      () => handleV2WalletRetrofit(typedRequest),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match((error as Error).message, /not both/);
+        assert.strictEqual((error as RetrofitError).status, 400);
+        return true;
+      }
+    );
+    assert.ok(fixture.recreateMpc.notCalled);
+    assert.ok(fixture.retrofitMpcWithPassword.notCalled);
+    assert.ok(fixture.walletsGet.notCalled);
+    assert.ok(fixture.bitgo.post.notCalled);
+  });
+
+  it('rejects when neither walletPassword nor encryptedMaterial is sent', async function () {
+    const fixture = makeRequest(undefined);
+    const bodyWithoutMaterial = {
+      coin: 'tsol',
+      id: 'wallet-id',
+      otp: '0000000',
+      passphrase: 'wallet-passphrase',
+      enterprise: 'enterprise-id',
+      originalPasscodeEncryptionCode: '654321',
+    };
+    const typedRequest = {
+      ...fixture,
+      decoded: bodyWithoutMaterial,
+    } as unknown as ExpressApiRouteRequest<'express.wallet.retrofit', 'post'>;
+
+    await assert.rejects(
+      () => handleV2WalletRetrofit(typedRequest),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match((error as Error).message, /Missing required field/);
+        assert.strictEqual((error as RetrofitError).status, 400);
+        return true;
+      }
+    );
+    assert.ok(fixture.recreateMpc.notCalled);
+    assert.ok(fixture.retrofitMpcWithPassword.notCalled);
+    assert.ok(fixture.walletsGet.notCalled);
+    assert.ok(fixture.bitgo.post.notCalled);
   });
 });
