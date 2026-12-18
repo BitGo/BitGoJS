@@ -711,6 +711,10 @@ export const Environments: Environments = {
     network: process.env.BITGO_CUSTOM_BITCOIN_NETWORK as V1Network,
     hsmXpub:
       process.env.NODE_ENV === 'production' ? hardcodedPublicKeys.hsmXpub.prod : hardcodedPublicKeys.hsmXpub.test,
+    coinCoverAttestationPublicKeys:
+      process.env.NODE_ENV === 'production'
+        ? mainnetBase.coinCoverAttestationPublicKeys
+        : testnetBase.coinCoverAttestationPublicKeys,
     btcExplorerBaseUrl:
       process.env.BITGO_CUSTOM_BITCOIN_NETWORK !== 'bitcoin'
         ? 'https://blockstream.info/testnet/api'

@@ -5,9 +5,17 @@
  * changes) before the public release.
  */
 import * as t from 'io-ts';
-import { FreezeSafeBody, SafeData, SafeShareData, SafeShareState, type RootKeyType } from '@bitgo/public-types';
+import {
+  FreezeSafeBody,
+  SafeData,
+  SafeShareData,
+  SafeShareState,
+  type MultisigRootKeyType,
+  type RootKeyType,
+} from '@bitgo/public-types';
 import { IBaseCoin } from '../baseCoin';
 import { BitGoBase } from '../bitgoBase';
+import { Environments } from '../environments';
 import { ApiResponseError, IncorrectPasswordError } from '../errors';
 import { decryptKeychainPrivateKey, type Keychain } from '../keychain';
 import { ECDSAUtils, parseSafeMpcKeyEnvelopes, EDDSAUtils } from '../utils';
@@ -28,6 +36,7 @@ import {
   UpdateSafeOptions,
   WalletShareData,
 } from './iSafe';
+import { assertCoinCoverBackupChild, verifyCoinCoverBackupRoot } from './coincoverBackupRoot';
 import { coinForRoot, SAFE_ROOT_SLOTS } from './rootCoin';
 import {
   RequestKeycardAccessConflictCodec,
@@ -105,6 +114,30 @@ function rootIdFromSafe(safe: SafeData, slot: RootKeyType, position: 0 | 1 | 2):
 }
 
 /**
+ * Thrown by {@link Safe.createWallet} when a wallet was minted on a provider-held backup slot but
+ * its backup child could not be verified as the CoinCover root's derivation. The wallet exists on
+ * the server: do not fund or reuse it. `walletId` names it so it can be investigated or removed.
+ * @experimental
+ */
+export class UnverifiedSafeWalletBackupError extends Error {
+  public readonly walletId: string;
+  public readonly slot: MultisigRootKeyType;
+  public cause?: unknown;
+
+  public constructor(walletId: string, slot: MultisigRootKeyType, cause: unknown) {
+    super(
+      `Safe wallet ${walletId} was minted for ${slot} but its backup key is unverified; do not fund or reuse it: ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`
+    );
+    this.name = 'UnverifiedSafeWalletBackupError';
+    this.walletId = walletId;
+    this.slot = slot;
+    this.cause = cause;
+  }
+}
+
+/**
  * @experimental
  */
 export class Safe implements ISafe {
@@ -149,6 +182,11 @@ export class Safe implements ISafe {
    *
    * `tss`: decrypt the user root blob, run the user/BitGo hard-derive ceremony at that path,
    * register the ordered child documents, then mint.
+   *
+   * For a provider-held backup slot, the backup root's CoinCover issuance proof is verified before
+   * the user child is registered. After the mint, the backup child must be the root's soft
+   * derivation at the path; if that check cannot pass, this throws
+   * {@link UnverifiedSafeWalletBackupError} with the minted wallet's id instead of returning it.
    */
   async createWallet(params: CreateSafeWalletOptions): Promise<Wallet> {
     if (params.passphrase.length === 0) {
@@ -196,6 +234,8 @@ export class Safe implements ISafe {
       return this.createTssWalletInSafe(coin, slot, userRootId, backupRootId, bitgoRootId, path, params);
     }
 
+    // Past the TSS branch, onchainSlotForCoin chose the slot.
+    const multisigSlot = slot as MultisigRootKeyType;
     const keychains = coin.keychains();
     const rootKeychain = await keychains.get({ id: userRootId });
     if (rootKeychain.source !== 'user') {
@@ -204,6 +244,29 @@ export class Safe implements ISafe {
     const rootPrv = await decryptKeychainPrivateKey(this.bitgo, rootKeychain, params.passphrase);
     if (!rootPrv) {
       throw new IncorrectPasswordError();
+    }
+
+    // externalBackupSlots is immutable from initialize, so a safe with local backups makes no
+    // extra request here.
+    let coincoverBackupRoot: { pub: string } | undefined;
+    if (safeData.externalBackupSlots?.includes(multisigSlot)) {
+      const backupRootId = rootIdFromSafe(safeData, multisigSlot, 1);
+      if (backupRootId === undefined) {
+        throw new Error(`Safe ${this.id()} is missing rootKeys.hot.${multisigSlot} backup key`);
+      }
+      const backupRoot = await keychains.get({ id: backupRootId });
+      // Fail closed: any provider signal, on the safe or on the root, requires a verified CoinCover
+      // proof, and verifyCoinCoverBackupRoot rejects a root not identified as CoinCover's. Only a
+      // root with no provider signal is caller-supplied (BYOK) and skips the check.
+      if (safeData.backupKeyProvider || backupRoot.provider || backupRoot.providerMetadata) {
+        coincoverBackupRoot = await verifyCoinCoverBackupRoot({
+          backupKeychain: backupRoot,
+          slot: multisigSlot,
+          enterpriseId: this.enterpriseId(),
+          safeId: this.id(),
+          attestationPublicKeys: Environments[this.bitgo.getEnv()].coinCoverAttestationPublicKeys ?? [],
+        });
+      }
     }
 
     const derived =
@@ -232,7 +295,28 @@ export class Safe implements ISafe {
       multisigType,
       keys,
     }).result();
-    return new Wallet(this.bitgo, coin, response);
+    const wallet = new Wallet(this.bitgo, coin, response);
+    if (coincoverBackupRoot !== undefined) {
+      const rootPub = coincoverBackupRoot.pub;
+      try {
+        // Wallet platform returns the keys as [userChild, backupChild, bitgoChild].
+        const [, backupChildId] = wallet.keyIds();
+        if (typeof backupChildId !== 'string' || backupChildId.length === 0) {
+          throw new Error('the minted wallet did not return its backup child key id');
+        }
+        const backupChild = await keychains.get({ id: backupChildId });
+        await assertCoinCoverBackupChild({
+          coinChain: coin.getChain(),
+          slot: multisigSlot,
+          rootPub,
+          childPub: backupChild.pub,
+          path,
+        });
+      } catch (e) {
+        throw new UnverifiedSafeWalletBackupError(wallet.id(), multisigSlot, e);
+      }
+    }
+    return wallet;
   }
 
   /**
