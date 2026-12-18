@@ -342,5 +342,51 @@ describe('bitgo:api unit tests', function () {
         status: 400,
       });
     });
+
+    it('should preserve ERC-3643 error context from a superagent-style response body', function () {
+      const originalError: any = new Error();
+      const body = {
+        error: 'ERC-3643 recipient is not verified',
+        requestId: 'req-id',
+        name: 'Invalid',
+        context: {
+          erc3643: {
+            version: 1,
+            category: 'chain_restriction',
+            reason: 'recipient_not_verified',
+            retryable: false,
+            token: 'hteth:erc3643',
+            chain: 'hteth',
+            sourceAddress: '0x1111111111111111111111111111111111111111',
+            recipientIndices: [1],
+          },
+        },
+      };
+      originalError.response = {
+        status: 400,
+        header: { 'request-id': 'req-id' },
+        body,
+      };
+
+      assert.throws(
+        () => handleResponseError(originalError),
+        (err: unknown) => {
+          const error = err as {
+            name?: string;
+            message?: string;
+            status?: number;
+            requestId?: string;
+            result?: typeof body;
+          };
+          assert.equal(error.name, 'ApiResponseError');
+          assert.equal(error.status, 400);
+          assert.equal(error.message, body.error);
+          assert.equal(error.requestId, 'req-id');
+          assert.strictEqual(error.result, body);
+          assert.deepStrictEqual(error.result?.context.erc3643, body.context.erc3643);
+          return true;
+        }
+      );
+    });
   });
 });
