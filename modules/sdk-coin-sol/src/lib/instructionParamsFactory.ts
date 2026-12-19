@@ -20,6 +20,7 @@ import {
   DelegateStakeParams,
   InitializeStakeParams,
   SplitStakeParams,
+  StakeAuthorizationLayout,
   StakeInstruction,
   StakeProgram,
   SystemInstruction,
@@ -43,6 +44,7 @@ import {
   MintTo,
   Nonce,
   PermissionlessThawIdempotent,
+  StakeAuthorizeType,
   StakingActivate,
   StakingAuthorize,
   StakingDeactivate,
@@ -661,15 +663,15 @@ function parseStakingActivateInstructions(
 }
 /**
  * Parses Solana instructions to create delegate tx
- * Only supports Nonce, StakingDelegate
+ * Only supports Nonce, compute budget, Memo, StakingDelegate
  *
  * @param {TransactionInstruction[]} instructions - an array of supported Solana instructions
  * @returns {InstructionParams[]} An array containing instruction params for staking delegate tx
  */
 function parseStakingDelegateInstructions(
   instructions: TransactionInstruction[]
-): Array<Nonce | StakingDelegate | SetComputeUnitLimit | SetPriorityFee> {
-  const instructionData: Array<Nonce | StakingDelegate | SetComputeUnitLimit | SetPriorityFee> = [];
+): Array<Nonce | StakingDelegate | SetComputeUnitLimit | SetPriorityFee | Memo> {
+  const instructionData: Array<Nonce | StakingDelegate | SetComputeUnitLimit | SetPriorityFee | Memo> = [];
   for (const instruction of instructions) {
     const type = getInstructionType(instruction);
     switch (type) {
@@ -690,6 +692,11 @@ function parseStakingDelegateInstructions(
         instructionData.push(parseComputeBudgetInstruction(instruction));
         break;
 
+      case ValidInstructionTypesEnum.Memo:
+        const memo: Memo = { type: InstructionBuilderTypes.Memo, params: { memo: instruction.data.toString() } };
+        instructionData.push(memo);
+        break;
+
       case ValidInstructionTypesEnum.StakingDelegate:
         const stakingDelegateParams = StakeInstruction.decodeDelegate(instruction);
         const stakingDelegate: StakingDelegate = {
@@ -702,6 +709,11 @@ function parseStakingDelegateInstructions(
         };
         instructionData.push(stakingDelegate);
         break;
+
+      // Transaction type detection only looks at the leading instruction, so anything else appended to a
+      // delegate tx (e.g. a transfer or stake withdraw) must be rejected rather than silently dropped.
+      default:
+        throw new NotSupported('Invalid staking delegate transaction, instruction type not supported: ' + type);
     }
   }
   return instructionData;
@@ -1334,6 +1346,35 @@ function parseAtaCloseInstructions(
 }
 
 /**
+ * Map Solana's numeric `stakeAuthorizationType` onto our discriminator.
+ *
+ * `StakeAuthorizationLayout` defines `Staker = 0` and `Withdrawer = 1`. Any other value is
+ * rejected rather than defaulted, so an unrecognised authority type can never be silently
+ * treated as a staker change (which would suppress the withdraw-authority validation).
+ */
+function toStakeAuthorizeType(index: number): StakeAuthorizeType {
+  if (index === StakeAuthorizationLayout.Withdrawer.index) {
+    return 'Withdrawer';
+  }
+  if (index === StakeAuthorizationLayout.Staker.index) {
+    return 'Staker';
+  }
+  throw new NotSupported(`Invalid transaction, unknown stake authorization type: ${index}`);
+}
+
+/**
+ * Decode the authority type of a raw `AuthorizeChecked` instruction.
+ *
+ * The raw path exists because web3.js cannot decode `AuthorizeChecked`, so the type is read
+ * straight from the instruction data: a little-endian u32 opcode (10) followed by a
+ * little-endian u32 `StakeAuthorize` discriminant.
+ */
+export function decodeRawAuthorizeType(instruction: TransactionInstruction): StakeAuthorizeType {
+  assert(instruction.data.length >= 8, 'Invalid authorize instruction data');
+  return toStakeAuthorizeType(instruction.data.readUInt32LE(4));
+}
+
+/**
  * Parses Solana instructions to authorized staking account params
  * Only supports Nonce, Authorize instructions
  *
@@ -1372,10 +1413,17 @@ function parseStakingAuthorizeInstructions(
             stakingAddress: authorize.stakePubkey.toString(),
             oldAuthorizeAddress: authorize.authorizedPubkey.toString(),
             newAuthorizeAddress: authorize.newAuthorizedPubkey.toString(),
+            // The custodian (lockup authority) account, not a withdraw authority — see iface.
             newWithdrawAddress: authorize.custodianPubkey?.toString() || '',
+            authorizeType: toStakeAuthorizeType(authorize.stakeAuthorizationType.index),
           },
         });
         break;
+
+      // Transaction type detection only looks at the leading instruction, so anything else appended to an
+      // authorize tx must be rejected rather than silently dropped.
+      default:
+        throw new NotSupported('Invalid staking authorize transaction, instruction type not supported: ' + type);
     }
   }
 
@@ -1391,7 +1439,9 @@ function parseStakingAuthorizeInstructions(
  */
 function parseStakingAuthorizeRawInstructions(instructions: TransactionInstruction[]): Array<Nonce | StakingAuthorize> {
   const instructionData: Array<Nonce | StakingAuthorize> = [];
-  assert(instructions.length === 2, 'Invalid number of instructions');
+  // validateRawMsgInstruction accepts a nonce advance followed by one or two authorize
+  // instructions (a Staker change, a Withdrawer change, or both).
+  assert(instructions.length === 2 || instructions.length === 3, 'Invalid number of instructions');
   const advanceNonceInstruction = SystemInstruction.decodeNonceAdvance(instructions[0]);
   const nonce: Nonce = {
     type: InstructionBuilderTypes.NonceAdvance,
@@ -1401,17 +1451,22 @@ function parseStakingAuthorizeRawInstructions(instructions: TransactionInstructi
     },
   };
   instructionData.push(nonce);
-  const authorize = instructions[1];
-  assert(authorize.keys.length === 5, 'Invalid number of keys in authorize instruction');
-  instructionData.push({
-    type: InstructionBuilderTypes.StakingAuthorize,
-    params: {
-      stakingAddress: authorize.keys[0].pubkey.toString(),
-      oldAuthorizeAddress: authorize.keys[2].pubkey.toString(),
-      newAuthorizeAddress: authorize.keys[3].pubkey.toString(),
-      custodianAddress: authorize.keys[4].pubkey.toString(),
-    },
-  });
+  for (const authorize of instructions.slice(1)) {
+    // AuthorizeChecked accounts: [0] stake, [1] clock sysvar, [2] current authority,
+    // [3] new authority, [4] lockup custodian. The custodian is optional in Solana, so require
+    // only the four mandatory accounts — matching the explain path, which accepts the same shape.
+    assert(authorize.keys.length >= 4, 'Invalid number of keys in authorize instruction');
+    instructionData.push({
+      type: InstructionBuilderTypes.StakingAuthorize,
+      params: {
+        stakingAddress: authorize.keys[0].pubkey.toString(),
+        oldAuthorizeAddress: authorize.keys[2].pubkey.toString(),
+        newAuthorizeAddress: authorize.keys[3].pubkey.toString(),
+        custodianAddress: authorize.keys[4]?.pubkey.toString(),
+        authorizeType: decodeRawAuthorizeType(authorize),
+      },
+    });
+  }
   return instructionData;
 }
 

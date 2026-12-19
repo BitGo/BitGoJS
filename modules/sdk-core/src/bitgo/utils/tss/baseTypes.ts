@@ -682,6 +682,16 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   clientOnboarder?: string;
   /** Optional ISO 8601 expiration timestamp (cantonParticipantOnboardingRequest intent). */
   expirationIso?: string;
+  /** SOL authorize intent: new withdraw authority public key. */
+  newWithdrawPublicKey?: string;
+  /** SOL authorize intent: target stake account address. */
+  stakeAccount?: string;
+  /** SOL delegate/deactivate/unstake intent: single target stake account address. */
+  stakingAddress?: string;
+  /** SOL delegate/deactivate intent: target stake account addresses (multi-stake). */
+  stakingAddresses?: string[];
+  /** SOL delegate intent: target validator vote account address. */
+  validatorAddress?: string;
 }
 
 export type TxRequestState =

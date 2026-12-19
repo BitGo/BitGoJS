@@ -121,7 +121,7 @@ describe('SOL verifyTransaction: sponsored fee payer and consolidation by txPara
       await basecoin
         .verifyTransaction({
           txPrebuild: { txBase64: tx.toBroadcastFormat() },
-          txParams: {},
+          txParams: { type: 'authorize', stakeAccount, newWithdrawPublicKey: root },
           wallet: walletOf(root, feeAddress),
         } as never)
         .should.be.rejectedWith(FEE_PAYER_ERROR);
@@ -139,7 +139,7 @@ describe('SOL verifyTransaction: sponsored fee payer and consolidation by txPara
       (
         await basecoin.verifyTransaction({
           txPrebuild: { txBase64: tx.toBroadcastFormat() },
-          txParams: {},
+          txParams: { type: 'authorize', stakeAccount, newWithdrawPublicKey: root },
           wallet: walletOf(root, feeAddress),
         } as never)
       ).should.equal(true);

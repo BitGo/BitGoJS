@@ -33,6 +33,7 @@ import {
   EDDSAMethods,
   EDDSAMethodTypes,
   Environments,
+  InvalidTransactionError,
   ErrorNoInputToRecover,
   ITokenEnablement,
   KeyPair,
@@ -50,6 +51,7 @@ import {
   MPCUnsignedTx,
   MultisigType,
   multisigTypes,
+  NoRecipientIntentSpec,
   OvcInput,
   OvcOutput,
   ParsedTransaction,
@@ -73,6 +75,7 @@ import {
   TssVerifyAddressOptions,
   validateSiwsMessage,
   verifyEddsaTssWalletAddress,
+  verifyNoRecipientIntent,
   deriveMPCWalletAddress,
   DeriveAddressOptions,
   DeriveAddressResult,
@@ -95,6 +98,8 @@ import {
   AtaRecoverNested,
   DurableNonceParams,
   ExtraAccountMeta,
+  StakingAuthorize,
+  StakingDelegate,
   StakingDeactivate,
   TransactionExplanation as SolLibTransactionExplanation,
   VersionedTransactionData,
@@ -1174,6 +1179,265 @@ export class Sol extends BaseCoin {
     return owner;
   }
 
+  /**
+   * Validate every Authorize instruction in a staking authorize transaction against the intent.
+   *
+   * Fails closed: missing intent fields (`newWithdrawPublicKey`, `stakeAccount`) or wallet root
+   * address abort verification. Every Authorize instruction is validated so a second instruction
+   * cannot re-authorize an unrelated stake account or hand staker authority to an attacker.
+   */
+  private verifyStakingAuthorizeInstructions(
+    transaction: Transaction,
+    txParams: TransactionParams,
+    walletRootAddress: string | undefined
+  ): void {
+    if (!txParams.newWithdrawPublicKey) {
+      throw new InvalidTransactionError(
+        'StakingAuthorize intent is missing newWithdrawPublicKey, cannot verify withdraw authority'
+      );
+    }
+    if (!txParams.stakeAccount) {
+      throw new InvalidTransactionError('StakingAuthorize intent is missing stakeAccount, cannot verify stake account');
+    }
+    if (!walletRootAddress) {
+      throw new InvalidTransactionError('StakingAuthorize verification requires the wallet root address');
+    }
+
+    const authorizeInstructions = transaction
+      .toJson()
+      .instructionsData.filter(
+        (instruction): instruction is StakingAuthorize => instruction.type === InstructionBuilderTypes.StakingAuthorize
+      )
+      .map((instruction) => instruction.params);
+
+    if (authorizeInstructions.length === 0) {
+      throw new InvalidTransactionError('StakingAuthorize transaction contains no authorize instructions');
+    }
+
+    let withdrawerChanges = 0;
+    for (const params of authorizeInstructions) {
+      if (params.stakingAddress !== txParams.stakeAccount) {
+        throw new InvalidTransactionError(
+          `StakingAuthorize stakingAddress does not match intended stakeAccount: expected ${txParams.stakeAccount} but got ${params.stakingAddress}`
+        );
+      }
+      if (params.oldAuthorizeAddress !== walletRootAddress) {
+        throw new InvalidTransactionError(
+          `StakingAuthorize oldAuthorizeAddress does not match wallet root address: expected ${walletRootAddress} but got ${params.oldAuthorizeAddress}`
+        );
+      }
+      if (params.newAuthorizeAddress !== txParams.newWithdrawPublicKey) {
+        throw new InvalidTransactionError(
+          `StakingAuthorize newAuthorizeAddress does not match intended newWithdrawPublicKey: expected ${
+            txParams.newWithdrawPublicKey
+          } but got ${params.newAuthorizeAddress} (${params.authorizeType ?? 'unknown'} authority)`
+        );
+      }
+      if (params.authorizeType === 'Withdrawer') {
+        withdrawerChanges++;
+      }
+    }
+
+    if (withdrawerChanges === 0) {
+      throw new InvalidTransactionError(
+        'StakingAuthorize transaction does not transfer the withdraw authority: <no withdraw authority change>'
+      );
+    }
+  }
+
+  /**
+   * Collect expected stake account addresses from `txParams.stakingAddress` / `txParams.stakingAddresses`.
+   */
+  private collectExpectedStakeAccounts(txParams: TransactionParams): Set<string> {
+    const expected = new Set<string>();
+    if (typeof txParams.stakingAddress === 'string' && txParams.stakingAddress !== '') {
+      expected.add(txParams.stakingAddress);
+    }
+    if (Array.isArray(txParams.stakingAddresses)) {
+      for (const addr of txParams.stakingAddresses) {
+        if (typeof addr === 'string' && addr !== '') {
+          expected.add(addr);
+        }
+      }
+    }
+    return expected;
+  }
+
+  /**
+   * Validate every StakingDelegate instruction against the declared `delegate` intent.
+   *
+   * Fails closed on missing `validatorAddress`, `stakingAddress`/`stakingAddresses`, or wallet root.
+   */
+  private verifyStakingDelegateInstructions(
+    transaction: Transaction,
+    txParams: TransactionParams,
+    walletRootAddress: string | undefined
+  ): void {
+    if (!txParams.validatorAddress) {
+      throw new InvalidTransactionError('StakingDelegate intent is missing validatorAddress, cannot verify validator');
+    }
+    const expectedStakeAccounts = this.collectExpectedStakeAccounts(txParams);
+    if (expectedStakeAccounts.size === 0) {
+      throw new InvalidTransactionError(
+        'StakingDelegate intent is missing stakingAddress or stakingAddresses, cannot verify stake account'
+      );
+    }
+    if (!walletRootAddress) {
+      throw new InvalidTransactionError('StakingDelegate verification requires the wallet root address');
+    }
+
+    const delegateInstructions = transaction
+      .toJson()
+      .instructionsData.filter(
+        (instruction): instruction is StakingDelegate => instruction.type === InstructionBuilderTypes.StakingDelegate
+      )
+      .map((instruction) => instruction.params);
+
+    if (delegateInstructions.length === 0) {
+      throw new InvalidTransactionError('StakingDelegate transaction contains no delegate instructions');
+    }
+
+    const seenStakeAccounts = new Set<string>();
+    for (const params of delegateInstructions) {
+      if (params.validator !== txParams.validatorAddress) {
+        throw new InvalidTransactionError(
+          `StakingDelegate validator does not match intended validatorAddress: expected ${txParams.validatorAddress} but got ${params.validator}`
+        );
+      }
+      if (!expectedStakeAccounts.has(params.stakingAddress)) {
+        throw new InvalidTransactionError(
+          `StakingDelegate stakingAddress ${params.stakingAddress} is not in intended stake accounts`
+        );
+      }
+      if (params.fromAddress !== walletRootAddress) {
+        throw new InvalidTransactionError(
+          `StakingDelegate authority does not match wallet root address: expected ${walletRootAddress} but got ${params.fromAddress}`
+        );
+      }
+      seenStakeAccounts.add(params.stakingAddress);
+    }
+
+    if (seenStakeAccounts.size !== expectedStakeAccounts.size) {
+      throw new InvalidTransactionError(
+        `StakingDelegate transaction covers ${seenStakeAccounts.size} stake account(s), expected ${expectedStakeAccounts.size}`
+      );
+    }
+  }
+
+  /**
+   * Validate every StakingDeactivate instruction against the declared `deactivate` intent.
+   *
+   * Fails closed on missing `stakingAddress`/`stakingAddresses` or wallet root, and rejects
+   * unexpected outputs (e.g. an appended transfer).
+   */
+  private verifyStakingDeactivateInstructions(
+    transaction: Transaction,
+    explainedTx: SolLibTransactionExplanation,
+    txParams: TransactionParams,
+    walletRootAddress: string | undefined
+  ): void {
+    const expectedStakeAccounts = this.collectExpectedStakeAccounts(txParams);
+    if (expectedStakeAccounts.size === 0) {
+      throw new InvalidTransactionError(
+        'StakingDeactivate intent is missing stakingAddress or stakingAddresses, cannot verify stake account'
+      );
+    }
+    if (!walletRootAddress) {
+      throw new InvalidTransactionError('StakingDeactivate verification requires the wallet root address');
+    }
+    if (!this.stakingOutputsAreExpected(transaction, explainedTx.outputs)) {
+      throw new InvalidTransactionError('StakingDeactivate transaction contains unexpected outputs');
+    }
+
+    const deactivateInstructions = transaction
+      .toJson()
+      .instructionsData.filter(
+        (instruction): instruction is StakingDeactivate =>
+          instruction.type === InstructionBuilderTypes.StakingDeactivate
+      )
+      .map((instruction) => instruction.params);
+
+    if (deactivateInstructions.length === 0) {
+      throw new InvalidTransactionError('StakingDeactivate transaction contains no deactivate instructions');
+    }
+
+    const seenStakeAccounts = new Set<string>();
+    for (const params of deactivateInstructions) {
+      if (!expectedStakeAccounts.has(params.stakingAddress)) {
+        throw new InvalidTransactionError(
+          `StakingDeactivate stakingAddress ${params.stakingAddress} is not in intended stake accounts`
+        );
+      }
+      if (params.fromAddress !== walletRootAddress) {
+        throw new InvalidTransactionError(
+          `StakingDeactivate authority does not match wallet root address: expected ${walletRootAddress} but got ${params.fromAddress}`
+        );
+      }
+      seenStakeAccounts.add(params.stakingAddress);
+    }
+
+    if (seenStakeAccounts.size !== expectedStakeAccounts.size) {
+      throw new InvalidTransactionError(
+        `StakingDeactivate transaction covers ${seenStakeAccounts.size} stake account(s), expected ${expectedStakeAccounts.size}`
+      );
+    }
+  }
+
+  private extractNoRecipientVerifyContext(context: unknown): {
+    explainedTx: SolLibTransactionExplanation;
+    transaction: Transaction;
+    walletRootAddress: string | undefined;
+  } {
+    if (
+      typeof context !== 'object' ||
+      context === null ||
+      !('transaction' in context) ||
+      !('explainedTx' in context) ||
+      !(context.transaction instanceof Transaction)
+    ) {
+      throw new InvalidTransactionError('Missing decoded SOL transaction context for no-recipient intent validation');
+    }
+    const walletRootAddress =
+      'walletRootAddress' in context && typeof context.walletRootAddress === 'string'
+        ? context.walletRootAddress
+        : undefined;
+    return {
+      explainedTx: context.explainedTx as SolLibTransactionExplanation,
+      transaction: context.transaction,
+      walletRootAddress,
+    };
+  }
+
+  /** @inheritDoc */
+  getNoRecipientIntentValidators(): Record<string, NoRecipientIntentSpec> {
+    return {
+      authorize: {
+        expectedDecodedTypes: [
+          TransactionType[TransactionType.StakingAuthorize],
+          TransactionType[TransactionType.StakingAuthorizeRaw],
+        ],
+        verifyIntentFields: (context, txParams) => {
+          const { transaction, walletRootAddress } = this.extractNoRecipientVerifyContext(context);
+          this.verifyStakingAuthorizeInstructions(transaction, txParams, walletRootAddress);
+        },
+      },
+      delegate: {
+        expectedDecodedTypes: [TransactionType[TransactionType.StakingDelegate]],
+        verifyIntentFields: (context, txParams) => {
+          const { transaction, walletRootAddress } = this.extractNoRecipientVerifyContext(context);
+          this.verifyStakingDelegateInstructions(transaction, txParams, walletRootAddress);
+        },
+      },
+      deactivate: {
+        expectedDecodedTypes: [TransactionType[TransactionType.StakingDeactivate]],
+        verifyIntentFields: (context, txParams) => {
+          const { explainedTx, transaction, walletRootAddress } = this.extractNoRecipientVerifyContext(context);
+          this.verifyStakingDeactivateInstructions(transaction, explainedTx, txParams, walletRootAddress);
+        },
+      },
+    };
+  }
+
   async verifyTransaction(params: SolVerifyTransactionOptions): Promise<boolean> {
     // asset name to transfer amount map
     const totalAmount: Record<string, BigNumber> = {};
@@ -1307,6 +1571,23 @@ export class Sol extends BaseCoin {
       if (txParams.recipients !== undefined) {
         this.verifyCloseAtaRecipientsMatchCloseInstructions(transaction, txParams.recipients);
       }
+    }
+
+    const noRecipientValidators = this.getNoRecipientIntentValidators();
+    const hasRegisteredNoRecipientValidator =
+      typeof txParams.type === 'string' && Object.prototype.hasOwnProperty.call(noRecipientValidators, txParams.type);
+    const requiresNoRecipientValidator =
+      hasRegisteredNoRecipientValidator ||
+      transaction.type === TransactionType.StakingAuthorize ||
+      transaction.type === TransactionType.StakingAuthorizeRaw ||
+      transaction.type === TransactionType.StakingDelegate;
+    if (requiresNoRecipientValidator) {
+      verifyNoRecipientIntent(
+        noRecipientValidators,
+        txParams,
+        { explainedTx, transaction, walletRootAddress },
+        TransactionType[transaction.type]
+      );
     }
 
     // Confidential-transfer (CT) token enablement is verified as its own case so the rules of every other intent and
