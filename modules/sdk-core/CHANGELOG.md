@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.17.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.16.0...%40bitgo%2Fsdk-core%4040.17.0) (2026-12-18)
+
+### Features
+
+* **sdk-core:** add ERC-3643 wallet token status methods (CECHO-2832) ([587bcf0](https://github.com/BitGo/BitGoJS/commit/587bcf0e6b1652c0cb32cf93d84dcadd1aa172b7))
+
+
 # [40.16.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.15.0...%40bitgo%2Fsdk-core%4040.16.0) (2026-12-17)
 
 ### Bug Fixes

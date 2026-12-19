@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.3.23](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-polyx%402.3.22...%40bitgo%2Fsdk-coin-polyx%402.3.23) (2026-12-18)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-polyx
+
+
+
+
+
 ## [2.3.22](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-polyx%402.3.21...%40bitgo%2Fsdk-coin-polyx%402.3.22) (2026-12-17)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-polyx
