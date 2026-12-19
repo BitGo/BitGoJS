@@ -186,6 +186,29 @@ describe('recipientUtils', function () {
       assert.strictEqual(result.recipients?.[0].address, '0xabc');
     });
 
+    describe('token enablement type normalization', function () {
+      const enableIntent = {
+        intentType: 'enableToken',
+        recipients: [{ address: { address: 'someAddress' }, amount: { value: '0', symbol: 'tnear:usdc' } }],
+      } as unknown as PopulatedIntent;
+
+      it('maps the persisted enableToken intentType to the enabletoken txParams type', function () {
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent: enableIntent }), undefined);
+        assert.strictEqual(result.type, 'enabletoken');
+      });
+
+      it('keeps an explicit txParams.type unchanged', function () {
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent: enableIntent }), { type: 'enabletoken' });
+        assert.strictEqual(result.type, 'enabletoken');
+      });
+
+      it('does not map other intent types', function () {
+        const intent = { intentType: 'payment', recipients: enableIntent.recipients } as unknown as PopulatedIntent;
+        const result = resolveEffectiveTxParams(makeTxRequest({ intent }), undefined);
+        assert.strictEqual(result.type, 'payment');
+      });
+    });
+
     describe('split count propagation (Canton fanout)', function () {
       const splitIntent = {
         intentType: 'payment',
