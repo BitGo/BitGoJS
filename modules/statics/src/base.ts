@@ -335,6 +335,12 @@ export enum CoinFeature {
    * This coin supports custody in BitGo India entities
    */
   CUSTODY_BITGO_INDIA = 'custody-bitgo-india',
+  /**
+   * This coin is not offered under BitGo India entities. Unlike the CUSTODY_BITGO_* features, which allow custody in a
+   * jurisdiction, this is a deny marker: services reject wallet creation (all wallet types), address creation and
+   * listing of the coin for BitGo India enterprises.
+   */
+  RESTRICTED_BITGO_INDIA = 'restricted-bitgo-india',
   /*
    * This coin has transactions that expire after a certain amount of time.
    */

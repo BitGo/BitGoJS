@@ -115,6 +115,7 @@ import {
   EVM_TOKEN_FEATURES_TRUST_ONLY,
   FLR_FEATURES,
   GENERIC_TOKEN_FEATURES,
+  GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA,
   HBAR_FEATURES,
   HYPERLIQUID_FEATURES,
   ICP_FEATURES,
@@ -6753,14 +6754,14 @@ export const allCoinsAndTokens = [
     'erc721:token',
     'Generic ETH ERC721',
     '0xerc721:token',
-    GENERIC_TOKEN_FEATURES
+    GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA
   ),
   erc1155(
     'c1f23de0-a0d1-47fd-97da-c5e4df96d2e8',
     'erc1155:token',
     'Generic ETH ERC1155',
     '0xerc1155:token',
-    GENERIC_TOKEN_FEATURES
+    GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA
   ),
   nonstandardToken(
     'a24443ec-12a7-4046-9c5d-5a4dccf9d0a5',
@@ -6774,14 +6775,14 @@ export const allCoinsAndTokens = [
     'terc721:token',
     'Generic ETH ERC721',
     '0xterc721:token',
-    GENERIC_TOKEN_FEATURES
+    GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA
   ),
   terc1155(
     'ff757312-8ad1-442a-b5b9-edcba2849727',
     'terc1155:token',
     'Generic ETH ERC1155',
     '0xterc1155:token',
-    GENERIC_TOKEN_FEATURES
+    GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA
   ),
   nonstandardToken(
     'a3399087-9d39-49cb-9fc3-11b49fb10f48',
@@ -7177,7 +7178,7 @@ export const allCoinsAndTokens = [
     'erc1155:polygontoken',
     'Generic Polygon ERC1155',
     '0xerc1155:polygontoken',
-    GENERIC_TOKEN_FEATURES,
+    GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA,
     '',
     '',
     Networks.main.polygon,

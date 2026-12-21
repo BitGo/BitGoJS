@@ -1554,6 +1554,48 @@ describe('ZEC RedPallas otherSupportedKeyCurves (shielded pool DKG)', () => {
     });
   });
 
+  describe('RESTRICTED_BITGO_INDIA', () => {
+    // Coins not offered under BitGo India (CECHO-2954 / CECHO-3239), including OFC variants that inherit the feature.
+    const restrictedCoins = [
+      'zec',
+      'tzec',
+      'dash',
+      'tdash',
+      'token',
+      'sol:gobucks',
+      'erc721:token',
+      'erc1155:token',
+      'erc1155:polygontoken',
+      'terc721:token',
+      'terc1155:token',
+      'ofcusd',
+      'ofczec',
+      'ofcdash',
+      'ofctzec',
+      'ofctdash',
+      'ofctoken',
+      'ofcsol:gobucks',
+    ];
+
+    it('should mark the restricted coins with the BitGo India restriction', () => {
+      restrictedCoins.forEach((coinName) => {
+        coins.get(coinName).features.includes(CoinFeature.RESTRICTED_BITGO_INDIA).should.eql(true, coinName);
+      });
+    });
+
+    it('should not carry the BitGo India custody feature on any restricted coin', () => {
+      restrictedCoins.forEach((coinName) => {
+        coins.get(coinName).features.includes(CoinFeature.CUSTODY_BITGO_INDIA).should.eql(false, coinName);
+      });
+    });
+
+    it('should not mark unrelated coins, including other generic tokens and out-of-scope India coins', () => {
+      ['btc', 'eth', 'sol', 'sol:usdc', 'usdc', 'nonstandard:token', 'bsc:token', 'ofctusd'].forEach((coinName) => {
+        coins.get(coinName).features.includes(CoinFeature.RESTRICTED_BITGO_INDIA).should.eql(false, coinName);
+      });
+    });
+  });
+
   it('coins without an explicit otherSupportedKeyCurves should leave it undefined', () => {
     const btc = coins.get('btc');
     (btc.otherSupportedKeyCurves === undefined).should.be.true();
