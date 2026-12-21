@@ -227,6 +227,7 @@ import {
   Tzeta,
   Tzketh,
   Vet,
+  Vfx,
   Wemix,
   World,
   WorldToken,
@@ -401,6 +402,7 @@ export function registerCoinConstructors(coinFactory: CoinFactory, coinMap: Coin
   coinFactory.register('tton', Tton.createInstance);
   coinFactory.register('ttrx', Ttrx.createInstance);
   coinFactory.register('tvet', Tvet.createInstance);
+  coinFactory.register('tvfx', Vfx.createInstance);
   coinFactory.register('txdc', Txdc.createInstance);
   coinFactory.register('txlm', Txlm.createInstance);
   coinFactory.register('txrp', Txrp.createInstance);
@@ -411,6 +413,7 @@ export function registerCoinConstructors(coinFactory: CoinFactory, coinMap: Coin
   coinFactory.register('twemix', Twemix.createInstance);
   coinFactory.register('tworld', Tworld.createInstance);
   coinFactory.register('vet', Vet.createInstance);
+  coinFactory.register('vfx', Vfx.createInstance);
   coinFactory.register('xdc', Xdc.createInstance);
   coinFactory.register('xlm', Xlm.createInstance);
   coinFactory.register('xrp', Xrp.createInstance);
@@ -994,6 +997,8 @@ export function getCoinConstructor(coinName: string): CoinConstructor | undefine
       return Ttrx.createInstance;
     case 'tvet':
       return Tvet.createInstance;
+    case 'tvfx':
+      return Vfx.createInstance;
     case 'txdc':
       return Txdc.createInstance;
     case 'txlm':
@@ -1014,6 +1019,8 @@ export function getCoinConstructor(coinName: string): CoinConstructor | undefine
       return Tworld.createInstance;
     case 'vet':
       return Vet.createInstance;
+    case 'vfx':
+      return Vfx.createInstance;
     case 'xdc':
       return Xdc.createInstance;
     case 'xlm':

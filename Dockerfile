@@ -127,6 +127,7 @@ COPY --from=builder /tmp/bitgo/modules/sdk-coin-tia /var/modules/sdk-coin-tia/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-ton /var/modules/sdk-coin-ton/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-trx /var/modules/sdk-coin-trx/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-vet /var/modules/sdk-coin-vet/
+COPY --from=builder /tmp/bitgo/modules/sdk-coin-vfx /var/modules/sdk-coin-vfx/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-wemix /var/modules/sdk-coin-wemix/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-world /var/modules/sdk-coin-world/
 COPY --from=builder /tmp/bitgo/modules/sdk-coin-xdc /var/modules/sdk-coin-xdc/
@@ -233,6 +234,7 @@ cd /var/modules/sdk-coin-tia && yarn link && \
 cd /var/modules/sdk-coin-ton && yarn link && \
 cd /var/modules/sdk-coin-trx && yarn link && \
 cd /var/modules/sdk-coin-vet && yarn link && \
+cd /var/modules/sdk-coin-vfx && yarn link && \
 cd /var/modules/sdk-coin-wemix && yarn link && \
 cd /var/modules/sdk-coin-world && yarn link && \
 cd /var/modules/sdk-coin-xdc && yarn link && \
@@ -342,6 +344,7 @@ RUN cd /var/bitgo-express && \
     yarn link @bitgo/sdk-coin-ton && \
     yarn link @bitgo/sdk-coin-trx && \
     yarn link @bitgo/sdk-coin-vet && \
+    yarn link @bitgo/sdk-coin-vfx && \
     yarn link @bitgo/sdk-coin-wemix && \
     yarn link @bitgo/sdk-coin-world && \
     yarn link @bitgo/sdk-coin-xdc && \
