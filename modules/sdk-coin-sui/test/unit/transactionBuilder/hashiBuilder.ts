@@ -391,13 +391,15 @@ describe('Sui Hashi Builder', () => {
       args[2].should.deepEqual({ kind: 'NestedResult', index: 0, resultIndex: 0 });
     });
 
-    it('should explain a redeem and report the Bitcoin address of the destination', async function () {
+    it('should explain a redeem with the Bitcoin destination and report the hBTC as moving to Hashi', async function () {
       const { raw } = await assertRoundTrip(redeemBuilder().inputObjects(coinCoin));
       const rebuilt = (await factory.from(raw).build()) as HashiTransaction;
 
       rebuilt.explainTransaction().outputs.should.deepEqual([{ address: P2WPKH, amount: '5000' }]);
       rebuilt.inputs.should.deepEqual([{ address: testData.sender.address, value: '5000', coin: 'tsui:hbtc' }]);
-      rebuilt.outputs.should.deepEqual([{ address: P2WPKH, value: '5000', coin: 'tsui:hbtc' }]);
+      rebuilt.outputs.should.deepEqual([
+        { address: HASHI_TESTNET_CONFIG.hashiObject.objectId, value: '5000', coin: 'tsui:hbtc' },
+      ]);
     });
 
     it('should reject missing or invalid redeem params', function () {
@@ -840,13 +842,15 @@ describe('Sui Hashi Builder', () => {
       }
     });
 
-    it('should report the mainnet Bitcoin address and hBTC coin of a redeem', async function () {
+    it('should explain the mainnet Bitcoin destination and report the hBTC as moving to Hashi', async function () {
       const { raw } = await roundTrip(mainnetRedeemBuilder());
       const rebuilt = (await mainnetFactory.from(raw).build()) as HashiTransaction;
 
       rebuilt.explainTransaction().outputs.should.deepEqual([{ address: MAINNET_P2WPKH, amount: '5000' }]);
       rebuilt.inputs.should.deepEqual([{ address: testData.sender.address, value: '5000', coin: 'sui:hbtc' }]);
-      rebuilt.outputs.should.deepEqual([{ address: MAINNET_P2WPKH, value: '5000', coin: 'sui:hbtc' }]);
+      rebuilt.outputs.should.deepEqual([
+        { address: HASHI_MAINNET_CONFIG.hashiObject.objectId, value: '5000', coin: 'sui:hbtc' },
+      ]);
     });
 
     it('should reject a redeem to a testnet Bitcoin address', function () {
