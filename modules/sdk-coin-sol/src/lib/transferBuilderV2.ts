@@ -30,6 +30,12 @@ export interface SendParams {
   tokenAddress?: string;
   programId?: string;
   decimalPlaces?: number;
+  /**
+   * SPL token account to debit. Defaults to the canonical associated token
+   * account derived from (mint, sender) when omitted. Set this when the funds
+   * live in a non-canonical token account.
+   */
+  sourceTokenAccountAddress?: string;
 }
 
 const UNSIGNED_BIGINT_MAX = BigInt('18446744073709551615');
@@ -98,6 +104,7 @@ export class TransferBuilderV2 extends TransactionBuilder {
           address: transferInstruction.params.toAddress,
           amount: transferInstruction.params.amount,
           tokenName: transferInstruction.params.tokenName,
+          sourceTokenAccountAddress: transferInstruction.params.sourceAddress,
         });
       } else if (instruction.type === InstructionBuilderTypes.CreateAssociatedTokenAccount) {
         const ataInitInstruction: AtaInit = instruction;
@@ -128,6 +135,9 @@ export class TransferBuilderV2 extends TransactionBuilder {
    */
   send(sendParams: SendParams): this {
     validateAddress(sendParams.address, 'address');
+    if (sendParams.sourceTokenAccountAddress) {
+      validateAddress(sendParams.sourceTokenAccountAddress, 'sourceTokenAccountAddress');
+    }
     if (!sendParams.amount || !isValidAmount(sendParams.amount)) {
       throw new BuildTransactionError('Invalid or missing amount, got: ' + sendParams.amount);
     }
@@ -194,7 +204,9 @@ export class TransferBuilderV2 extends TransactionBuilder {
             throw new Error(`Could not determine token information for ${sendParams.tokenName}`);
           }
 
-          const sourceAddress = await getAssociatedTokenAccountAddress(tokenAddress, this._sender, false, programId);
+          const sourceAddress =
+            sendParams.sourceTokenAccountAddress ??
+            (await getAssociatedTokenAccountAddress(tokenAddress, this._sender, false, programId));
           return {
             type: InstructionBuilderTypes.TokenTransfer,
             params: {
