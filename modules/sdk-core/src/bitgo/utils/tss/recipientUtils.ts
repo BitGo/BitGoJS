@@ -392,6 +392,16 @@ export function resolveEffectiveTxParams(
     effectiveTxParams.tokenName = intent.tokenName;
   }
 
+  if (
+    !effectiveTxParams.rawTx &&
+    effectiveTxParams.type === 'customTx' &&
+    intent?.intentType === 'customTx' &&
+    typeof intent.rawTx === 'string' &&
+    intent.rawTx !== ''
+  ) {
+    effectiveTxParams.rawTx = intent.rawTx;
+  }
+
   // Propagate the persisted tx-level memo from the intent. Signing paths that carry no txParams
   // (pendingApproval.approve() -> recreateTxRequest() -> signTxRequest()) would otherwise reach
   // the coin verifier with a memo-less txParams while the prebuilt transaction carries the memo

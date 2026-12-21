@@ -176,6 +176,8 @@ export const BuildParams = t.exact(
       solVersionedTransactionData: t.unknown,
       // Aptos custom transaction parameters for smart contract calls
       aptosCustomTransactionParams: t.unknown,
+      // Base64-encoded serialized transaction for Sui customTx intent
+      rawTx: t.unknown,
       isTestTransaction: t.unknown,
       feeToken: t.unknown,
       // Bridging parameters for cross-chain operations (e.g., BTC to sBTC)

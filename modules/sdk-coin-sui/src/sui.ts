@@ -46,13 +46,17 @@ import BigNumber from 'bignumber.js';
 import {
   KeyPair as SuiKeyPair,
   TokenTransferTransaction,
+  Transaction,
   TransactionBuilder,
   TransactionBuilderFactory,
   TransferTransaction,
 } from './lib';
+import { assertEqualTransactionBlocks } from './lib/compareTransactionBlocks';
+import { referencesGasCoin, withdrawsFromNonSender } from './lib/customTransactionBuilder';
 import utils from './lib/utils';
 import * as _ from 'lodash';
 import { SuiBalanceInfo, SuiObjectInfo, SuiTransactionType } from './lib/iface';
+import { CallArg } from './lib/mystenlab/types';
 import { ValidDuringExpiration } from './lib/mystenlab/types/sui-bcs';
 import {
   DEFAULT_GAS_OVERHEAD,
@@ -161,6 +165,10 @@ export class Sui extends BaseCoin {
       throw new Error('missing required tx prebuild property txHex');
     }
 
+    if (txParams.type === 'customTx' || txParams.rawTx !== undefined) {
+      this.verifyCustomTransaction(txParams.rawTx, rawTx);
+    }
+
     const explainedTx = await this.explainTransaction({ txHex: rawTx });
 
     if (txParams.recipients && txParams.recipients.length > 0) {
@@ -197,6 +205,46 @@ export class Sui extends BaseCoin {
     }
 
     return true;
+  }
+
+  /** Checks that the prebuilt customTx runs the caller's rawTx and only fills in gas within bounds */
+  private verifyCustomTransaction(expectedRawTx: string | undefined, prebuiltTxHex: string): void {
+    if (typeof expectedRawTx !== 'string' || expectedRawTx === '') {
+      throw new Error('rawTx is required to verify customTx transaction');
+    }
+    const expected = Transaction.deserializeSuiTransaction(expectedRawTx);
+    const prebuilt = Transaction.deserializeSuiTransaction(Buffer.from(prebuiltTxHex, 'hex').toString('base64'));
+
+    if (prebuilt.sender !== expected.sender) {
+      throw new Error('Custom transaction sender does not match expected rawTx sender');
+    }
+    assertEqualTransactionBlocks(prebuilt.tx, expected.tx);
+    if (expected.expiration !== undefined && !_.isEqual(prebuilt.expiration, expected.expiration)) {
+      throw new Error('Custom transaction expiration does not match expected rawTx expiration');
+    }
+
+    // GasCoin spends the gas payment coins, and a non-sender withdrawal spends the gas owner's balance
+    const usesGasCoin = referencesGasCoin(expected.tx.transactions);
+    // deserializeSuiTransaction returns unwrapped CallArg inputs
+    const spendsGasOwnerFunds = usesGasCoin || withdrawsFromNonSender(expected.tx.inputs as CallArg[]);
+    if (spendsGasOwnerFunds && prebuilt.gasData.owner !== expected.gasData.owner) {
+      throw new Error('Custom transaction gas owner does not match expected rawTx gas owner');
+    }
+    if (usesGasCoin && expected.gasData.payment.length === 0) {
+      throw new Error('Custom transaction referencing GasCoin must specify explicit gas payment');
+    }
+    if (usesGasCoin && !_.isEqual(prebuilt.gasData.payment, expected.gasData.payment)) {
+      throw new Error('Custom transaction gas payment does not match expected rawTx gas payment');
+    }
+
+    const maxBudget = Math.max(expected.gasData.budget, MAX_GAS_BUDGET);
+    if (prebuilt.gasData.budget > maxBudget) {
+      throw new Error(`Custom transaction gas budget ${prebuilt.gasData.budget} exceeds allowed ${maxBudget}`);
+    }
+    const maxPrice = Math.max(expected.gasData.price, DEFAULT_GAS_PRICE);
+    if (prebuilt.gasData.price > maxPrice) {
+      throw new Error(`Custom transaction gas price ${prebuilt.gasData.price} exceeds allowed ${maxPrice}`);
+    }
   }
 
   async isWalletAddress(params: TssVerifyAddressOptions): Promise<boolean> {
@@ -956,6 +1004,9 @@ export class Sui extends BaseCoin {
   setCoinSpecificFieldsInIntent(intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions): void {
     intent.unspents = params.unspents;
     intent.fundsInAddressBalance = params.fundsInAddressBalance;
+    if (params.intentType === 'customTx' && params.rawTx) {
+      intent.rawTx = params.rawTx;
+    }
   }
 
   /** inherited doc */

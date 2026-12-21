@@ -14,7 +14,7 @@ import assert from 'assert';
 import utils from './utils';
 import { CallArg, normalizeSuiAddress } from './mystenlab/types';
 
-function referencesGasCoin(value: unknown): boolean {
+export function referencesGasCoin(value: unknown): boolean {
   if (Array.isArray(value)) {
     return value.some(referencesGasCoin);
   }
@@ -28,7 +28,7 @@ function referencesGasCoin(value: unknown): boolean {
 }
 
 // Any withdrawal that is not from the Sender is treated as drawing on the gas owner, the safe default
-function withdrawsFromNonSender(inputs: CallArg[]): boolean {
+export function withdrawsFromNonSender(inputs: CallArg[]): boolean {
   return inputs.some((input) => 'BalanceWithdrawal' in input && !('Sender' in input.BalanceWithdrawal.withdrawFrom));
 }
 

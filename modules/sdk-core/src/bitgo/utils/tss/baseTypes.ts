@@ -479,6 +479,10 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
     functionArguments?: any[];
     abi?: any;
   };
+  /**
+   * Base64-encoded serialized transaction for Sui customTx intent.
+   */
+  rawTx?: string;
   txRequestId?: string;
   isTestTransaction?: boolean;
   isWalletConnectTx?: boolean;
@@ -644,6 +648,10 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
    * Custom Aptos transaction for use with the customTx intent type.
    */
   aptosCustomTransactionParams?: aptosCustomTransactionParams;
+  /**
+   * Base64-encoded serialized transaction for Sui customTx intent.
+   */
+  rawTx?: string;
   txRequestId?: string;
   isTestTransaction?: boolean;
   isWalletConnectTx?: boolean;

@@ -3,8 +3,10 @@ import nacl from 'tweetnacl';
 
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { BitGoAPI, encrypt } from '@bitgo/sdk-api';
-import { Sui, SuiToken, TokenTransferTransaction, TransferTransaction, Tsui } from '../../src';
+import { CustomTransaction, Sui, SuiToken, TokenTransferTransaction, TransferTransaction, Tsui } from '../../src';
 import * as testData from '../resources/sui';
+import { testnetHashiObjectFields } from '../resources/hashiObject';
+import { MAX_GAS_BUDGET } from '../../src/lib/constants';
 import _ from 'lodash';
 import sinon from 'sinon';
 import BigNumber from 'bignumber.js';
@@ -22,6 +24,9 @@ import {
   MPCSweepTxs,
   MPCRecoveryOptions,
   MPCTxs,
+  PopulatedIntent,
+  PrebuildTransactionWithIntentOptions,
+  RequestTracer,
   RecoveryProviderError,
   resolveEffectiveTxParams,
   signRecoveryEddsaMPCv2,
@@ -3332,6 +3337,308 @@ describe('SUI:', function () {
       await basecoin
         .createBroadcastableSweepTransaction(buildParams({}))
         .should.be.rejectedWith('Missing signature(s)');
+    });
+  });
+
+  describe('setCoinSpecificFieldsInIntent:', () => {
+    it('sets rawTx on the intent for customTx', function () {
+      const intent: PopulatedIntent = { intentType: 'customTx' };
+      const params: PrebuildTransactionWithIntentOptions = {
+        reqId: new RequestTracer(),
+        intentType: 'customTx',
+        rawTx: 'AAACAAgBAQ==',
+      };
+      basecoin.setCoinSpecificFieldsInIntent(intent, params);
+
+      should.equal(intent.rawTx, 'AAACAAgBAQ==');
+    });
+
+    it('does not set rawTx on non-customTx intents', function () {
+      const intent: PopulatedIntent = { intentType: 'payment' };
+      const params: PrebuildTransactionWithIntentOptions = {
+        reqId: new RequestTracer(),
+        intentType: 'payment',
+        rawTx: 'AAACAAgBAQ==',
+      };
+      basecoin.setCoinSpecificFieldsInIntent(intent, params);
+
+      should.not.exist(intent.rawTx);
+    });
+  });
+
+  describe('verifyTransaction customTx rawTx:', () => {
+    const buildHashiMintRawTx = async (opts: {
+      sender?: string;
+      gasOwner?: string;
+      payment?: Array<{ objectId: string; version: string | number; digest: string }>;
+      budget?: number;
+      price?: number;
+      expiration?: { Epoch: number };
+    }): Promise<string> => {
+      const sender = opts.sender ?? testData.sender.address;
+      const builder = getBuilderFactory('tsui')
+        .getHashiBuilder()
+        .hashiObject(testnetHashiObjectFields)
+        .mint({
+          btcTxid: '11'.repeat(32),
+          vout: 0,
+          amountSats: '100000000',
+          recipient: testData.recipients[0].address,
+        })
+        .sender(sender)
+        .gasData({
+          payment: opts.payment ?? [],
+          owner: opts.gasOwner ?? sender,
+          price: opts.price ?? 1000,
+          budget: opts.budget ?? 1_000_000,
+        });
+      if (opts.expiration) {
+        builder.expiration(opts.expiration);
+      }
+      return (await builder.build()).toBroadcastFormat();
+    };
+
+    const buildCustomRawTx = async (opts: {
+      rawTransaction?: string;
+      sender?: string;
+      gasOwner?: string;
+      budget?: number;
+      price?: number;
+      payment?: Array<{ objectId: string; version: string | number; digest: string }>;
+      expiration?: { Epoch: number };
+    }): Promise<string> => {
+      const sender = opts.sender ?? testData.sender.address;
+      const builder = getBuilderFactory('tsui')
+        .getCustomTransactionBuilder()
+        .type(SuiTransactionType.CustomTx)
+        .rawTransaction(opts.rawTransaction ?? testData.TRANSFER)
+        .sender(sender)
+        .gasData({
+          ...testData.gasData,
+          owner: opts.gasOwner ?? sender,
+          payment: opts.payment ?? testData.gasData.payment,
+          price: opts.price ?? testData.gasData.price,
+          budget: opts.budget ?? 5_000_000,
+        });
+      if (opts.expiration) {
+        builder.expiration(opts.expiration);
+      }
+      return (await builder.build()).toBroadcastFormat();
+    };
+
+    it('passes for non-GasCoin customTx (Hashi mint) with server-filled sponsored gas and expiration', async function () {
+      const callerRawTx = await buildHashiMintRawTx({ payment: [], budget: 1_000_000 });
+      const prebuiltRawTx = await buildHashiMintRawTx({
+        gasOwner: testData.recipients[0].address,
+        payment: testData.gasData.payment,
+        budget: 6_819_973,
+        expiration: { Epoch: 999 },
+      });
+
+      const verified = await basecoin.verifyTransaction({
+        txParams: { type: 'customTx', rawTx: callerRawTx },
+        txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+      });
+      verified.should.equal(true);
+    });
+
+    it('passes for GasCoin customTx when explicit payment and owner match even if WP raises placeholder budget within MAX_GAS_BUDGET', async function () {
+      const callerRawTx = await buildCustomRawTx({ payment: testData.gasData.payment, budget: 1_000_000 });
+      const prebuiltRawTx = await buildCustomRawTx({
+        rawTransaction: callerRawTx,
+        payment: testData.gasData.payment,
+        budget: 6_819_973,
+      });
+
+      const verified = await basecoin.verifyTransaction({
+        txParams: { type: 'customTx', rawTx: callerRawTx },
+        txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+      });
+      verified.should.equal(true);
+    });
+
+    it('rejects when prebuilt gas budget exceeds max(caller budget, MAX_GAS_BUDGET)', async function () {
+      const callerRawTx = await buildHashiMintRawTx({ payment: [], budget: 1_000_000 });
+      const prebuiltRawTx = await buildHashiMintRawTx({
+        payment: testData.gasData.payment,
+        budget: MAX_GAS_BUDGET + 1,
+      });
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith(
+          `Custom transaction gas budget ${MAX_GAS_BUDGET + 1} exceeds allowed ${MAX_GAS_BUDGET}`
+        );
+    });
+
+    it('rejects a GasCoin-referencing customTx with empty caller gas payment', async function () {
+      const callerRawTx = await buildCustomRawTx({ payment: [], budget: 1_000_000 });
+      const prebuiltRawTx = await buildCustomRawTx({
+        rawTransaction: callerRawTx,
+        payment: testData.gasData.payment,
+        budget: 5_000_000,
+      });
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction referencing GasCoin must specify explicit gas payment');
+    });
+
+    it('rejects when prebuilt tx adds extra gas payment coins to a GasCoin-referencing customTx', async function () {
+      const [coin1, coin2] = testData.generateObjects(2);
+      const callerRawTx = await buildCustomRawTx({ payment: [coin1], budget: 5_000_000 });
+      const prebuiltRawTx = await buildCustomRawTx({
+        rawTransaction: callerRawTx,
+        payment: [coin1, coin2],
+        budget: 5_000_000,
+      });
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction gas payment does not match expected rawTx gas payment');
+    });
+
+    it('rejects when prebuilt tx changes gas owner on a GasCoin-referencing customTx', async function () {
+      const callerRawTx = await buildCustomRawTx({ payment: testData.gasData.payment, budget: 5_000_000 });
+      const swappedOwnerTx = (await getBuilderFactory('tsui')
+        .getCustomTransactionBuilder()
+        .type(SuiTransactionType.CustomTx)
+        .rawTransaction(callerRawTx)
+        .sender(testData.sender.address)
+        .gasData({ ...testData.gasData, owner: testData.sender.address, price: 1000, budget: 5_000_000 })
+        .build()) as CustomTransaction;
+      swappedOwnerTx.suiTransaction.gasData.owner = testData.recipients[0].address;
+      const prebuiltRawTx = swappedOwnerTx.toBroadcastFormat();
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction gas owner does not match expected rawTx gas owner');
+    });
+
+    it('rejects when prebuilt tx changes gas owner on a customTx withdrawing from the sponsor', async function () {
+      type Input = { kind?: string; value?: Record<string, unknown> } & Record<string, unknown>;
+      const sponsor = testData.recipients[0].address;
+      const tx = (await getBuilderFactory('tsui:deep')
+        .getTokenTransferBuilder()
+        .type(SuiTransactionType.TokenTransfer)
+        .sender(testData.sender.address)
+        .send([{ address: sponsor, amount: '1000' }])
+        .gasData(testData.gasData)
+        .fundsInAddressBalance('450000000')
+        .build()) as TokenTransferTransaction;
+      const inputs = (tx.suiTransaction.tx.inputs as Input[]).map((input) => {
+        const callArg = (input.kind === 'Input' ? input.value : input) as Record<string, unknown>;
+        if (typeof callArg !== 'object' || !('BalanceWithdrawal' in callArg)) {
+          return input;
+        }
+        const sponsorWithdrawal = {
+          BalanceWithdrawal: {
+            ...(callArg.BalanceWithdrawal as Record<string, unknown>),
+            withdrawFrom: { Sponsor: null },
+          },
+        };
+        return input.kind === 'Input' ? { ...input, value: sponsorWithdrawal } : sponsorWithdrawal;
+      });
+      tx.setSuiTransaction({
+        ...tx.suiTransaction,
+        tx: { ...tx.suiTransaction.tx, inputs } as never,
+        gasData: { ...testData.gasData, owner: sponsor },
+      });
+      const callerRawTx = tx.toBroadcastFormat();
+      tx.suiTransaction.gasData.owner = testData.sender.address;
+      const prebuiltRawTx = tx.toBroadcastFormat();
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction gas owner does not match expected rawTx gas owner');
+    });
+
+    it('rejects when prebuilt gas price exceeds max(caller price, DEFAULT_GAS_PRICE)', async function () {
+      const callerRawTx = await buildCustomRawTx({ payment: testData.gasData.payment, price: 1000 });
+      const inflatedPriceTx = (await getBuilderFactory('tsui')
+        .getCustomTransactionBuilder()
+        .type(SuiTransactionType.CustomTx)
+        .rawTransaction(callerRawTx)
+        .sender(testData.sender.address)
+        .gasData({ ...testData.gasData, owner: testData.sender.address, price: 1000, budget: 5_000_000 })
+        .build()) as CustomTransaction;
+      inflatedPriceTx.suiTransaction.gasData.price = 1001;
+      const prebuiltRawTx = inflatedPriceTx.toBroadcastFormat();
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction gas price 1001 exceeds allowed 1000');
+    });
+
+    it('rejects when prebuilt tx has a different sender', async function () {
+      const callerRawTx = await buildCustomRawTx({ sender: testData.sender.address });
+      const otherSender = testData.recipients[0].address;
+      const otherSenderTx = await getBuilderFactory('tsui')
+        .getTransferBuilder()
+        .type(SuiTransactionType.Transfer)
+        .sender(otherSender)
+        .send(testData.recipients)
+        .gasData({ ...testData.gasData, owner: otherSender })
+        .build();
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(otherSenderTx.toBroadcastFormat(), 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction sender does not match expected rawTx sender');
+    });
+
+    it('rejects when prebuilt tx swaps the transaction block for the same sender', async function () {
+      const callerRawTx = await buildCustomRawTx({ rawTransaction: testData.TRANSFER });
+      const prebuiltRawTx = await buildCustomRawTx({ rawTransaction: testData.ADD_STAKE });
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith(/^Different inputs/);
+    });
+
+    it('rejects when prebuilt tx alters an explicit caller expiration', async function () {
+      const callerRawTx = await buildCustomRawTx({ expiration: { Epoch: 100 } });
+      const prebuiltRawTx = await buildCustomRawTx({ rawTransaction: callerRawTx, expiration: { Epoch: 200 } });
+
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx', rawTx: callerRawTx },
+          txPrebuild: { txHex: Buffer.from(prebuiltRawTx, 'base64').toString('hex') },
+        })
+        .should.be.rejectedWith('Custom transaction expiration does not match expected rawTx expiration');
+    });
+
+    it('rejects when customTx is verified without rawTx', async function () {
+      const prebuiltHex = Buffer.from(testData.TRANSFER, 'base64').toString('hex');
+      await basecoin
+        .verifyTransaction({
+          txParams: { type: 'customTx' },
+          txPrebuild: { txHex: prebuiltHex },
+        })
+        .should.be.rejectedWith('rawTx is required to verify customTx transaction');
     });
   });
 });

@@ -5178,6 +5178,7 @@ export class Wallet implements IWallet {
             solInstructions: params.solInstructions,
             solVersionedTransactionData: params.solVersionedTransactionData,
             aptosCustomTransactionParams: params.aptosCustomTransactionParams,
+            rawTx: params.rawTx,
             recipients: params.recipients || [],
             nonce: params.nonce,
             memo: params.memo,

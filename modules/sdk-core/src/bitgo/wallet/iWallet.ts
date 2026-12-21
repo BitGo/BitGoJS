@@ -317,6 +317,10 @@ export interface PrebuildTransactionOptions {
     functionArguments?: any[];
     abi?: any;
   };
+  /**
+   * Base64-encoded serialized transaction for Sui customTx intent.
+   */
+  rawTx?: string;
   txRequestId?: string;
   isTestTransaction?: boolean;
   qr?: boolean;

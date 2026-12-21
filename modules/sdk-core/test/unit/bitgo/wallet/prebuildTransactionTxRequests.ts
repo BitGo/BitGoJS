@@ -127,4 +127,24 @@ describe('prebuildTransactionTxRequests transfer intent threading', function () 
       videoApprovers: undefined,
     });
   });
+
+  it("threads the caller's rawTx into the customTx intent params and whitelists it in buildParams", async function () {
+    const wallet = buildTssWallet();
+    const calls = stubPrebuildTxWithIntent(wallet);
+    const rawTx = 'AAACAAgBAQ==';
+
+    const prebuild = await wallet.prebuildTransaction({
+      type: 'customTx',
+      rawTx,
+      sequenceId: 'hbtc:mint-notify:order-1',
+      comment: 'Hashi mint',
+    });
+
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].intentType, 'customTx');
+    assert.strictEqual(calls[0].rawTx, rawTx);
+    assert.strictEqual(calls[0].sequenceId, 'hbtc:mint-notify:order-1');
+    assert.ok(typeof prebuild === 'object' && prebuild !== null && 'buildParams' in prebuild);
+    assert.strictEqual(prebuild.buildParams?.rawTx, rawTx);
+  });
 });

@@ -1192,5 +1192,36 @@ describe('recipientUtils', function () {
         assert.throws(() => resolveEffectiveTxParams(txRequest, {}), InvalidTransactionError);
       });
     });
+
+    describe('customTx rawTx propagation', function () {
+      it('propagates persisted intent.rawTx for customTx when txParams has no rawTx', function () {
+        const txRequest = makeTxRequest({
+          intent: { intentType: 'customTx', rawTx: 'AAACAAgBAQ==' } as unknown as TxRequest['intent'],
+        });
+        const result = resolveEffectiveTxParams(txRequest, undefined, 'tsui');
+        assert.strictEqual(result.type, 'customTx');
+        assert.strictEqual(result.rawTx, 'AAACAAgBAQ==');
+      });
+
+      it('does not overwrite caller-supplied rawTx with persisted intent.rawTx', function () {
+        const txRequest = makeTxRequest({
+          intent: { intentType: 'customTx', rawTx: 'intent-raw-tx' } as unknown as TxRequest['intent'],
+        });
+        const result = resolveEffectiveTxParams(txRequest, { type: 'customTx', rawTx: 'caller-raw-tx' }, 'tsui');
+        assert.strictEqual(result.rawTx, 'caller-raw-tx');
+      });
+
+      it('does not propagate intent.rawTx for non-customTx intents', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'payment',
+            rawTx: 'AAACAAgBAQ==',
+            recipients: [{ address: { address: '0x1' }, amount: { value: '100', symbol: 'tsui' } }],
+          } as unknown as TxRequest['intent'],
+        });
+        const result = resolveEffectiveTxParams(txRequest, undefined, 'tsui');
+        assert.strictEqual(result.rawTx, undefined);
+      });
+    });
   });
 });
