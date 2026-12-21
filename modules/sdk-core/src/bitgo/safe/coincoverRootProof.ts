@@ -10,12 +10,12 @@
  *
  * Checks (each failure throws `CoinCoverRootProofError`):
  *   1. The DER signature verifies over the exact signed_payload bytes with a pinned key.
- *   2. signed_fields in the payload is exactly external_customer_id, external_package_id, key_id,
- *      and the payload signs exactly those plus public_key and signed_fields.
+ *   2. The payload holds exactly public_key plus the three signed fields: external_customer_id,
+ *      external_package_id and key_id.
  *   3. key_id matches.
  *   4. external_customer_id and external_package_id match the enterprise and the safe.
  *   5. public_key, rebuilt for the slot, equals the stored root pub.
- *   6. The top-level signed_fields equals the signed one and is exactly the three fields.
+ *   6. The top-level signed_fields is exactly the three fields.
  *   7. derived_root encodes the same key and chain code as public_key.
  *   8. derived_root is present in the slot's shape: xpub for secp256k1, pub for ed25519.
  */
@@ -56,8 +56,8 @@ export interface CoinCoverDerivedRoot {
 
 /** The fields CoinCover signs for a safe root: exactly these, in any order. */
 const SAFE_ROOT_SIGNED_FIELDS = ['external_customer_id', 'external_package_id', 'key_id'] as const;
-/** Keys signed_payload must hold: public_key, the signed fields, and signed_fields itself. */
-const SIGNED_PAYLOAD_KEYS = [...SAFE_ROOT_SIGNED_FIELDS, 'public_key', 'signed_fields'];
+/** Keys signed_payload must hold: public_key plus the signed fields. signed_fields is not signed. */
+const SIGNED_PAYLOAD_KEYS = [...SAFE_ROOT_SIGNED_FIELDS, 'public_key'];
 
 /** Thrown when a CoinCover safe-root proof fails; `check` names the failed check. */
 export class CoinCoverRootProofError extends Error {
@@ -246,12 +246,6 @@ export async function verifyCoinCoverSafeRootProof(proof: CoinCoverRootProof): P
   }
 
   const payload = signed as Record<string, unknown>;
-  if (!isSafeRootSignedFields(payload.signed_fields)) {
-    fail('signed payload signed_fields');
-  }
-  if (!hasExactKeys(proof.signedFields, payload.signed_fields)) {
-    fail('signed_fields does not match signed payload');
-  }
   if (payload.key_id !== proof.keyId) {
     fail('key_id');
   }

@@ -75,7 +75,6 @@ function signedPayloadWith(overrides: Record<string, unknown> = {}): string {
     external_package_id: SAFE_ID,
     key_id: KEY_ID,
     public_key: SECP_PUBLIC_KEY_HEX,
-    signed_fields: SIGNED_FIELDS,
     ...overrides,
   };
   return JSON.stringify(Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1))));
@@ -272,18 +271,22 @@ describe('verifyCoinCoverSafeRootProof', function () {
     await verifyCoinCoverSafeRootProof(buildProof({ signedFields: [...SIGNED_FIELDS].reverse() }));
   });
 
-  it('rejects a signed signed_fields with an extra or a missing entry', async function () {
-    for (const signedFields of [[...SIGNED_FIELDS, 'public_key'], SIGNED_FIELDS.slice(1)]) {
-      const signedPayload = signedPayloadWith({ signed_fields: signedFields });
-      await verifyCoinCoverSafeRootProof(buildProof({ signedPayload })).should.be.rejectedWith(
-        /signed payload signed_fields/
-      );
-    }
+  it('rejects a signed payload that also carries signed_fields, since only public_key and the three fields are signed', async function () {
+    const signedPayload = signedPayloadWith({ signed_fields: SIGNED_FIELDS });
+    await verifyCoinCoverSafeRootProof(buildProof({ signedPayload })).should.be.rejectedWith(/signed payload fields/);
   });
 
-  it('rejects a signed payload without signed_fields', async function () {
-    const signedPayload = signedPayloadWith({ signed_fields: undefined });
-    await verifyCoinCoverSafeRootProof(buildProof({ signedPayload })).should.be.rejectedWith(/signed payload fields/);
+  it('rejects a signed payload with a missing, extra or renamed key', async function () {
+    for (const overrides of [
+      { key_id: undefined },
+      { external_package_id: undefined },
+      { public_key: undefined },
+      { user_id: 'u1' },
+      { customer_id: ENTERPRISE_ID },
+    ]) {
+      const signedPayload = signedPayloadWith(overrides);
+      await verifyCoinCoverSafeRootProof(buildProof({ signedPayload })).should.be.rejectedWith(/signed payload fields/);
+    }
   });
 
   it('accepts a high-S signature', async function () {
@@ -370,7 +373,6 @@ describe('verifyCoinCoverSafeRootProof', function () {
     const signedPayload = JSON.stringify({
       key_id: KEY_ID,
       public_key: SECP_PUBLIC_KEY_HEX,
-      signed_fields: SIGNED_FIELDS,
       external_customer_id: ENTERPRISE_ID,
       external_package_id: SAFE_ID,
     });
