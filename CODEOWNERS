@@ -98,6 +98,7 @@
 /modules/sdk-coin-ton/ @BitGo/ecosystem
 /modules/sdk-coin-trx/ @BitGo/ecosystem
 /modules/sdk-coin-vet/ @Bitgo/ecosystem
+/modules/sdk-coin-vfx/ @BitGo/ecosystem
 /modules/sdk-coin-wemix/ @BitGo/ecosystem
 /modules/sdk-coin-world/ @BitGo/ecosystem
 /modules/sdk-coin-xdc/ @BitGo/ecosystem
