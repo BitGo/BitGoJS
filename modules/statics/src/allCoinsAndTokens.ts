@@ -470,7 +470,8 @@ export const allCoinsAndTokens = [
     6,
     '0x2c03058c8afc06713be23e58d2febc8337dbfe6a',
     UnderlyingAsset['xtzevm:usdt'],
-    Networks.main.xtzevm
+    Networks.main.xtzevm,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     '30e7f328-77a1-40c8-a7a8-88dd9676a92a',
@@ -3060,7 +3061,8 @@ export const allCoinsAndTokens = [
     6,
     '0x201eba5cc46d216ce6dc03f6a759e8e766e956ae',
     UnderlyingAsset['mantle:usdt'],
-    Networks.main.mantle
+    Networks.main.mantle,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     '5c295762-8d8c-4f1d-95df-e0631538c15f',
@@ -3513,7 +3515,8 @@ export const allCoinsAndTokens = [
     6,
     '0x1e4a5963abfd975d8c9021ce480b42188849d41d',
     UnderlyingAsset['okbxlayer:usdt'],
-    Networks.main.okbxlayer
+    Networks.main.okbxlayer,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     '68387219-4c67-4ccc-abc5-76a5dd1ca964',
@@ -4680,7 +4683,8 @@ export const allCoinsAndTokens = [
     6,
     '0xa219439258ca9da29e9cc4ce5596924745e12b93',
     UnderlyingAsset['lineaeth:usdt'],
-    Networks.main.lineaeth
+    Networks.main.lineaeth,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     '8a2e3d48-f8f2-441b-9c64-cbed6e607d1a',
@@ -5458,7 +5462,8 @@ export const allCoinsAndTokens = [
     6,
     '0x5de1677344d3cb0d7d465c10b72a8f60699c062d',
     UnderlyingAsset['bobaeth:usdt'],
-    Networks.main.boba
+    Networks.main.boba,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
 
   // Katana mainnet tokens
@@ -5767,7 +5772,8 @@ export const allCoinsAndTokens = [
     6,
     '0xc7d67a9cbb121b3b0b9c053dd9f469523243379a',
     UnderlyingAsset['morph:usdt'],
-    Networks.main.morph
+    Networks.main.morph,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     '03ccbfa5-c912-45f7-8b77-9e21950a5369',
@@ -5807,7 +5813,8 @@ export const allCoinsAndTokens = [
     6,
     '0xc7d67a9cbb121b3b0b9c053dd9f469523243379a',
     UnderlyingAsset['morpheth:usdt'],
-    Networks.main.morpheth
+    Networks.main.morpheth,
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.EIP1559]
   ),
   erc20Token(
     'f0dad043-371d-48a4-a3cb-d798b4fc0fee',
@@ -6563,7 +6570,7 @@ export const allCoinsAndTokens = [
     6,
     'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
     UnderlyingAsset['trx:usdt'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.CUSTODY_BITGO_KOREA, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.CUSTODY_BITGO_KOREA, CoinFeature.STABLECOIN]
   ),
   tronToken(
     '77fe25dc-7871-4d9d-9cc0-2e5cba6250ff',
@@ -6668,7 +6675,7 @@ export const allCoinsAndTokens = [
     'Algorand USDT',
     6,
     UnderlyingAsset['algo:USDt-312769'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN],
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN],
     '',
     'USDt'
   ),
@@ -7071,7 +7078,7 @@ export const allCoinsAndTokens = [
     'tethertether',
     'tethertether',
     UnderlyingAsset.USDT,
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN],
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN],
     '',
     'USDT'
   ),
@@ -7368,7 +7375,7 @@ export const allCoinsAndTokens = [
     6,
     '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9',
     UnderlyingAsset['arbeth:usdt'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   arbethErc20(
     '7dfbdd2b-efd6-45ab-90bd-9c3bc16d1397',
@@ -8052,7 +8059,7 @@ export const allCoinsAndTokens = [
     6,
     '0x94b008aa00579c1307b0ef2c499ad98a8ce58e58',
     UnderlyingAsset['opeth:usdt'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   opethErc20(
     '7ae22984-b3cc-4bdc-978f-68ebbec1dec9',
@@ -9167,7 +9174,7 @@ export const allCoinsAndTokens = [
     6,
     '0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b',
     UnderlyingAsset['apt:usdt'],
-    [...APT_FEATURES, CoinFeature.STABLECOIN]
+    [...APT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   aptToken(
     'bf82aa75-88a8-4010-91cf-b8811cf4b763',

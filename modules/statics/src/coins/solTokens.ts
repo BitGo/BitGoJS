@@ -267,7 +267,7 @@ export const solTokens = [
     'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // https://explorer.solana.com/address/Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB
     'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
     UnderlyingAsset['sol:usdt'],
-    [...SOL_TOKEN_FEATURES_WITH_FRANKFURT, CoinFeature.CUSTODY_BITGO_KOREA, CoinFeature.STABLECOIN]
+    [...SOL_TOKEN_FEATURES_EXCLUDE_EUROPE, CoinFeature.CUSTODY_BITGO_KOREA, CoinFeature.STABLECOIN]
   ),
   solToken(
     '4d631f91-02e2-4b89-af01-7b42cb61b1bb',

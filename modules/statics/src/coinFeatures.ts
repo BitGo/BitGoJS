@@ -943,3 +943,6 @@ export const TEMPO_FEATURES_EXCLUDE_EUROPE = TEMPO_FEATURES.filter(
 export const APT_FEATURES_EXCLUDE_EUROPE = APT_FEATURES.filter(
   (feature) => feature !== CoinFeature.CUSTODY_BITGO_EUROPE_APS && feature !== CoinFeature.CUSTODY_BITGO_FRANKFURT
 );
+export const NEAR_TOKEN_FEATURES_EXCLUDE_EUROPE = NEAR_TOKEN_FEATURES.filter(
+  (feature) => feature !== CoinFeature.CUSTODY_BITGO_EUROPE_APS && feature !== CoinFeature.CUSTODY_BITGO_FRANKFURT
+);

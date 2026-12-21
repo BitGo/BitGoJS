@@ -11,7 +11,7 @@ export const jettonTokens = [
     6,
     'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
     UnderlyingAsset['ton:usdt'],
-    TON_TOKEN_FEATURES
+    TON_TOKEN_FEATURES_EXCLUDE_EUROPE
   ),
   jettonToken(
     'c8e53be1-4313-40eb-a2ca-7ab92e89eb1a',
