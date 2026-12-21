@@ -261,6 +261,9 @@
       "path": "../sdk-coin-vet"
     },
     {
+      "path": "../sdk-coin-vfx"
+    },
+    {
       "path": "../sdk-coin-wemix"
     },
     {

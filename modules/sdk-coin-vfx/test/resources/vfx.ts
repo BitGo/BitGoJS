@@ -37,20 +37,27 @@ export const mined = {
     signature:
       'MEQCIBW4TnZpE/JRiUizmqhmomfuFTkfnqaPmypuk6oTjPXYAiB0lbTEfSSMX9av5SoM/huhdoVN99hNGRYQf0e5LJYfjg==.3QeWpEzutkXTSCnLfnaqDue8Wd3QT2vDzsHaUW45nhsR9qqxRnNx9wq1Mrm97GbRec2NYc8drF2PQD7NEkfC54Xq',
   },
-  halfVfx: {
-    fields: {
-      Timestamp: 1795270339,
-      FromAddress: 'xXRTJGroKQnd3Bn1iia1DQq595Tnt8qhLd',
-      ToAddress: 'xBmJMd2ph2fzxdT5HX4YwXNaTt2Ln8u59w',
-      Amount: '0.5',
-      Fee: '0.000006',
-      Nonce: 0,
-      TransactionType: 'TX' as const,
-      Data: null,
-    },
-    hash: '67cade44ca5c8be4833c5edef2dd4d92fde1367b53dd3ad1f1b554b7205a97e8',
-    feeSize: 307,
+};
+
+/**
+ * A testnet transfer that was hashed by the node but never mined: the HSM sandbox end-to-end test
+ * (hsm-firmware#2473, `vfx-e2e-signed.json`) got this hash from the node's raw/hash route and signed it,
+ * but the data API has no record of it. The hash is the node's own computation, so it still pins the
+ * preimage, and its 307-character size is the only vector whose fee rounds to exactly 0.000006.
+ */
+export const nodeHashed = {
+  fields: {
+    Timestamp: 1795270339,
+    FromAddress: 'xXRTJGroKQnd3Bn1iia1DQq595Tnt8qhLd',
+    ToAddress: 'xBmJMd2ph2fzxdT5HX4YwXNaTt2Ln8u59w',
+    Amount: '0.5',
+    Fee: '0.000006',
+    Nonce: 0,
+    TransactionType: 'TX' as const,
+    Data: null,
   },
+  hash: '67cade44ca5c8be4833c5edef2dd4d92fde1367b53dd3ad1f1b554b7205a97e8',
+  feeSize: 307,
 };
 
 /** VerifiedX docs, Address Creation: a worked mainnet example. */

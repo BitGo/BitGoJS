@@ -6,30 +6,30 @@ import { computeFee, feeSizeTemplate } from '../../src/lib/fee';
 import { buildPreimage, computeHashText, signingDigest } from '../../src/lib/hash';
 import { decodeSignature, encodeSignature, verifySignature } from '../../src/lib/signature';
 import { toDecimalText } from '../../src/lib/amount';
-import { docsAddress, mined } from '../resources/vfx';
+import { docsAddress, mined, nodeHashed } from '../resources/vfx';
 
-const vectors = Object.entries(mined);
+const vectors = [...Object.entries(mined), ['nodeHashed', nodeHashed] as const];
 
 describe('VFX transaction hash', function () {
   vectors.forEach(([name, vector]) => {
-    it(`reproduces the on-chain hash of ${name}`, function () {
+    it(`reproduces the node's hash of ${name}`, function () {
       assert.strictEqual(computeHashText(vector.fields), vector.hash);
     });
   });
 
   it('ends a native transfer preimage with TX (null Data adds nothing)', function () {
-    assert.match(buildPreimage(mined.halfVfx.fields), /0TX$/);
+    assert.match(buildPreimage(nodeHashed.fields), /0TX$/);
   });
 
   it('changes when the amount spelling changes', function () {
-    const respelled = { ...mined.halfVfx.fields, Amount: '0.50' };
-    assert.notStrictEqual(computeHashText(respelled), mined.halfVfx.hash);
+    const respelled = { ...nodeHashed.fields, Amount: '0.50' };
+    assert.notStrictEqual(computeHashText(respelled), nodeHashed.hash);
   });
 });
 
 describe('VFX fee', function () {
   vectors.forEach(([name, vector]) => {
-    it(`reproduces the on-chain size and fee of ${name}`, function () {
+    it(`reproduces the node's size and fee of ${name}`, function () {
       const f = vector.fields;
       const params = {
         from: f.FromAddress,
@@ -45,7 +45,7 @@ describe('VFX fee', function () {
 
   it('rounds up at the eighth decimal', function () {
     // 307 chars → 0.0000059960…, rounded up to 0.000006; 308 chars → 0.0000060156…, up to 0.00000602.
-    const f = mined.halfVfx.fields;
+    const f = nodeHashed.fields;
     const params = {
       from: f.FromAddress,
       to: f.ToAddress,
