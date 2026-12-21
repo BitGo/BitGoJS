@@ -6532,8 +6532,8 @@ export const erc20Coins = [
     '0xdac17f958d2ee523a2206206994597c13d831ec7',
     UnderlyingAsset.USDT,
     [
-      ...TOKEN_FEATURES_WITH_SWISS,
-      CoinFeature.CUSTODY_BITGO_FRANKFURT,
+      ...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE,
+      CoinFeature.CUSTODY_BITGO_SWITZERLAND,
       CoinFeature.CUSTODY_BITGO_KOREA,
       CoinFeature.STABLECOIN,
     ]

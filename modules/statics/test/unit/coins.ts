@@ -289,7 +289,7 @@ const custodyFeatures: Record<string, { features: CoinFeature[] }> = {
     ],
   },
   trx: { features: [CoinFeature.CUSTODY_BITGO_GERMANY, CoinFeature.CUSTODY_BITGO_FRANKFURT] },
-  usdt: { features: [CoinFeature.CUSTODY_BITGO_SWITZERLAND, CoinFeature.CUSTODY_BITGO_FRANKFURT] },
+  usdt: { features: [CoinFeature.CUSTODY_BITGO_SWITZERLAND] },
   usdc: {
     features: [
       CoinFeature.CUSTODY_BITGO_SWITZERLAND,
@@ -406,8 +406,10 @@ const custodyFeatures: Record<string, { features: CoinFeature[] }> = {
     features: [CoinFeature.CUSTODY_BITGO_FRANKFURT],
   },
   'polygon:usdc': { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },
-  'sol:usdt': { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },
-  'polygon:usdt': { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },
+  // empty lists keep these USDT entries in the custody branch rather than rerouting to the
+  // generic-token assertions, which would newly assert Switzerland custody is absent
+  'sol:usdt': { features: [] },
+  'polygon:usdt': { features: [] },
   'sol:goat': { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },
   syrup: { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },
   trufv2: { features: [CoinFeature.CUSTODY_BITGO_FRANKFURT] },

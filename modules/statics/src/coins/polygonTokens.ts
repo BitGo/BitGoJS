@@ -43,7 +43,7 @@ export const polygonTokens = [
     6,
     '0xc2132d05d31c914a87c6611c10748aeb04b58e8f',
     UnderlyingAsset['polygon:usdt'],
-    [...POLYGON_TOKEN_FEATURES_WITH_FRANKFURT, CoinFeature.STABLECOIN]
+    [...POLYGON_TOKEN_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   polygonErc20(
     '7e891f15-a29e-4a01-9ff5-d739cfc171f9',

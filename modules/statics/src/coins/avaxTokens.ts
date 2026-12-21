@@ -95,7 +95,7 @@ export const avaxTokens = [
     6,
     '0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7',
     UnderlyingAsset['avaxc:usdt'],
-    [...AccountCoin.DEFAULT_FEATURES, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   avaxErc20(
     '185c4019-56fa-4911-adc8-6811563431ed',

@@ -160,7 +160,7 @@ export const bscTokens = [
     18,
     '0x55d398326f99059ff775485246999027b3197955',
     UnderlyingAsset['bsc:usdt'],
-    [...BSC_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...BSC_TOKEN_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   bscToken(
     '95296300-6d0b-4011-9028-53f54750d4b6',

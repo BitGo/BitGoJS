@@ -1,6 +1,6 @@
 import { nep141Token, tnep141Token } from '../account';
 import { CoinFeature, UnderlyingAsset } from '../base';
-import { NEAR_TOKEN_FEATURES } from '../coinFeatures';
+import { NEAR_TOKEN_FEATURES, NEAR_TOKEN_FEATURES_EXCLUDE_EUROPE } from '../coinFeatures';
 
 export const nep141Tokens = [
   nep141Token(
@@ -21,7 +21,7 @@ export const nep141Tokens = [
     'usdt.tether-token.near',
     '1250000000000000000000',
     UnderlyingAsset['near:usdt'],
-    [...NEAR_TOKEN_FEATURES, CoinFeature.STABLECOIN]
+    [...NEAR_TOKEN_FEATURES_EXCLUDE_EUROPE, CoinFeature.STABLECOIN]
   ),
   nep141Token(
     'c34f7765-e8b6-46a5-bf03-5e547d5ebac2',
