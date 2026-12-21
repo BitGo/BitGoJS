@@ -520,6 +520,16 @@ export interface PrebuildTransactionWithIntentOptions extends IntentOptionsBase 
   operation?: ConfidentialTransferOperation;
   /** Canton party ID of the end investor to onboard or offboard (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
   endInvestorPartyId?: string;
+  /** Canton party IDs of end investors to add to or remove from a participant allow-list (cantonParticipantAllowListAdd / cantonParticipantAllowListRemove intents). */
+  endInvestorPartyIds?: string[];
+  /** Optional participant party ID hint for Canton allow-list operations. */
+  participantPartyId?: string;
+  /** Optional ParticipantService contract ID hint for Canton allow-list operations. */
+  participantServiceCid?: string;
+  /** Optional AllowList contract ID hint for Canton allow-list operations. */
+  allowListCid?: string;
+  /** Optional Credential contract ID hints for Canton allow-list operations. */
+  credentialCids?: string[];
   /** Reason for rejecting the onboarding offer (cantonEndInvestorOnboardingReject intent). */
   reason?: string;
   /** DTCC operator party ID (cantonParticipantOnboardingRequest intent). */
@@ -676,6 +686,16 @@ export interface PopulatedIntent extends PopulatedIntentBase, DefiIntentFields {
   vestingStartTime?: string;
   /** Canton party ID of the end investor to onboard or offboard (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
   endInvestorPartyId?: string;
+  /** Canton party IDs of end investors to add to or remove from a participant allow-list (cantonParticipantAllowListAdd / cantonParticipantAllowListRemove intents). */
+  endInvestorPartyIds?: string[];
+  /** Optional participant party ID hint for Canton allow-list operations. */
+  participantPartyId?: string;
+  /** Optional ParticipantService contract ID hint for Canton allow-list operations. */
+  participantServiceCid?: string;
+  /** Optional AllowList contract ID hint for Canton allow-list operations. */
+  allowListCid?: string;
+  /** Optional Credential contract ID hints for Canton allow-list operations. */
+  credentialCids?: string[];
   /** Reason for rejecting the onboarding offer (cantonEndInvestorOnboardingReject intent). */
   reason?: string;
   /** DTCC operator party ID (cantonParticipantOnboardingRequest intent). */
