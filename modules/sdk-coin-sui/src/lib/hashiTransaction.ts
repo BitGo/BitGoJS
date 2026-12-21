@@ -253,7 +253,8 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
       return;
     }
     const operation = this.operation;
-    const coin = getHashiConfig(this._coinConfig.network.type).hbtcTokenName;
+    const config = getHashiConfig(this._coinConfig.network.type);
+    const coin = config.hbtcTokenName;
     if (operation.kind === 'mint') {
       // A mint only registers the Bitcoin deposit with Hashi, which mints the hBTC in a later transaction of its
       // own, so this transaction moves no hBTC.
@@ -261,12 +262,17 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
       this._outputs = [];
       return;
     }
+    // A redeem hands the hBTC to Hashi, which burns it and pays the Bitcoin destination in a Bitcoin transaction of
+    // its own. The destination on Sui is therefore the Hashi object, not the Bitcoin address, which explainTransaction
+    // still lists.
     this._inputs = [{ address: this._suiTransaction.sender, value: operation.amountSats, coin }];
-    this._outputs = this.recipients(operation).map((recipient) => ({
-      address: recipient.address,
-      value: String(recipient.amount),
-      coin,
-    }));
+    this._outputs = [
+      {
+        address: config.hashiObject.objectId,
+        value: operation.amountSats,
+        coin,
+      },
+    ];
   }
 
   /** @inheritdoc */
@@ -301,7 +307,8 @@ export class HashiTransaction extends Transaction<HashiProgrammableTransaction> 
 
   /**
    * A mint names the recipient that Hashi later mints the hBTC to; a redeem pays the Bitcoin destination, rebuilt as
-   * a bech32 address from the witness program on the configured network.
+   * a bech32 address from the witness program on the configured network. Used for the explanation only: a redeem's
+   * `outputs` name the Hashi object, which receives the hBTC on Sui.
    */
   private recipients(operation: HashiOperation): TransactionRecipient[] {
     return operation.kind === 'mint'
