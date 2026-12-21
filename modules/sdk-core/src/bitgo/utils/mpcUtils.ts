@@ -146,6 +146,13 @@ export abstract class MpcUtils {
       );
     }
 
+    if (params.intentType === 'customTx' && baseCoin.getFamily() === 'sui') {
+      assert(
+        typeof params.rawTx === 'string' && params.rawTx.length > 0,
+        `'rawTx' is a required parameter for customTx intent`
+      );
+    }
+
     if (
       [
         'transferAccept',

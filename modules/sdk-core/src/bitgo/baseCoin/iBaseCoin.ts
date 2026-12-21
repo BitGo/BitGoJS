@@ -332,6 +332,8 @@ export interface TransactionParams {
    * builds without one (the coin builder then defaults rewards), so verifiers must not assume it.
    */
   stakingOptions?: StakingOptions;
+  /** Base64-encoded serialized transaction for Sui customTx intent verification. */
+  rawTx?: string;
 }
 
 /**
