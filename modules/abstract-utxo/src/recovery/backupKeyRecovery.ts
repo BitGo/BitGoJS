@@ -8,11 +8,13 @@ import {
   krsProviders,
   Triple,
 } from '@bitgo/sdk-core';
+import { coins } from '@bitgo/statics';
 import { BIP32, fixedScriptWallet, Transaction } from '@bitgo/wasm-utxo';
 
 import { AbstractUtxoCoin } from '../abstractUtxoCoin';
 import { signAndVerifyPsbt } from '../transaction/fixedScript/signTransaction';
 import { generateAddressWithChainAndIndex } from '../address';
+import { normalizeDerivationPrefix } from '../address/derivationPrefix';
 import { encodeTransaction } from '../transaction/decode';
 import { getReplayProtectionPubkeys } from '../transaction/fixedScript/replayProtection';
 import { getMainnetCoinName, toWasmUtxoCoinName, UtxoCoinName, WasmUtxoCoinName } from '../names';
@@ -96,7 +98,13 @@ export interface RecoverParams {
   ignoreAddressTypes: ScriptType2Of3[];
   walletPassphrase?: string;
   apiKey?: string;
+  /** Legacy-scheme user key path override (`m/0/0` by default); applies to the legacy scan only. */
   userKeyPath?: string;
+  /**
+   * Optional explicit BIP44 derivation prefix override for support cases. Defaults to the canonical
+   * `44/<coinType>/<h1>/<h2>` computed from the three keys and the coin's BIP44 coin type.
+   */
+  bip44DerivationPrefix?: string;
   recoveryProvider?: RecoveryProvider;
   /** Satoshi per byte */
   feeRate?: number;
@@ -145,7 +153,8 @@ async function queryBlockchainUnspentsPath(
   coin: AbstractUtxoCoin,
   params: RecoverParams,
   walletKeys: fixedScriptWallet.RootWalletKeys,
-  chain: ChainCode
+  chain: ChainCode,
+  derivationPrefix?: string
 ): Promise<WalletUnspent<bigint>[]> {
   const scriptType = fixedScriptWallet.ChainCode.scriptType(chain);
   const fetchPrevTx = !hasWitnessData(scriptType) && getMainnetCoinName(coin.name) !== 'zec';
@@ -197,6 +206,7 @@ async function queryBlockchainUnspentsPath(
               chain: chain,
               index: addrIndex,
               prevTx: fetchPrevTx ? Buffer.from(await getPrevTx(txid), 'hex') : undefined,
+              ...(derivationPrefix === undefined ? {} : { derivationPrefix }),
             } as WalletUnspent<bigint>;
           })
         );
@@ -491,39 +501,50 @@ export async function backupKeyRecovery(
 
   // check whether key material and password authenticate the users and return parent keys of all three keys of the wallet
   const keys = await getBip32Keys(bitgo, params);
-  const walletKeys = fixedScriptWallet.RootWalletKeys.from({
+  const legacyWalletKeys = fixedScriptWallet.RootWalletKeys.from({
     triple: keys,
     derivationPrefixes: [params.userKeyPath || 'm/0/0', 'm/0/0', 'm/0/0'],
   });
 
-  const unspents: WalletUnspent<bigint>[] = (
+  // AbstractUtxoCoin does not populate BaseCoin's statics coin, so resolve the coin type the same way
+  // address verification does (`coins.get(coinName).bip44CoinType`).
+  const bip44CoinType = coins.getOrUndefined(coin.name)?.bip44CoinType;
+  if (bip44CoinType === undefined) {
+    throw new Error(`cannot recover ${coin.getChain()}: coin has no BIP44 coin type`);
+  }
+  const bip44Prefix =
+    params.bip44DerivationPrefix === undefined
+      ? fixedScriptWallet.deriveWalletPrefix(keys, bip44CoinType)
+      : normalizeDerivationPrefix(params.bip44DerivationPrefix);
+  const bip44WalletKeys = fixedScriptWallet.RootWalletKeys.from({
+    triple: keys,
+    derivationPrefixes: [bip44Prefix, bip44Prefix, bip44Prefix],
+  });
+  // The PSBT is parsed and signatures verified against keys that recognise both the legacy prefixes and the
+  // wallet's canonical BIP44 subtree; individual inputs are added with the keys of their own scheme below.
+  const walletKeys = legacyWalletKeys.withBip44CoinType(bip44CoinType);
+
+  const chains = fixedScriptWallet.outputScriptTypes
+    .filter(
+      (addressType) =>
+        fixedScriptWallet.supportsScriptType(coin.wasmName, addressType) &&
+        !params.ignoreAddressTypes?.includes(addressType)
+    )
+    .flatMap((addressType) => [
+      fixedScriptWallet.ChainCode.value(addressType, 'external'),
+      fixedScriptWallet.ChainCode.value(addressType, 'internal'),
+    ]);
+
+  // Scan the two schemes sequentially so the extra bip44 lookups do not double the explorer concurrency.
+  const legacyUnspents = (
+    await Promise.all(chains.map((chain) => queryBlockchainUnspentsPath(coin, params, legacyWalletKeys, chain)))
+  ).flat();
+  const bip44Unspents = (
     await Promise.all(
-      fixedScriptWallet.outputScriptTypes
-        .filter(
-          (addressType) =>
-            fixedScriptWallet.supportsScriptType(coin.wasmName, addressType) &&
-            !params.ignoreAddressTypes?.includes(addressType)
-        )
-        .reduce(
-          (queries, addressType) => [
-            ...queries,
-            queryBlockchainUnspentsPath(
-              coin,
-              params,
-              walletKeys,
-              fixedScriptWallet.ChainCode.value(addressType, 'external')
-            ),
-            queryBlockchainUnspentsPath(
-              coin,
-              params,
-              walletKeys,
-              fixedScriptWallet.ChainCode.value(addressType, 'internal')
-            ),
-          ],
-          [] as Promise<WalletUnspent<bigint>[]>[]
-        )
+      chains.map((chain) => queryBlockchainUnspentsPath(coin, params, bip44WalletKeys, chain, bip44Prefix))
     )
   ).flat();
+  const unspents: WalletUnspent<bigint>[] = [...legacyUnspents, ...bip44Unspents];
 
   const feeRateSatVB =
     params.feeRate !== undefined

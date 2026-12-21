@@ -2,7 +2,8 @@ import assert from 'assert';
 
 import * as sinon from 'sinon';
 import nock = require('nock');
-import { BIP32 } from '@bitgo/wasm-utxo';
+import { coins } from '@bitgo/statics';
+import { BIP32, fixedScriptWallet } from '@bitgo/wasm-utxo';
 import { RecoveryProviderError, Triple } from '@bitgo/sdk-core';
 import { ApiRequestError, BlockchairApi } from '@bitgo/blockapis';
 
@@ -161,7 +162,112 @@ describe('Backup Key Recovery - Unspent Gathering', function () {
           });
         }, /No input to recover/);
       });
+
+      it('finds unspents in the bip44 subtree from the three keys alone', async function () {
+        this.timeout(10_000);
+        const coinType = coins.get(coin.name).bip44CoinType;
+        assert.notStrictEqual(coinType, undefined);
+        const bip44Prefix = fixedScriptWallet.deriveWalletPrefix(wasmWalletKeys, coinType!);
+        const bip44WalletKeys = fixedScriptWallet.RootWalletKeys.from({
+          triple: [wasmWalletKeys.userKey(), wasmWalletKeys.backupKey(), wasmWalletKeys.bitgoKey()],
+          derivationPrefixes: [bip44Prefix, bip44Prefix, bip44Prefix],
+        });
+        const bip44Unspent = {
+          ...toUnspentWithPrevTx({ scriptType: 'p2sh', value: BigInt(1e8) }, 0, coin.name, bip44WalletKeys),
+          derivationPrefix: bip44Prefix,
+        };
+        const mockProvider = new MockRecoveryProvider(
+          coin.getChain() === 'bch' || coin.getChain() === 'bcha'
+            ? [{ ...bip44Unspent, address: coin.canonicalAddress(bip44Unspent.address, 'cashaddr').split(':')[1] }]
+            : [bip44Unspent]
+        );
+
+        const recovery = await backupKeyRecovery(coin, defaultBitGo, {
+          walletPassphrase,
+          recoveryDestination,
+          scan: 5,
+          ignoreAddressTypes: [],
+          ...keysFullSignedRecovery,
+          recoveryProvider: mockProvider,
+          feeRate: defaultFeeRateSatB,
+          blockHeight: coin.getChain() === 'zec' ? 3146400 : undefined,
+        });
+        const txHex =
+          (recovery as BackupKeyRecoveryTransansaction).transactionHex ??
+          (recovery as FormattedOfflineVaultTxInfo).txHex;
+        assert.ok(txHex, 'should have transaction hex from the bip44 unspent');
+      });
     });
+  });
+
+  it('finds an unspent at index 19 and does not find one at index 20 after 20 empty addresses (both schemes)', async function () {
+    this.timeout(30_000);
+    const coin = getMinUtxoCoins()[0];
+    const { walletKeys: externalWallet } = createWasmWalletKeys('external');
+    const recoveryDestination = getWalletAddress(coin.name, externalWallet);
+    const coinType = coins.get(coin.name).bip44CoinType!;
+    const bip44Prefix = fixedScriptWallet.deriveWalletPrefix(wasmWalletKeys, coinType);
+    const bip44WalletKeys = fixedScriptWallet.RootWalletKeys.from({
+      triple: [wasmWalletKeys.userKey(), wasmWalletKeys.backupKey(), wasmWalletKeys.bitgoKey()],
+      derivationPrefixes: [bip44Prefix, bip44Prefix, bip44Prefix],
+    });
+
+    for (const [scheme, walletKeys, derivationPrefix] of [
+      ['legacy', wasmWalletKeys, undefined],
+      ['bip44', bip44WalletKeys, bip44Prefix],
+    ] as const) {
+      for (const [index, shouldFind] of [
+        [19, true],
+        [20, false],
+      ] as const) {
+        const unspent = {
+          ...toUnspentWithPrevTx({ scriptType: 'p2sh', value: BigInt(1e8) }, index, coin.name, walletKeys),
+          ...(derivationPrefix === undefined ? {} : { derivationPrefix }),
+        };
+        const mockProvider = new MockRecoveryProvider([unspent]);
+        const run = backupKeyRecovery(coin, defaultBitGo, {
+          walletPassphrase,
+          recoveryDestination,
+          ignoreAddressTypes: [],
+          ...keysFullSignedRecovery,
+          recoveryProvider: mockProvider,
+          feeRate: defaultFeeRateSatB,
+        });
+        if (shouldFind) {
+          const recovery = await run;
+          const txHex =
+            (recovery as BackupKeyRecoveryTransansaction).transactionHex ??
+            (recovery as FormattedOfflineVaultTxInfo).txHex;
+          assert.ok(txHex, `${scheme} index ${index} should be found`);
+        } else {
+          await assert.rejects(run, /No input to recover/, `${scheme} index ${index} should not be found`);
+        }
+      }
+    }
+  });
+
+  it('fails clearly when the coin has no BIP44 coin type', async function () {
+    const coin = getMinUtxoCoins()[0];
+    const { walletKeys: externalWallet } = createWasmWalletKeys('external');
+    const recoveryDestination = getWalletAddress(coin.name, externalWallet);
+    const stub = sinon.stub(coins, 'getOrUndefined').returns(undefined);
+    try {
+      await assert.rejects(
+        () =>
+          backupKeyRecovery(coin, defaultBitGo, {
+            walletPassphrase,
+            recoveryDestination,
+            scan: 1,
+            ignoreAddressTypes: [],
+            ...keysFullSignedRecovery,
+            recoveryProvider: new MockRecoveryProvider([]),
+            feeRate: defaultFeeRateSatB,
+          }),
+        /coin has no BIP44 coin type/
+      );
+    } finally {
+      stub.restore();
+    }
   });
 
   describe('RecoveryProvider', function () {

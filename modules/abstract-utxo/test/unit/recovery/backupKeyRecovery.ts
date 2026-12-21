@@ -2,6 +2,7 @@ import assert from 'assert';
 
 import nock = require('nock');
 import { Triple } from '@bitgo/sdk-core';
+import { coins } from '@bitgo/statics';
 import { BIP32, ECPair, fixedScriptWallet } from '@bitgo/wasm-utxo';
 
 import { AbstractUtxoCoin, backupKeyRecoveryWithWalletUnspents } from '../../../src';
@@ -182,6 +183,46 @@ function runWithScriptTypes(scriptTypes: ScriptType2Of3[]) {
 }
 
 describe('Backup Key Recovery PSBT', function () {
+  it('builds and signs one PSBT with inputs from both derivation schemes', function () {
+    const coin = utxoCoins.find((c) => c.getChain() === 'btc');
+    assert.ok(coin);
+    const { walletKeys: externalWallet } = createWasmWalletKeys('external');
+    const recoveryDestination = getWalletAddress(coin.name, externalWallet);
+    const coinType = coins.get(coin.name).bip44CoinType;
+    assert.notStrictEqual(coinType, undefined);
+    const bip44Prefix = fixedScriptWallet.deriveWalletPrefix(wasmWalletKeys, coinType!);
+    const bip44WalletKeys = fixedScriptWallet.RootWalletKeys.from({
+      triple: [wasmWalletKeys.userKey(), wasmWalletKeys.backupKey(), wasmWalletKeys.bitgoKey()],
+      derivationPrefixes: [bip44Prefix, bip44Prefix, bip44Prefix],
+    });
+    const legacyUnspent = toUnspent({ scriptType: 'p2sh', value: BigInt(1e8) }, 0, coin.name, wasmWalletKeys);
+    const bip44Unspent = {
+      ...toUnspent({ scriptType: 'p2sh', value: BigInt(2e8) }, 0, coin.name, bip44WalletKeys),
+      derivationPrefix: bip44Prefix,
+    };
+    const combinedKeys = wasmWalletKeys.withBip44CoinType(coinType!);
+
+    const psbt = backupKeyRecoveryWithWalletUnspents(
+      coin.name,
+      {
+        walletKeys: combinedKeys,
+        keys: [userPrivkey, backupPrivkey, wasmWalletKeys.bitgoKey()],
+        recoveryDestination,
+        feeRateSatVB: 1,
+      },
+      [legacyUnspent, bip44Unspent]
+    );
+
+    const parsed = psbt.parseTransactionWithWalletKeys(combinedKeys, {
+      replayProtection: { publicKeys: [ECPair.fromPublicKey(Buffer.from(wasmWalletKeys.userKey().publicKey))] },
+    });
+    assert.strictEqual(parsed.inputs.length, 2);
+    assert.strictEqual(psbt.verifySignature(0, userPrivkey), true);
+    assert.strictEqual(psbt.verifySignature(1, userPrivkey), true);
+    assert.strictEqual(psbt.verifySignature(0, backupPrivkey), true);
+    assert.strictEqual(psbt.verifySignature(1, backupPrivkey), true);
+  });
+
   it('uses the supplied post-NU6.2 block height for Zcash', function () {
     const { walletKeys: externalWallet } = createWasmWalletKeys('external');
     const recoveryDestination = getWalletAddress('zec', externalWallet);

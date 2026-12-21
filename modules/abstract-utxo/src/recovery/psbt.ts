@@ -119,6 +119,13 @@ export function addWalletInputsToWasmPsbt(
     const signPath: fixedScriptWallet.SignPath | undefined = isTaprootChain(unspent.chain)
       ? { signer: 'user', cosigner: 'backup' }
       : undefined;
+    const inputWalletKeys =
+      unspent.derivationPrefix === undefined
+        ? rootWalletKeys
+        : fixedScriptWallet.RootWalletKeys.from({
+            triple: [rootWalletKeys.userKey(), rootWalletKeys.backupKey(), rootWalletKeys.bitgoKey()],
+            derivationPrefixes: [unspent.derivationPrefix, unspent.derivationPrefix, unspent.derivationPrefix],
+          });
 
     // prevTx may be added dynamically in backupKeyRecovery for non-segwit inputs
     const prevTx = (unspent as WalletUnspent<bigint> & { prevTx?: Buffer }).prevTx;
@@ -131,7 +138,7 @@ export function addWalletInputsToWasmPsbt(
         sequence,
         prevTx: prevTx,
       },
-      rootWalletKeys,
+      inputWalletKeys,
       {
         scriptId: { chain: unspent.chain, index: unspent.index },
         signPath,

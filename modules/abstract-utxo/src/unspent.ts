@@ -44,6 +44,8 @@ export interface Unspent<TNumber extends number | bigint = number> {
 export interface WalletUnspent<TNumber extends number | bigint = number> extends Unspent<TNumber> {
   chain: fixedScriptWallet.ChainCode;
   index: number;
+  /** BIP44-style relative derivation prefix `44/<coinType>/<h1>/<h2>`; absent means the legacy scheme. */
+  derivationPrefix?: string;
 }
 
 /**
