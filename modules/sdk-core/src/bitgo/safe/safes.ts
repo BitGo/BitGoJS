@@ -541,11 +541,25 @@ export class Safes implements ISafes {
         : Promise.resolve(undefined);
     const bitgoKeychainPromise = keychains.createBitGo({ enterprise, safeId });
 
-    const [userKeychain, localBackupKeychain, bitgoKeychain] = await Promise.all([
+    // Settle every request before failing: Promise.all would reject on the first failure while the
+    // other key registrations are still in flight, letting them land after the safe is archived.
+    const [userResult, localBackupResult, bitgoResult] = await Promise.allSettled([
       userKeychainPromise,
       backupKeychainPromise,
       bitgoKeychainPromise,
     ]);
+    if (userResult.status === 'rejected') {
+      throw userResult.reason;
+    }
+    if (localBackupResult.status === 'rejected') {
+      throw localBackupResult.reason;
+    }
+    if (bitgoResult.status === 'rejected') {
+      throw bitgoResult.reason;
+    }
+    const userKeychain = userResult.value;
+    const localBackupKeychain = localBackupResult.value;
+    const bitgoKeychain = bitgoResult.value;
 
     // Slot ④ roots use neutral raw public derivation material (32-byte public key plus 32-byte
     // chain code), serialized together as canonical unpadded RFC 4648 base32 (103 characters).
