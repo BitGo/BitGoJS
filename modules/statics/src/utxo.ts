@@ -361,7 +361,7 @@ export const utxoCoins: Readonly<BaseCoin>[] = [
           CoinFeature.CUSTODY_BITGO_MENA_FZE,
           CoinFeature.CUSTODY_BITGO_INDIA,
         ].includes(feature)
-    )
+    ).concat(CoinFeature.RESTRICTED_BITGO_INDIA)
   ),
   utxo(
     '5950d78f-e8dd-457a-ab5d-310e6b476bb1',
@@ -370,7 +370,10 @@ export const utxoCoins: Readonly<BaseCoin>[] = [
     Networks.test.dash,
     UnderlyingAsset.DASH,
     BaseUnit.DASH,
-    TDASH_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA)
+    [
+      ...TDASH_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+      CoinFeature.RESTRICTED_BITGO_INDIA,
+    ]
   ),
   utxo(
     '508f6b53-1e6e-41fd-b541-b2498b7c4b61',
@@ -379,7 +382,10 @@ export const utxoCoins: Readonly<BaseCoin>[] = [
     Networks.main.zCash,
     UnderlyingAsset.ZEC,
     BaseUnit.ZEC,
-    ZEC_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+    [
+      ...ZEC_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+      CoinFeature.RESTRICTED_BITGO_INDIA,
+    ],
     '',
     'ZEC',
     KeyCurve.Secp256k1,
@@ -392,7 +398,10 @@ export const utxoCoins: Readonly<BaseCoin>[] = [
     Networks.test.zCash,
     UnderlyingAsset.ZEC,
     BaseUnit.ZEC,
-    TZEC_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+    [
+      ...TZEC_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+      CoinFeature.RESTRICTED_BITGO_INDIA,
+    ],
     '',
     'TZEC',
     KeyCurve.Secp256k1,

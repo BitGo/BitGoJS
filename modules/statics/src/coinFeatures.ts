@@ -341,9 +341,10 @@ export const SOL_CONFIDENTIAL_TOKEN_FEATURES = [...SOL_TOKEN_FEATURES, CoinFeatu
 export const SOL_TOKEN_FEATURES_EXCLUDE_SINGAPORE = SOL_TOKEN_FEATURES.filter(
   (feature) => feature !== CoinFeature.CUSTODY_BITGO_SINGAPORE
 );
-export const SOL_TOKEN_FEATURES_EXCLUDE_INDIA = SOL_TOKEN_FEATURES.filter(
-  (feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA
-);
+export const SOL_TOKEN_FEATURES_EXCLUDE_INDIA = [
+  ...SOL_TOKEN_FEATURES.filter((feature) => feature !== CoinFeature.CUSTODY_BITGO_INDIA),
+  CoinFeature.RESTRICTED_BITGO_INDIA,
+];
 export const SOL_TOKEN_FEATURES_TRUST_ONLY = SOL_TOKEN_FEATURES.filter(
   (feature) => feature === CoinFeature.CUSTODY_BITGO_TRUST || !BITGO_CUSTODY_JURISDICTIONS.includes(feature)
 );
@@ -546,6 +547,7 @@ export const TOKEN_FEATURES_WITH_NY_GERMANY_FRANKFURT = [
 export const ERC20_TOKEN_FEATURES_EXCLUDE_INDIA = [
   ...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_INDIA,
   CoinFeature.BULK_TRANSACTION,
+  CoinFeature.RESTRICTED_BITGO_INDIA,
 ];
 export const GENERIC_TOKEN_FEATURES = [
   CoinFeature.ACCOUNT_MODEL,
@@ -554,6 +556,8 @@ export const GENERIC_TOKEN_FEATURES = [
   CoinFeature.TRANSACTION_DATA,
   CoinFeature.GENERIC_TOKEN,
 ];
+// Generic NFT placeholder tokens that must not be offered under BitGo India (CECHO-3239)
+export const GENERIC_TOKEN_FEATURES_RESTRICTED_INDIA = [...GENERIC_TOKEN_FEATURES, CoinFeature.RESTRICTED_BITGO_INDIA];
 export const TON_FEATURES = [
   ...ACCOUNT_COIN_DEFAULT_FEATURES,
   CoinFeature.TSS,
