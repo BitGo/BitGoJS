@@ -110,3 +110,11 @@ reason = "node-tar async extract deep symlink linkpath reaches quadratic getDirs
 [[IgnoredVulns]]
 id = "GHSA-fc4x-77cm-c82f"
 reason = "promzard context property names allow JavaScript code injection during template loading via vm.runInThisContext (CVE-2026-127109); transitive via lerna > init-package-json > promzard — dev-time tooling only; the vulnerable path is reachable only through the interactive lerna create command run manually by a developer, whose ctx property names come from lerna's own scaffolding and the developer's own prompt answers, so anyone able to inject them already owns the Node process; no CI workflow or repo script invokes lerna create (sdk-coin:new uses yeoman) and no published @bitgo/* package depends on promzard; no upstream fix exists (affected <= 4.0.0, no patched version as of 2026-12-21). Re-evaluate on 2027-02-15: drop this exclusion once promzard ships a patched release and pin it via root resolutions"
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+reason = "domutils excessive CPU in removeSubsets() on deeply nested or wide documents (CVE-2026-145165); only fix is domutils 4.1.0; resolved via yarn.lock domutils@^2.8.0 -> 2.8.0; enters only via html-webpack-plugin > pretty-error > renderkid@3.0.0 > css-select@4/htmlparser2@6 — dev-time webpack tooling only (html-webpack-plugin is a root devDependency), no published @bitgo/* package depends on domutils; processed templates are trusted local build inputs, never untrusted user-supplied HTML. Re-evaluate on 2027-01-15: drop this exclusion if renderkid ships a release pairing css-select 5 / domutils ^4"
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+reason = "domutils nested feed items multiply media objects in getFeed() (CVE-2026-145164); only fix is domutils 4.1.0; resolved via yarn.lock domutils@^2.8.0 -> 2.8.0; enters only via html-webpack-plugin > pretty-error > renderkid@3.0.0 > css-select@4/htmlparser2@6 — dev-time webpack tooling only (html-webpack-plugin is a root devDependency), no published @bitgo/* package depends on domutils; the vulnerable getFeed() feed-parsing path is never used by renderkid/css-select, which only walk DOM trees for selector matching. Re-evaluate on 2027-01-15: drop this exclusion if renderkid ships a release pairing css-select 5 / domutils ^4"
