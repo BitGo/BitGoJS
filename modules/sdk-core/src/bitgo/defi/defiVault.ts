@@ -393,7 +393,7 @@ export class DefiVault implements IDefiVault {
    *
    * ```ts
    * let result = await wallet.defi.resumeDeposit({ vaultId, operationId, walletPassphrase });
-   * while (!result.txRequestIds.deposit) {
+   * while (!('deposit' in result.txRequestIds)) {
    *   // e.g. render the approve screen from result.pendingApprovalIds.approve /
    *   // result.txRequestIds.approve, and re-enter resume when the user has
    *   // approved AND signed — not on a timer.
