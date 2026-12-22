@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.10.74](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-baby%401.10.73...%40bitgo%2Fsdk-coin-baby%401.10.74) (2026-12-22)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-baby
+
+
+
+
+
 ## [1.10.73](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-baby%401.10.72...%40bitgo%2Fsdk-coin-baby%401.10.73) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-baby

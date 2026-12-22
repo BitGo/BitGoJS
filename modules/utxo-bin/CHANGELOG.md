@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.28.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-bin%403.28.18...%40bitgo%2Futxo-bin%403.28.19) (2026-12-22)
+
+**Note:** Version bump only for package @bitgo/utxo-bin
+
+
+
+
+
 ## [3.28.18](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-bin%403.28.17...%40bitgo%2Futxo-bin%403.28.18) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/utxo-bin

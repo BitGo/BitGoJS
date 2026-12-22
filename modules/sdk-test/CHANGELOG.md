@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.1.109](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-test%409.1.108...%40bitgo%2Fsdk-test%409.1.109) (2026-12-22)
+
+**Note:** Version bump only for package @bitgo/sdk-test
+
+
+
+
+
 ## [9.1.108](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-test%409.1.107...%40bitgo%2Fsdk-test%409.1.108) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/sdk-test

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.2.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fargon2%401.1.1...%40bitgo%2Fargon2%401.2.0) (2026-12-22)
+
+### Features
+
+* use native crypto.argon2 when available ([67d00f0](https://github.com/BitGo/BitGoJS/commit/67d00f0d27a965cc4145ccbbbbf4970353c2c712))
+
+
 ## [1.1.1](https://github.com/BitGo/BitGoJS/compare/@bitgo/argon2@1.1.0...@bitgo/argon2@1.1.1) (2026-07-16)
 
 

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.23.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.22.1...%40bitgo%2Fsdk-coin-sol%408.23.0) (2026-12-22)
+
+### Features
+
+* **sdk-coin-sol:** allow explicit SPL token transfer source ([76cb13e](https://github.com/BitGo/BitGoJS/commit/76cb13eabec5c9cab835481b953269c59ca26e5e))
+
+
 ## [8.22.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.22.0...%40bitgo%2Fsdk-coin-sol%408.22.1) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sol
