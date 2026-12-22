@@ -162,6 +162,15 @@ export const ofcCoins = [
   ofc('07301a34-7e47-417e-a2cb-00ef609d59a1', 'ofcdoge', 'Dogecoin', 8, UnderlyingAsset.DOGE, CoinKind.CRYPTO),
   ofc('50bdb846-4f05-4267-ab59-31764e82fea7', 'ofcpearl', 'Pearl', 8, UnderlyingAsset.PEARL, CoinKind.CRYPTO),
   tofc('2e091453-74ea-4de6-8970-920fb148f848', 'ofctpearl', 'Test Pearl', 8, UnderlyingAsset.PEARL, CoinKind.CRYPTO),
+  ofc('db4105d2-fc08-444a-920e-74e79dfdad73', 'ofcstarknet', 'Starknet', 18, UnderlyingAsset.STARKNET, CoinKind.CRYPTO),
+  tofc(
+    'b4485cab-9347-4a89-b6f2-8fd859a589bc',
+    'ofctstarknet',
+    'Testnet Starknet',
+    18,
+    UnderlyingAsset.STARKNET,
+    CoinKind.CRYPTO
+  ),
   ofc('5beca519-4479-4878-8e8a-a910226438c0', 'ofcada', 'Cardano', 6, UnderlyingAsset.ADA, CoinKind.CRYPTO),
   ofc(
     'e9b7ae6f-f893-44e6-87db-1bbb1469a3d6',
