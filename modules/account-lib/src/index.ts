@@ -206,6 +206,9 @@ export { Starknet };
 import * as Vet from '@bitgo/sdk-coin-vet';
 export { Vet };
 
+import * as Vfx from '@bitgo/sdk-coin-vfx';
+export { Vfx };
+
 import * as CosmosSharedCoin from '@bitgo/sdk-coin-cosmos';
 export { CosmosSharedCoin };
 
@@ -336,6 +339,8 @@ const coinBuilderMap = {
   tpolyx: Polyx.TransactionBuilderFactory,
   vet: Vet.TransactionBuilderFactory,
   tvet: Vet.TransactionBuilderFactory,
+  vfx: Vfx.TransactionBuilderFactory,
+  tvfx: Vfx.TransactionBuilderFactory,
   canton: Canton.TransactionBuilderFactory,
   tcanton: Canton.TransactionBuilderFactory,
   flrp: FlrP.TransactionBuilderFactory,
