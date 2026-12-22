@@ -957,4 +957,66 @@ describe('Sol Token Transfer Builder', () => {
       );
     });
   });
+
+  describe('Explicit transfer source', () => {
+    // A token account that is NOT the canonical ATA derived from (mint, sender).
+    const explicitSource = testData.tokenTransfers.sourceUSDC;
+
+    const buildTokenTransfer = async (sourceTokenAccountAddress?: string) => {
+      const txBuilder = factory.getTokenTransferBuilder();
+      txBuilder.nonce(recentBlockHash);
+      txBuilder.sender(walletPK);
+      txBuilder.send({ address: otherAccount.pub, amount, tokenName: nameUSDC, sourceTokenAccountAddress });
+      return txBuilder.build();
+    };
+
+    const findTokenTransfer = (tx) => {
+      const tokenTransfer = tx.toJson().instructionsData.find((i) => i.type === 'TokenTransfer');
+      should.exist(tokenTransfer);
+      return tokenTransfer;
+    };
+
+    it('debits the explicit source address when one is provided', async () => {
+      const canonicalSource = await Utils.getAssociatedTokenAccountAddress(mintUSDC, walletPK);
+      const tx = await buildTokenTransfer(explicitSource);
+      findTokenTransfer(tx).params.sourceAddress.should.equal(explicitSource);
+      findTokenTransfer(tx).params.sourceAddress.should.not.equal(canonicalSource);
+    });
+
+    it('derives the canonical ata when no source address is provided', async () => {
+      const canonicalSource = await Utils.getAssociatedTokenAccountAddress(mintUSDC, walletPK);
+      const tx = await buildTokenTransfer();
+      findTokenTransfer(tx).params.sourceAddress.should.equal(canonicalSource);
+      tx.toBroadcastFormat().should.equal((await buildTokenTransfer(canonicalSource)).toBroadcastFormat());
+    });
+
+    it('round-trips an explicit non-canonical source byte-for-byte', async () => {
+      const rawTx = (await buildTokenTransfer(explicitSource)).toBroadcastFormat();
+      should.equal(Utils.isValidRawTransaction(rawTx), true);
+      const rebuilt = await factory.from(rawTx).build();
+      findTokenTransfer(rebuilt).params.sourceAddress.should.equal(explicitSource);
+      rebuilt.toBroadcastFormat().should.equal(rawTx);
+    });
+
+    it('round-trips a derived source byte-for-byte', async () => {
+      const rawTx = (await buildTokenTransfer()).toBroadcastFormat();
+      should.equal(Utils.isValidRawTransaction(rawTx), true);
+      const rebuilt = await factory.from(rawTx).build();
+      rebuilt.toBroadcastFormat().should.equal(rawTx);
+    });
+
+    it('rejects an invalid explicit source address', () => {
+      const txBuilder = factory.getTokenTransferBuilder();
+      txBuilder.nonce(recentBlockHash);
+      txBuilder.sender(walletPK);
+      should(() =>
+        txBuilder.send({
+          address: otherAccount.pub,
+          amount,
+          tokenName: nameUSDC,
+          sourceTokenAccountAddress: invalidPubKey,
+        })
+      ).throwError('Invalid or missing sourceTokenAccountAddress, got: ' + invalidPubKey);
+    });
+  });
 });

@@ -29,6 +29,12 @@ export interface SendParams {
   tokenAddress?: string;
   programId?: string;
   decimalPlaces?: number;
+  /**
+   * SPL token account to debit. Defaults to the canonical associated token
+   * account derived from (mint, sender) when omitted. Set this when the funds
+   * live in a non-canonical token account.
+   */
+  sourceTokenAccountAddress?: string;
 }
 
 const UNSIGNED_BIGINT_MAX = BigInt('18446744073709551615');
@@ -94,6 +100,7 @@ export class TokenTransferBuilder extends TransactionBuilder {
           tokenAddress: transferInstruction.params.tokenAddress,
           programId: transferInstruction.params.programId,
           decimalPlaces: transferInstruction.params.decimalPlaces,
+          sourceTokenAccountAddress: transferInstruction.params.sourceAddress,
         });
       }
       if (instruction.type === InstructionBuilderTypes.CreateAssociatedTokenAccount) {
@@ -118,8 +125,19 @@ export class TokenTransferBuilder extends TransactionBuilder {
    * @param {string} params.tokenName - name of token that is intended to send
    * @returns {TransactionBuilder} This transaction builder
    */
-  send({ address, amount, tokenName, tokenAddress, programId, decimalPlaces }: SendParams): this {
+  send({
+    address,
+    amount,
+    tokenName,
+    tokenAddress,
+    programId,
+    decimalPlaces,
+    sourceTokenAccountAddress,
+  }: SendParams): this {
     validateAddress(address, 'address');
+    if (sourceTokenAccountAddress) {
+      validateAddress(sourceTokenAccountAddress, 'sourceTokenAccountAddress');
+    }
     if (!amount || !isValidAmount(amount)) {
       throw new BuildTransactionError('Invalid or missing amount, got: ' + amount);
     }
@@ -127,7 +145,15 @@ export class TokenTransferBuilder extends TransactionBuilder {
       throw new BuildTransactionError(`input amount ${amount} exceeds big int limit ${UNSIGNED_BIGINT_MAX}`);
     }
 
-    this._sendParams.push({ address, amount, tokenName: tokenName, tokenAddress, programId, decimalPlaces });
+    this._sendParams.push({
+      address,
+      amount,
+      tokenName: tokenName,
+      tokenAddress,
+      programId,
+      decimalPlaces,
+      sourceTokenAccountAddress,
+    });
     return this;
   }
 
@@ -182,7 +208,9 @@ export class TokenTransferBuilder extends TransactionBuilder {
             throw new Error(`Could not determine token information for ${sendParams.tokenName}`);
           }
         }
-        const sourceAddress = await getAssociatedTokenAccountAddress(tokenAddress, this._sender, false, programId);
+        const sourceAddress =
+          sendParams.sourceTokenAccountAddress ??
+          (await getAssociatedTokenAccountAddress(tokenAddress, this._sender, false, programId));
         return {
           type: InstructionBuilderTypes.TokenTransfer,
           params: {
