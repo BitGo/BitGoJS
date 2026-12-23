@@ -407,6 +407,72 @@ describe('SOL verifyTransaction: no-recipient staking intent validation (authori
         .should.be.rejectedWith(/StakingAuthorize newAuthorizeAddress does not match intended newWithdrawPublicKey/);
     });
 
+    it('pins the withdraw-handover rule: a Staker change to another target is rejected even beside a correct Withdrawer change', async function () {
+      // `authorize` is strictly a withdraw-authority handover, so every Authorize instruction — Staker
+      // included — must move authority to newWithdrawPublicKey. A future staker-rotation intent needs its
+      // own validator; this test pins that a Staker change to a different target cannot ride along.
+      const makeRawTxBase64 = (instructions: Parameters<SolTransaction['add']>) => {
+        const tx = new SolTransaction();
+        tx.recentBlockhash = blockHash;
+        tx.feePayer = new PublicKey(wallet.pub);
+        tx.add(...instructions);
+        return tx.serialize({ verifySignatures: false, requireAllSignatures: false }).toString('base64');
+      };
+      const stakerToAttackerTx = makeRawTxBase64([
+        StakeProgram.authorize({
+          stakePubkey: new PublicKey(stakeAccount.pub),
+          authorizedPubkey: new PublicKey(wallet.pub),
+          newAuthorizedPubkey: new PublicKey(newWithdrawKey.pub),
+          stakeAuthorizationType: StakeAuthorizationLayout.Withdrawer,
+        }),
+        StakeProgram.authorize({
+          stakePubkey: new PublicKey(stakeAccount.pub),
+          authorizedPubkey: new PublicKey(wallet.pub),
+          newAuthorizedPubkey: new PublicKey(attackerKey.pub),
+          stakeAuthorizationType: StakeAuthorizationLayout.Staker,
+        }),
+      ]);
+      for (const coin of [tsol, sol]) {
+        await coin
+          .verifyTransaction({
+            txPrebuild: { txBase64: stakerToAttackerTx },
+            txParams: signingTxParams(validAuthorizeIntent, coin.getChain()),
+            wallet: walletOf(wallet.pub),
+          } as never)
+          .should.be.rejectedWith(/StakingAuthorize newAuthorizeAddress.*\(Staker authority\)/);
+      }
+    });
+
+    it('accepts a Withdrawer change that carries a lockup custodian account, which the intent does not compare', async function () {
+      // The lockup custodian is a signer-only account and receives no authority, so its presence (here an
+      // unrelated key) must not change the outcome: the change is validated on newAuthorizeAddress alone.
+      const makeRawTxBase64 = (instructions: Parameters<SolTransaction['add']>) => {
+        const tx = new SolTransaction();
+        tx.recentBlockhash = blockHash;
+        tx.feePayer = new PublicKey(wallet.pub);
+        tx.add(...instructions);
+        return tx.serialize({ verifySignatures: false, requireAllSignatures: false }).toString('base64');
+      };
+      const withdrawerWithCustodianTx = makeRawTxBase64([
+        StakeProgram.authorize({
+          stakePubkey: new PublicKey(stakeAccount.pub),
+          authorizedPubkey: new PublicKey(wallet.pub),
+          newAuthorizedPubkey: new PublicKey(newWithdrawKey.pub),
+          stakeAuthorizationType: StakeAuthorizationLayout.Withdrawer,
+          custodianPubkey: new PublicKey(attackerKey.pub),
+        }),
+      ]);
+      for (const coin of [tsol, sol]) {
+        (
+          await coin.verifyTransaction({
+            txPrebuild: { txBase64: withdrawerWithCustodianTx },
+            txParams: signingTxParams(validAuthorizeIntent, coin.getChain()),
+            wallet: walletOf(wallet.pub),
+          } as never)
+        ).should.equal(true);
+      }
+    });
+
     it('decodeRawAuthorizeType rejects anything but an 8-byte AuthorizeChecked', function () {
       const withData = (data: Buffer) =>
         new TransactionInstruction({ programId: StakeProgram.programId, keys: [], data });
