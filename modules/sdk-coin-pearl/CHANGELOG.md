@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.48](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-pearl%401.1.47...%40bitgo%2Fsdk-coin-pearl%401.1.48) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-pearl
+
+
+
+
+
 ## [1.1.47](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-pearl%401.1.46...%40bitgo%2Fsdk-coin-pearl%401.1.47) (2026-12-22)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-pearl

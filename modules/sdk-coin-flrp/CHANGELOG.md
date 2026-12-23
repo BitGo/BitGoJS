@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.23](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flrp%401.21.22...%40bitgo%2Fsdk-coin-flrp%401.21.23) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-flrp
+
+
+
+
+
 ## [1.21.22](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-flrp%401.21.21...%40bitgo%2Fsdk-coin-flrp%401.21.22) (2026-12-22)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-flrp
