@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-vfx%401.1.0...%40bitgo%2Fsdk-coin-vfx%401.1.1) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-vfx
+
+
+
+
+
 # 1.1.0 (2026-12-22)
 
 ### Bug Fixes

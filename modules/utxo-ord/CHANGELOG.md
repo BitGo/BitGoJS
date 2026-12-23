@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.35.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-ord%401.35.6...%40bitgo%2Futxo-ord%401.35.7) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/utxo-ord
+
+
+
+
+
 ## [1.35.6](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-ord%401.35.5...%40bitgo%2Futxo-ord%401.35.6) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/utxo-ord

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.51.16](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Funspents%400.51.15...%40bitgo%2Funspents%400.51.16) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/unspents
+
+
+
+
+
 ## [0.51.15](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Funspents%400.51.14...%40bitgo%2Funspents%400.51.15) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/unspents

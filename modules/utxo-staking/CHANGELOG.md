@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-staking%402.2.6...%40bitgo%2Futxo-staking%402.2.7) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/utxo-staking
+
+
+
+
+
 ## [2.2.6](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-staking%402.2.5...%40bitgo%2Futxo-staking%402.2.6) (2026-12-15)
 
 **Note:** Version bump only for package @bitgo/utxo-staking

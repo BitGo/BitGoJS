@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.8.75](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-bera%402.8.74...%40bitgo%2Fsdk-coin-bera%402.8.75) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-bera
+
+
+
+
+
 ## [2.8.74](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-bera%402.8.73...%40bitgo%2Fsdk-coin-bera%402.8.74) (2026-12-22)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-bera

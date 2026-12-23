@@ -1,7 +1,7 @@
 {
   "name": "@bitgo/utxo-bin",
   "description": "Command-line utility for BitGo UTXO transactions",
-  "version": "3.28.19",
+  "version": "3.28.20",
   "files": [
     "dist/**/*"
   ],
@@ -29,11 +29,11 @@
   },
   "bin": "./dist/bin/index.js",
   "dependencies": {
-    "@bitgo/blockapis": "^1.13.16",
+    "@bitgo/blockapis": "^1.13.17",
     "@bitgo/statics": "^59.42.0",
-    "@bitgo/unspents": "^0.51.15",
-    "@bitgo/utxo-core": "^1.42.6",
-    "@bitgo/utxo-lib": "^11.26.0",
+    "@bitgo/unspents": "^0.51.16",
+    "@bitgo/utxo-core": "^1.42.7",
+    "@bitgo/utxo-lib": "^11.26.1",
     "@bitgo/wasm-utxo": "^5.32.0",
     "@noble/curves": "1.8.1",
     "archy": "^1.0.0",

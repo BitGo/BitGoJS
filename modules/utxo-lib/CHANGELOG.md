@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.26.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-lib%4011.26.0...%40bitgo%2Futxo-lib%4011.26.1) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/utxo-lib
+
+
+
+
+
 # [11.26.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Futxo-lib%4011.25.3...%40bitgo%2Futxo-lib%4011.26.0) (2026-12-15)
 
 ### Features

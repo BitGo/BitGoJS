@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [40.18.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.18.0...%40bitgo%2Fsdk-core%4040.18.1) (2026-12-23)
+
+**Note:** Version bump only for package @bitgo/sdk-core
+
+
+
+
+
 # [40.18.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.17.0...%40bitgo%2Fsdk-core%4040.18.0) (2026-12-22)
 
 ### Bug Fixes
