@@ -1,5 +1,9 @@
 import assert from 'assert';
-import { NO_RECIPIENT_TX_TYPES, resolveEffectiveTxParams } from '../../../../../src/bitgo/utils/tss/recipientUtils';
+import {
+  NO_RECIPIENT_TX_TYPES,
+  resolveEffectiveTxParams,
+  verifyNoRecipientIntent,
+} from '../../../../../src/bitgo/utils/tss/recipientUtils';
 import { InvalidTransactionError } from '../../../../../src/bitgo/errors';
 import { PopulatedIntent, TxRequest } from '../../../../../src/bitgo/utils/tss/baseTypes';
 
@@ -1191,6 +1195,128 @@ describe('recipientUtils', function () {
         const txRequest = makeTxRequest({ intent: { intentType: 'stakingAuthorize' } as any });
         assert.throws(() => resolveEffectiveTxParams(txRequest, {}), InvalidTransactionError);
       });
+      it('propagates newWithdrawPublicKey and stakeAccount from authorize intent', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'authorize',
+            newWithdrawPublicKey: 'SomePubkey123',
+            stakeAccount: 'StakeAcct456',
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {});
+        assert.strictEqual(result.newWithdrawPublicKey, 'SomePubkey123');
+        assert.strictEqual(result.stakeAccount, 'StakeAcct456');
+      });
+
+      it('does not overwrite caller-supplied authorize fields', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'authorize',
+            newWithdrawPublicKey: 'IntentKey',
+            stakeAccount: 'IntentAcct',
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {
+          newWithdrawPublicKey: 'CallerKey',
+          stakeAccount: 'CallerAcct',
+        });
+        assert.strictEqual(result.newWithdrawPublicKey, 'CallerKey');
+        assert.strictEqual(result.stakeAccount, 'CallerAcct');
+      });
+
+      it('propagates validatorAddress, stakingAddress, and stakingAddresses from delegate intent', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'delegate',
+            validatorAddress: 'ValidatorVote123',
+            stakingAddress: 'StakeAcct1',
+            stakingAddresses: ['StakeAcct1', 'StakeAcct2'],
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {});
+        assert.strictEqual(result.validatorAddress, 'ValidatorVote123');
+        assert.strictEqual(result.stakingAddress, 'StakeAcct1');
+        assert.deepStrictEqual(result.stakingAddresses, ['StakeAcct1', 'StakeAcct2']);
+      });
+
+      it('propagates stakingAddress and stakingAddresses from deactivate intent', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'deactivate',
+            stakingAddress: 'StakeAcct1',
+            stakingAddresses: ['StakeAcct1', 'StakeAcct2'],
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {});
+        assert.strictEqual(result.stakingAddress, 'StakeAcct1');
+        assert.deepStrictEqual(result.stakingAddresses, ['StakeAcct1', 'StakeAcct2']);
+      });
+
+      it('does not leak SOL staking fields onto unrelated intent types', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'payment',
+            recipients: [{ address: { address: 'Dest' }, amount: { value: '1', symbol: 'sol' } }],
+            newWithdrawPublicKey: 'SomeKey',
+            stakeAccount: 'StakeAcct',
+            validatorAddress: 'Validator',
+            stakingAddress: 'StakeAcct',
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {}, 'sol');
+        assert.strictEqual(result.newWithdrawPublicKey, undefined);
+        assert.strictEqual(result.stakeAccount, undefined);
+        assert.strictEqual(result.validatorAddress, undefined);
+        assert.strictEqual(result.stakingAddress, undefined);
+      });
+    });
+  });
+
+  describe('verifyNoRecipientIntent', function () {
+    const validators = {
+      delegate: {
+        expectedDecodedTypes: ['StakingDelegate'],
+        verifyIntentFields: (_explained: unknown, txParams: { validatorAddress?: string }) => {
+          if (!txParams.validatorAddress) {
+            throw new InvalidTransactionError('missing validatorAddress');
+          }
+        },
+      },
+    };
+
+    it('passes when intentType, decodedType, and verifyIntentFields all match', function () {
+      assert.doesNotThrow(() =>
+        verifyNoRecipientIntent(validators, { type: 'delegate', validatorAddress: 'Val1' }, { type: 'StakingDelegate' })
+      );
+    });
+
+    it('throws when intentType is missing or not in validators (fail closed)', function () {
+      assert.throws(
+        () => verifyNoRecipientIntent(validators, {}, { type: 'StakingDelegate' }),
+        InvalidTransactionError
+      );
+      assert.throws(
+        () => verifyNoRecipientIntent(validators, { type: 'unknown' }, { type: 'StakingDelegate' }),
+        InvalidTransactionError
+      );
+      assert.throws(
+        () => verifyNoRecipientIntent({}, { type: 'delegate' }, { type: 'StakingDelegate' }),
+        InvalidTransactionError
+      );
+    });
+
+    it('throws when decodedType does not match expectedDecodedTypes', function () {
+      assert.throws(
+        () => verifyNoRecipientIntent(validators, { type: 'delegate', validatorAddress: 'Val1' }, { type: 'Send' }),
+        InvalidTransactionError
+      );
+    });
+
+    it('propagates errors from verifyIntentFields', function () {
+      assert.throws(
+        () => verifyNoRecipientIntent(validators, { type: 'delegate' }, { type: 'StakingDelegate' }),
+        /missing validatorAddress/
+      );
     });
 
     describe('customTx rawTx propagation', function () {

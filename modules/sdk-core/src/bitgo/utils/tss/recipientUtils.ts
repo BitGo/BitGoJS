@@ -1,5 +1,5 @@
 import { coins } from '@bitgo/statics';
-import { TransactionParams } from '../../baseCoin';
+import { NoRecipientIntentSpec, TransactionParams } from '../../baseCoin';
 import { InvalidTransactionError } from '../../errors';
 import { PopulatedIntent, TxRequest } from './baseTypes';
 
@@ -278,6 +278,63 @@ export function resolveEffectiveTxParams(
     effectiveTxParams.stakingRequestId = intentStakingRequestId;
   }
 
+  // Propagate SOL staking intent fields from the persisted intent so Sol.verifyTransaction can
+  // bind every decoded Authorize / Delegate / Deactivate instruction to what the user requested
+  // on signing paths that carry no caller txParams (e.g. pendingApproval / TSS signing).
+  //
+  // Caller-supplied values take precedence, matching the recipients handling above. The caller's txParams are
+  // the signer's own local input, while the persisted intent is served by the same backend as the prebuild, so
+  // under the malicious-prebuild threat it is not more trustworthy than the caller. A caller stakingAddress that
+  // adds to the intent's stakingAddresses can only narrow what passes: Sol requires the tx to cover every
+  // expected stake account.
+  const solIntent = txRequest.intent as PopulatedIntent | undefined;
+  if (
+    !effectiveTxParams.newWithdrawPublicKey &&
+    effectiveTxParams.type === 'authorize' &&
+    solIntent?.intentType === 'authorize' &&
+    typeof solIntent.newWithdrawPublicKey === 'string' &&
+    solIntent.newWithdrawPublicKey !== ''
+  ) {
+    effectiveTxParams.newWithdrawPublicKey = solIntent.newWithdrawPublicKey;
+  }
+  if (
+    !effectiveTxParams.stakeAccount &&
+    effectiveTxParams.type === 'authorize' &&
+    solIntent?.intentType === 'authorize' &&
+    typeof solIntent.stakeAccount === 'string' &&
+    solIntent.stakeAccount !== ''
+  ) {
+    effectiveTxParams.stakeAccount = solIntent.stakeAccount;
+  }
+  if (
+    !effectiveTxParams.stakingAddress &&
+    (effectiveTxParams.type === 'delegate' || effectiveTxParams.type === 'deactivate') &&
+    solIntent?.intentType === effectiveTxParams.type &&
+    typeof solIntent.stakingAddress === 'string' &&
+    solIntent.stakingAddress !== ''
+  ) {
+    effectiveTxParams.stakingAddress = solIntent.stakingAddress;
+  }
+  if (
+    !effectiveTxParams.stakingAddresses &&
+    (effectiveTxParams.type === 'delegate' || effectiveTxParams.type === 'deactivate') &&
+    solIntent?.intentType === effectiveTxParams.type &&
+    Array.isArray(solIntent.stakingAddresses) &&
+    solIntent.stakingAddresses.length > 0 &&
+    solIntent.stakingAddresses.every((addr): addr is string => typeof addr === 'string' && addr !== '')
+  ) {
+    effectiveTxParams.stakingAddresses = solIntent.stakingAddresses;
+  }
+  if (
+    !effectiveTxParams.validatorAddress &&
+    effectiveTxParams.type === 'delegate' &&
+    solIntent?.intentType === 'delegate' &&
+    typeof solIntent.validatorAddress === 'string' &&
+    solIntent.validatorAddress !== ''
+  ) {
+    effectiveTxParams.validatorAddress = solIntent.validatorAddress;
+  }
+
   const intent = txRequest.intent as PopulatedIntent;
 
   // Propagate the persisted FLRP staking intent (CECHO-2904): staking-service-created txRequests
@@ -432,4 +489,43 @@ export function resolveEffectiveTxParams(
   }
 
   return effectiveTxParams;
+}
+
+/**
+ * Verify a no-recipient transaction against a coin's declarative validator table.
+ *
+ * Fails closed:
+ * - Throws `InvalidTransactionError` if `txParams.type` is missing or not registered in `validators`.
+ * - Throws `InvalidTransactionError` if `decodedType` is missing or not in `spec.expectedDecodedTypes`.
+ * - Runs `spec.verifyIntentFields(explainedTx, txParams)` when provided.
+ */
+export function verifyNoRecipientIntent<TExplained = unknown>(
+  validators: Record<string, NoRecipientIntentSpec<TExplained>>,
+  txParams: TransactionParams,
+  explainedTx: TExplained,
+  decodedType?: string
+): void {
+  const intentType = txParams.type;
+  if (!intentType || !Object.prototype.hasOwnProperty.call(validators, intentType)) {
+    throw new InvalidTransactionError(
+      `Unsupported or unvalidated no-recipient intent type: ${intentType ?? '<missing>'}`
+    );
+  }
+  const spec = validators[intentType];
+  const explainedType =
+    typeof explainedTx === 'object' &&
+    explainedTx !== null &&
+    'type' in explainedTx &&
+    typeof explainedTx.type === 'string'
+      ? explainedTx.type
+      : '';
+  const actualDecodedType = decodedType ?? explainedType;
+  if (!actualDecodedType || !spec.expectedDecodedTypes.includes(actualDecodedType)) {
+    throw new InvalidTransactionError(
+      `Decoded transaction type '${
+        actualDecodedType || '<missing>'
+      }' does not match declared intent type '${intentType}' (expected one of: ${spec.expectedDecodedTypes.join(', ')})`
+    );
+  }
+  spec.verifyIntentFields?.(explainedTx, txParams);
 }
