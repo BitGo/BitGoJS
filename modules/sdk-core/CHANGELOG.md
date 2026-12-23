@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.18.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.17.0...%40bitgo%2Fsdk-core%4040.18.0) (2026-12-22)
+
+### Bug Fixes
+
+* **sdk-core:** verify the CoinCover signed payload as public_key plus 3 fields ([413f79d](https://github.com/BitGo/BitGoJS/commit/413f79d6226d16d3d7d251ccbc7d1f1a66ccbe1f))
+
+### Features
+
+* **sdk-core:** support Sui rawTx in sendMany customTx ([3e5e3a6](https://github.com/BitGo/BitGoJS/commit/3e5e3a6ea117fc9e6049966f904f3896e6ce4c7a))
+* use native crypto.argon2 when available ([67d00f0](https://github.com/BitGo/BitGoJS/commit/67d00f0d27a965cc4145ccbbbbf4970353c2c712))
+
+
 # [40.17.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.16.0...%40bitgo%2Fsdk-core%4040.17.0) (2026-12-18)
 
 ### Features

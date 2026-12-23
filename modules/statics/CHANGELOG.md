@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [59.42.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.41.0...%40bitgo%2Fstatics%4059.42.0) (2026-12-22)
+
+### Bug Fixes
+
+* **statics:** gate USDT custody for European entities ([0837d4a](https://github.com/BitGo/BitGoJS/commit/0837d4a354db5b70f9950b783c3637b09b963258))
+
+### Features
+
+* **statics:** add ofcstarknet and ofctstarknet OFC coins ([d01acf4](https://github.com/BitGo/BitGoJS/commit/d01acf44e1a15cf9af483d3ef7c74093bec6017c))
+* **statics:** add RESTRICTED_BITGO_INDIA coin feature ([df5f78e](https://github.com/BitGo/BitGoJS/commit/df5f78e46ef2b6daf3401a6d64904ed81bee03ce))
+* **statics:** advertise bulk transactions for starknet ([4880e0b](https://github.com/BitGo/BitGoJS/commit/4880e0ba96b738497df45a4de980d1e1589c1cb5))
+
+
 # [59.41.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fstatics%4059.40.0...%40bitgo%2Fstatics%4059.41.0) (2026-12-18)
 
 ### Features

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.3.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.5...%40bitgo%2Fsdk-coin-sui%407.3.0) (2026-12-22)
+
+### Bug Fixes
+
+* **sdk-coin-sui:** report a Hashi redeem's hBTC as moving to Hashi ([17b803f](https://github.com/BitGo/BitGoJS/commit/17b803ff11d840a391ef524626fb2fffc5c60365))
+
+### Features
+
+* **sdk-core:** support Sui rawTx in sendMany customTx ([3e5e3a6](https://github.com/BitGo/BitGoJS/commit/3e5e3a6ea117fc9e6049966f904f3896e6ce4c7a))
+
+
 ## [7.2.5](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sui%407.2.4...%40bitgo%2Fsdk-coin-sui%407.2.5) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sui

@@ -1,0 +1,14 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+# 1.1.0 (2026-12-22)
+
+### Bug Fixes
+
+* **sdk-coin-vfx:** align in-repo dependency versions ([3869f64](https://github.com/BitGo/BitGoJS/commit/3869f649070fd3504a462cfb6d215e763f9ef147))
+
+### Features
+
+* **sdk-coin-vfx:** implement VerifiedX SDK module ([eb5ce0b](https://github.com/BitGo/BitGoJS/commit/eb5ce0bf7bce67122630d2f041b98b1a1839c9b2))

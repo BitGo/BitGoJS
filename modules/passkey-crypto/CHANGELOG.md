@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.11.22](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fpasskey-crypto%400.11.21...%40bitgo%2Fpasskey-crypto%400.11.22) (2026-12-22)
+
+**Note:** Version bump only for package @bitgo/passkey-crypto
+
+
+
+
+
 ## [0.11.21](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fpasskey-crypto%400.11.20...%40bitgo%2Fpasskey-crypto%400.11.21) (2026-12-18)
 
 **Note:** Version bump only for package @bitgo/passkey-crypto
