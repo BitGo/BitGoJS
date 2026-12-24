@@ -1,6 +1,7 @@
 import assert from 'assert';
 import should from 'should';
 import { STACKS_MAINNET, STACKS_TESTNET } from '@stacks/network';
+import { MultiSigSpendingCondition } from '@stacks/transactions';
 import { TransactionType, rawPrvToExtendedKeys } from '@bitgo/sdk-core';
 
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
@@ -48,6 +49,108 @@ describe('Stacks: Send Many Builder', function () {
 
         txBuilder._network.should.deepEqual(STACKS_TESTNET);
         txBuilderProd._network.should.deepEqual(STACKS_MAINNET);
+      });
+    });
+
+    describe('signing key validation', () => {
+      const pubs = [testData.pub1, testData.pub2, testData.pub3];
+      const foreignPrv = testData.secretKey1;
+      const notOwnKey = { name: 'SigningError', message: /is not one of the transaction's keys/ };
+
+      const buildUnsignedHex = async (pubKeys: string | string[], numberSignatures: number) => {
+        const builder = initTxBuilder();
+        builder.fromPubKey(pubKeys);
+        builder.numberSignatures(numberSignatures);
+        return (await builder.build()).toBroadcastFormat();
+      };
+      const getCondition = (tx: unknown) =>
+        (tx as { stxTransaction: { auth: { spendingCondition: MultiSigSpendingCondition } } }).stxTransaction.auth
+          .spendingCondition;
+
+      [testData.prv1, testData.prv2, testData.prv3].forEach((prv, index) => {
+        it(`should sign a 2-of-3 with own key ${index + 1}`, async () => {
+          const unsignedHex = await buildUnsignedHex(pubs, 2);
+          const builder = factory.from(unsignedHex);
+          builder.sign({ key: prv });
+          const tx = await builder.build();
+          should.equal(tx.signature.length, 1);
+          should.equal(getCondition(tx).fields.length, 3);
+          should.equal(tx.toJson().from, (await factory.from(unsignedHex).build()).toJson().from);
+        });
+      });
+
+      it('should reject a foreign key on an unsigned 2-of-3 and leave its keys unchanged', async () => {
+        const unsignedHex = await buildUnsignedHex(pubs, 2);
+        const builder = factory.from(unsignedHex);
+        assert.throws(() => builder.sign({ key: foreignPrv }), notOwnKey);
+        should.deepEqual((builder as any)._fromPubKeys, pubs);
+        should.equal((await builder.build()).toBroadcastFormat(), unsignedHex);
+      });
+
+      it('should reject a foreign key on a half-signed 2-of-3', async () => {
+        const builder = factory.from(await buildUnsignedHex(pubs, 2));
+        builder.sign({ key: testData.prv1 });
+        const halfSigned = await builder.build();
+        const secondBuilder = factory.from(halfSigned.toBroadcastFormat());
+        assert.throws(() => secondBuilder.sign({ key: foreignPrv }), notOwnKey);
+      });
+
+      it('should reject a foreign key whether it signs before or after fromPubKey', () => {
+        const signLast = initTxBuilder();
+        signLast.fromPubKey(pubs);
+        assert.throws(() => signLast.sign({ key: foreignPrv }), notOwnKey);
+
+        const signFirst = initTxBuilder();
+        signFirst.sign({ key: foreignPrv });
+        assert.throws(() => signFirst.fromPubKey(pubs), notOwnKey);
+      });
+
+      it('should reject a foreign key on a single-sig transaction', async () => {
+        const unsignedHex = await buildUnsignedHex(testData.pub1, 1);
+        assert.throws(() => factory.from(unsignedHex).sign({ key: foreignPrv }), notOwnKey);
+
+        const builder = factory.from(unsignedHex);
+        builder.sign({ key: testData.prv1 });
+        const signedHex = (await builder.build()).toBroadcastFormat();
+        assert.throws(() => factory.from(signedHex).sign({ key: foreignPrv }), notOwnKey);
+      });
+
+      it('should not append the signer as an extra key when the public keys are uncompressed', async () => {
+        // Only pins that the key set is left alone. Such a transaction still does not verify, see
+        // 'does not verify an uncompressed-key multisig tx'.
+        const builder = initTxBuilder();
+        builder.fromPubKey(
+          [testData.prv1, testData.prv2, testData.prv3].map((prv) => new KeyPair({ prv }).getKeys().pub)
+        );
+        builder.sign({ key: testData.prv1 });
+        const tx = await builder.build();
+        should.equal(tx.signature.length, 1);
+        should.equal(getCondition(tx).fields.length, 3);
+      });
+
+      it('should sign a 3-of-5', async () => {
+        const prvs = ['04', '05'].map((byte) => byte.repeat(32) + '01');
+        const fivePubs = [...pubs, ...prvs.map((prv) => new KeyPair({ prv }).getKeys(true).pub)];
+        const builder = factory.from(await buildUnsignedHex(fivePubs, 3));
+        [testData.prv1, testData.prv3, prvs[1]].forEach((key) => builder.sign({ key }));
+        const tx = await builder.build();
+        should.equal(tx.signature.length, 3);
+        should.equal(getCondition(tx).fields.length, 5);
+        should.equal(getCondition(tx).signaturesRequired, 3);
+      });
+
+      it('should keep exactly 3 auth fields through a 2-of-3 signing round trip', async () => {
+        const unsignedHex = await buildUnsignedHex(pubs, 2);
+        const firstBuilder = factory.from(unsignedHex);
+        firstBuilder.sign({ key: testData.prv1 });
+        const halfSigned = await firstBuilder.build();
+        const secondBuilder = factory.from(halfSigned.toBroadcastFormat());
+        secondBuilder.sign({ key: testData.prv2 });
+        const signed = await secondBuilder.build();
+        should.equal(signed.signature.length, 2);
+        should.equal(getCondition(signed).fields.length, 3);
+        should.exist((signed as any).stxTransaction.verifyOrigin());
+        should.equal(signed.toJson().from, halfSigned.toJson().from);
       });
     });
 
