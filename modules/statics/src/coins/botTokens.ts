@@ -21035,4 +21035,22 @@ export const botTokens = [
     undefined,
     undefined
   ),
+  AccountCtors.erc20(
+    '9d419f50-d3fd-4f5a-aadb-bb8d77e3b17b',
+    'eth:clear',
+    'Clearpool',
+    18,
+    '0x5200f539478f58d9aea962095ba3b16b5e550e00',
+    'eth:clear' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
 ];
