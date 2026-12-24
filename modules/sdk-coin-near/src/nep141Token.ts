@@ -83,14 +83,16 @@ export class Nep141Token extends Near {
         }
         recipient.tokenName = coinConfig.name;
       });
+      // A token enablement is a storage deposit, so its output amount is the deposit, not the recipient amount.
+      const isTokenEnablement = txParams.type === 'enabletoken';
       const filteredRecipients = txParams.recipients?.map((recipient) => ({
         address: recipient.address,
-        amount: recipient.amount,
+        ...(!isTokenEnablement && { amount: recipient.amount }),
         tokenName: recipient.tokenName,
       }));
       const filteredOutputs = explainedTx.outputs.map((output) => ({
         address: output.address,
-        amount: output.amount,
+        ...(!isTokenEnablement && { amount: output.amount }),
         tokenName: output.tokenName,
       }));
       const outputsMatch = JSON.stringify(filteredRecipients) === JSON.stringify(filteredOutputs);
@@ -100,7 +102,7 @@ export class Nep141Token extends Near {
       for (const recipient of txParams.recipients) {
         totalAmount = totalAmount.plus(recipient.amount);
       }
-      if (!totalAmount.isEqualTo(explainedTx.outputAmount)) {
+      if (!isTokenEnablement && !totalAmount.isEqualTo(explainedTx.outputAmount)) {
         throw new Error('Tx total amount does not match with expected total amount field');
       }
     }

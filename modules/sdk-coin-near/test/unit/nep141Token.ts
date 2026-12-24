@@ -148,6 +148,36 @@ describe('Nep141Token', () => {
       isTransactionVerified.should.equal(true);
     });
 
+    describe('token enablement', () => {
+      const enablementParams = (address: string) => ({
+        type: 'enabletoken',
+        recipients: [{ address, amount: '0', tokenName: nep141TokenName }],
+      });
+
+      it('should succeed to verify a self storage deposit enablement', async () => {
+        const txPrebuild = { txHex: testData.rawTx.selfStorageDeposit.unsigned, txInfo: {} };
+        const txParams = enablementParams(testData.accounts.account1.address);
+        const isTransactionVerified = await baseCoin.verifyTransaction({ txParams, txPrebuild, wallet });
+        isTransactionVerified.should.equal(true);
+      });
+
+      it('should fail an enablement whose recipient address does not match', async () => {
+        const txPrebuild = { txHex: testData.rawTx.selfStorageDeposit.unsigned, txInfo: {} };
+        const txParams = enablementParams(testData.accounts.account3.address);
+        await baseCoin
+          .verifyTransaction({ txParams, txPrebuild, wallet })
+          .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+      });
+
+      it('should still reject the same recipients when the type is not enabletoken', async () => {
+        const txPrebuild = { txHex: testData.rawTx.selfStorageDeposit.unsigned, txInfo: {} };
+        const txParams = { recipients: enablementParams(testData.accounts.account1.address).recipients };
+        await baseCoin
+          .verifyTransaction({ txParams, txPrebuild, wallet })
+          .should.rejectedWith('Tx outputs does not match with expected txParams recipients');
+      });
+    });
+
     it('should fail when tx hex is missing', async () => {
       const txPrebuild = newTxPrebuild();
       txPrebuild.txHex = '';
