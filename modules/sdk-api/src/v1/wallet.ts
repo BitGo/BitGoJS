@@ -2681,7 +2681,24 @@ Wallet.prototype.sweep = async function (params) {
   assert(_.sumBy(params.unspents, 'value') - _.sumBy(parsedUnsignedTx.outs, 'value') === Number(approximateTxFee));
 
   const plainUserKey = await this.bitgo.decrypt({ password: params.walletPassphrase, input: params.userKey });
-  const halfSignedTx = await this.signTransaction({ ...unsignedTx, signingKey: plainUserKey });
+
+  // Legacy safe wallets decrypt to a single WIF key; HD wallets decrypt to an xprv that must be derived per input.
+  let keyParams: { keychain: any } | { signingKey: string };
+  if (/^[xt]prv/.test(plainUserKey)) {
+    const xpub = bip32.fromBase58(plainUserKey).neutered().toBase58();
+    const walletKeychain = _.find(this.keychains, { xpub });
+    if (!walletKeychain) {
+      throw new Error('decrypted user key is not a keychain on this wallet');
+    }
+    const keychain = await this.bitgo.keychains().get({ xpub });
+    keychain.xprv = plainUserKey;
+    keychain.walletSubPath = walletKeychain.path;
+    keyParams = { keychain };
+  } else {
+    keyParams = { signingKey: plainUserKey };
+  }
+
+  const halfSignedTx = await this.signTransaction({ ...unsignedTx, ...keyParams });
 
   return await this.sendTransaction({
     tx: halfSignedTx.tx,
