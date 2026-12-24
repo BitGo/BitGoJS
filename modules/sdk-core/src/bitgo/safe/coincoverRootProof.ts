@@ -15,9 +15,10 @@
  *   3. key_id matches.
  *   4. external_customer_id and external_package_id match the enterprise and the safe.
  *   5. public_key, rebuilt for the slot, equals the stored root pub.
- *   6. The top-level signed_fields is exactly the three fields.
- *   7. derived_root encodes the same key and chain code as public_key.
- *   8. derived_root is present in the slot's shape: xpub for secp256k1, pub for ed25519.
+ *   6. The top-level signed_fields is exactly the three fields (full verifier only).
+ *   7. derived_root encodes the same key and chain code as public_key (full verifier only).
+ *   8. derived_root is present in the slot's shape: xpub for secp256k1, pub for ed25519 (full
+ *      verifier only).
  */
 
 import { p256 } from '@noble/curves/p256';
@@ -45,6 +46,13 @@ export interface CoinCoverRootProof {
   /** The response's top-level `signed_fields`, verbatim. */
   signedFields: readonly string[];
 }
+
+/**
+ * A root wallet platform already stored. Wallet platform keeps neither `derived_root` nor the
+ * top-level `signed_fields`; both are unsigned response fields, and the signed payload still binds
+ * the key, the ids and the signed fields.
+ */
+export type CoinCoverStoredRootProof = Omit<CoinCoverRootProof, 'derivedRoot' | 'signedFields'>;
 
 /** CoinCover's `derived_root`: the issuer's own encoding of the same root, one field per curve. */
 export interface CoinCoverDerivedRoot {
@@ -200,11 +208,11 @@ function parseAttestationPublicKey(encoded: string): Uint8Array | undefined {
 }
 
 /**
- * Verifies the CoinCover issuance proof for a safe root. Resolves when every check listed at the
- * top of this file passes; throws `CoinCoverRootProofError` on the first failed check. The
- * signature is checked first, so every later failure is about authenticated input.
+ * Runs every check on the signed payload: the signature, the payload's keys, the ids, and the root
+ * pub. Returns the validated `public_key`.
+ * The signature is checked first, so every later failure is about authenticated input.
  */
-export async function verifyCoinCoverSafeRootProof(proof: CoinCoverRootProof): Promise<void> {
+function verifySignedRoot(proof: CoinCoverStoredRootProof): { public_key: string } {
   if (proof.attestationPublicKeys.length === 0) {
     fail('no pinned attestation public keys');
   }
@@ -229,9 +237,6 @@ export async function verifyCoinCoverSafeRootProof(proof: CoinCoverRootProof): P
     fail('signature');
   }
 
-  if (!isSafeRootSignedFields(proof.signedFields)) {
-    fail('signed_fields');
-  }
   let signed: unknown;
   try {
     signed = JSON.parse(proof.signedPayload);
@@ -264,5 +269,28 @@ export async function verifyCoinCoverSafeRootProof(proof: CoinCoverRootProof): P
     fail('public_key does not match root pub');
   }
 
-  checkDerivedRoot(proof.derivedRoot, publicKey, proof.slot);
+  return { public_key: publicKey };
+}
+
+/**
+ * Verifies the CoinCover issuance proof for a safe root. Resolves when every check listed at the
+ * top of this file passes; throws `CoinCoverRootProofError` on the first failed check. The
+ * signature is checked first, so every later failure is about authenticated input.
+ */
+export async function verifyCoinCoverSafeRootProof(proof: CoinCoverRootProof): Promise<void> {
+  const payload = verifySignedRoot(proof);
+  if (!isSafeRootSignedFields(proof.signedFields)) {
+    fail('signed_fields');
+  }
+  checkDerivedRoot(proof.derivedRoot, payload.public_key, proof.slot);
+}
+
+/**
+ * Verifies the issuance proof of a root wallet platform already stored, whose `derived_root` and
+ * top-level `signed_fields` were not kept. Both are unsigned response fields, and the signed
+ * payload still binds the key, the ids and the signed fields. Runs checks 1-5 listed at the top of
+ * this file; throws `CoinCoverRootProofError` on the first failed check.
+ */
+export async function verifyCoinCoverStoredRootProof(proof: CoinCoverStoredRootProof): Promise<void> {
+  verifySignedRoot(proof);
 }

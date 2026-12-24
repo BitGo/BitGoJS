@@ -61,6 +61,12 @@ export interface Keychain {
    * provider holds. @experimental
    */
   keyId?: string;
+  /**
+   * The KRS provider's issuance proof for a Safe backup root, as wallet platform serializes it
+   * (`Key.providerMetadata`). The SDK re-verifies it before the root is used.
+   * @experimental
+   */
+  providerMetadata?: { keyId: string; signedPayload: string; signature: string };
   commonPub?: string;
   commonKeychain?: string;
   keyShares?: ApiKeyShare[];
