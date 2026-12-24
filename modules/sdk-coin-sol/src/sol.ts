@@ -1595,6 +1595,13 @@ export class Sol extends BaseCoin {
     const noRecipientValidators = this.getNoRecipientIntentValidators();
     const hasRegisteredNoRecipientValidator =
       typeof txParams.type === 'string' && Object.prototype.hasOwnProperty.call(noRecipientValidators, txParams.type);
+    // A decoded StakingAuthorize / StakingAuthorizeRaw / StakingDelegate always requires a validator, even when the
+    // declared type is missing or points elsewhere, so a mislabelled prebuild cannot skip its checks. A decoded
+    // StakingDeactivate is validated only when the declared type is registered ('deactivate'): an unstake (native,
+    // Marinade, Jito) legitimately decodes to it with declared types this table does not cover, and binding those
+    // paths to the intent's stake accounts is deliberately left to a follow-up. Until then, any declared recipient
+    // list — empty included — still constrains it through isStakingWithoutRecipients / stakingOutputsAreExpected
+    // and the recipient comparison below.
     const requiresNoRecipientValidator =
       hasRegisteredNoRecipientValidator ||
       transaction.type === TransactionType.StakingAuthorize ||
