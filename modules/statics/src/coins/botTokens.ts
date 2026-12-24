@@ -7843,6 +7843,25 @@ export const botTokens = [
     undefined,
     Networks.test.hoodi
   ),
+  AccountCtors.tcantonToken(
+    'abf88b2c-15f0-4a11-ae53-d7176febe734',
+    'tcanton:usdc',
+    'USDC Canton',
+    6,
+    'https://canton-testnet.circle.com',
+    'usdc-admin::1220d549a91ef0e67049bef3be7a45d6b008567d748e58b3aeb1f811b1adc3da706a:USDC',
+    'tcanton:usdc' as unknown as UnderlyingAsset,
+    getTokenFeatures('canton', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.test.canton
+  ),
   AccountCtors.erc20(
     '4161ed06-c331-4e21-8791-eaca5151e869',
     'eth:abtx',
@@ -20988,6 +21007,43 @@ export const botTokens = [
     18,
     '0x852724426b2851487b278a3377449bf26b06c1ba',
     'eth:btccx' as unknown as UnderlyingAsset,
+    getTokenFeatures('eth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.cantonToken(
+    'b366a9b0-d867-4758-a757-1e926ca0d331',
+    'canton:usdccanton',
+    'USDC Canton',
+    6,
+    'https://canton.circle.com',
+    'usdc-admin::1220c1db488129c2daccd3c272d176a80a5b4b06e0079d6c0f2c4068bbba53019b75:USDC',
+    'canton:usdccanton' as unknown as UnderlyingAsset,
+    getTokenFeatures('canton', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.erc20(
+    '9d419f50-d3fd-4f5a-aadb-bb8d77e3b17b',
+    'eth:clear',
+    'Clearpool',
+    18,
+    '0x5200f539478f58d9aea962095ba3b16b5e550e00',
+    'eth:clear' as unknown as UnderlyingAsset,
     getTokenFeatures('eth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,

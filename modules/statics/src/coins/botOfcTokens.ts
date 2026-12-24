@@ -9331,4 +9331,30 @@ export const botOfcTokens = [
     undefined,
     'eth'
   ),
+  AccountCtors.ofcCantonToken(
+    '24c0ec47-db2b-4548-8840-ab690bc9c551',
+    'ofccanton:usdccanton',
+    'USDC Canton',
+    6,
+    'canton:usdccanton' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.ofcerc20(
+    'af56a7d7-764e-4855-ab00-22b5b503f86e',
+    'ofceth:clear',
+    'Clearpool',
+    18,
+    'eth:clear' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'eth'
+  ),
 ];
