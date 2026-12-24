@@ -89,6 +89,40 @@ resolve: {
 
 **Why aliases are required:** Webpack doesn't automatically use the `browser` or `module` fields when resolving imports from CJS code. While we could use `resolve.conditionNames: ['browser', 'import', ...]` to prioritize ESM, this breaks third-party packages like `@solana/spl-token` and `@bufbuild/protobuf` that have broken ESM builds. The explicit aliases target only our packages.
 
+## The Prebuilt Browser Bundle
+
+`modules/bitgo` publishes `dist/browser/BitGoJS.min.js`, a single file built from the CommonJS
+output of `bitgo`.
+
+In this bundle, `require()` of the packages listed in
+[`modules/bitgo/webpack/browserAsyncModules.js`](../modules/bitgo/webpack/browserAsyncModules.js)
+resolves to a synchronous stand-in that forwards to the real module once it has loaded. `import`
+of the same packages resolves to the real modules through the aliases above. The rule is set in
+[`modules/bitgo/webpack.config.js`](../modules/bitgo/webpack.config.js). The packages are
+`@bitgo/wasm-utxo`, `@bitgo/utxo-ord`, `@bitgo/wasm-solana` and `@bitgo/wasm-dot`.
+
+The bundle exports `wasmReady`, a Promise that resolves when those modules have finished loading.
+Code that loads the bundle with a script tag must await it before the first operation that needs
+one of them:
+
+```javascript
+await BitGoJS.wasmReady;
+const coin = new BitGoJS.BitGo({ env: 'test' }).coin('tbtc');
+```
+
+`wasmReady` does not reject when a module fails to load, so that one module cannot keep the
+others from being used. A module that failed throws an error naming it when one of its exports
+is read.
+
+**Why stand-ins are required:** In the browser these packages are async modules, and `require()`
+of an async module returns a Promise instead of the module. CommonJS code that received that
+Promise would read every export as undefined.
+
+**Adding a module:** Add its `import()` to `browserAsyncModules.js` and its name to `asyncModules`
+in `webpack.config.js`. A stand-in forwards exports that are read at call time. A module that
+reads an export of one of these packages while it is being evaluated (for example a module-level
+`const { BitGoPsbt } = fixedScriptWallet`) must itself be added, as `@bitgo/utxo-ord` is.
+
 ## Reference Implementations
 
 - [`modules/utxo-core`](../modules/utxo-core) - Full dual build setup

@@ -76,6 +76,13 @@ localStorage.debug = 'bitgo:*'; // enable all bitgo debug namespaces
 
 Since version 6, `bitgo` includes a minified, browser-compatible bundle by default at `dist/browser/BitGoJS.min.js`. You can copy the bundle from there and paste it directly into your project.
 
+The bundle loads the WebAssembly modules used by UTXO coins (Bitcoin, Litecoin, Dogecoin and others), Solana and Polkadot in the background. Await `BitGoJS.wasmReady` before the first operation on one of these coins:
+
+```javascript
+await BitGoJS.wasmReady;
+const coin = new BitGoJS.BitGo({ env: 'test' }).coin('tbtc');
+```
+
 You can also bundle BitGoJS with any module bundler. There's a Webpack configuration file already included, which you can use to trigger with package scripts.
 
 For a production build: `npm run-script compile`

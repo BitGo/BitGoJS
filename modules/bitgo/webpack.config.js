@@ -40,11 +40,11 @@ function getOutputFileName() {
   return mode === 'production' ? 'BitGoJS.min.js' : 'BitGoJS.js';
 }
 
-module.exports = mergeWith(
+const config = mergeWith(
   {
     mode,
     target: 'web',
-    entry: path.join(__dirname, '/dist/src/index.js'),
+    entry: path.join(__dirname, '/webpack/browserEntry.js'),
     output: {
       path: path.join(__dirname, '/dist/browser'),
       filename: getOutputFileName(),
@@ -70,3 +70,46 @@ module.exports = mergeWith(
   bitgoConfig,
   mergeCustomizer
 );
+
+// This bundle is built from CommonJS output, which loads the packages below with `require()`. In
+// the browser they are async modules, so `require()` returned a Promise and their exports were
+// undefined. For `require()` only, resolve each one to a synchronous stand-in that forwards to the
+// real module once loaded; see webpack/browserAsyncModules.js. `import` keeps resolving to the
+// real modules through the shared aliases. This is set here, not in the shared config, because
+// the other users of that config (sdk-api, web-demo) are not built this way.
+//
+// The rule applies by dependency type, not by package: every `require()` of these packages in
+// the bundle gets the stand-in, whichever package it is made from. The keys are the same as in
+// the shared aliases so that they replace those entries. A differently named key, such as
+// `@bitgo/wasm-utxo$`, is merged in after the shared entry for the same package and never matches.
+//
+// To add a package, add it here and add its `import()` to webpack/browserAsyncModules.js.
+const asyncModules = ['@bitgo/wasm-utxo', '@bitgo/utxo-ord', '@bitgo/wasm-solana', '@bitgo/wasm-dot'];
+const standIn = path.join(__dirname, '/webpack/browserStandIn.js');
+
+// A package that is loaded in browserAsyncModules.js but missing here would stay broken without
+// any error, so fail the build when the two lists differ.
+// eslint-disable-next-line no-sync
+const loaderSource = fs.readFileSync(path.join(__dirname, '/webpack/browserAsyncModules.js'), 'utf8');
+const loadedModules = Array.from(loaderSource.matchAll(/'([^']+)':\s*\(\)\s*=>\s*import\(/g), (match) => match[1]);
+const mismatched = [
+  ...asyncModules.filter((name) => !loadedModules.includes(name)),
+  ...loadedModules.filter((name) => !asyncModules.includes(name)),
+];
+if (mismatched.length > 0) {
+  throw new Error(
+    `asyncModules in webpack.config.js and imports in webpack/browserAsyncModules.js differ: ${mismatched.join(', ')}`
+  );
+}
+
+config.resolve.byDependency = {
+  ...config.resolve.byDependency,
+  commonjs: {
+    alias: {
+      ...config.resolve.alias,
+      ...Object.fromEntries(asyncModules.map((name) => [name, `${standIn}?${encodeURIComponent(name)}`])),
+    },
+  },
+};
+
+module.exports = config;
