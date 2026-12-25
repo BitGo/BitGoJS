@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [40.19.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.18.1...%40bitgo%2Fsdk-core%4040.19.0) (2026-12-25)
+
+### Features
+
+* **sdk-coin-sol:** validate authorize, delegate, and deactivate intents ([1c5402b](https://github.com/BitGo/BitGoJS/commit/1c5402b8e7ee8013ad044a99377f138dab36db35))
+* **sdk-core:** verify CoinCover safe roots at creation and mint ([c687378](https://github.com/BitGo/BitGoJS/commit/c68737881074198ee2133a6e8ad529b183ca5c17))
+
+
 ## [40.18.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-core%4040.18.0...%40bitgo%2Fsdk-core%4040.18.1) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-core

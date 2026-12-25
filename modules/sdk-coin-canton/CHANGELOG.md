@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.41.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.41.7...%40bitgo%2Fsdk-coin-canton%401.41.8) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-canton
+
+
+
+
+
 ## [1.41.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-canton%401.41.6...%40bitgo%2Fsdk-coin-canton%401.41.7) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-canton

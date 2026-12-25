@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [20.6.24](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ethw%4020.6.23...%40bitgo%2Fsdk-coin-ethw%4020.6.24) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-ethw
+
+
+
+
+
 ## [20.6.23](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-ethw%4020.6.22...%40bitgo%2Fsdk-coin-ethw%4020.6.23) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-ethw
