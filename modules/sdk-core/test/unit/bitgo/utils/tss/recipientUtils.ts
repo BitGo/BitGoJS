@@ -80,6 +80,8 @@ describe('recipientUtils', function () {
         'cantonEndInvestorOnboardingCancel',
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
+        'cantonParticipantAllowListAdd',
+        'cantonParticipantAllowListRemove',
         'cantonGovernanceLockCreate',
         'cantonGovernanceLockUnlock',
         'cantonGovernanceLockProvisionalUnlock',
@@ -234,6 +236,52 @@ describe('recipientUtils', function () {
       assert.strictEqual(result.type, 'cantonBroadridgeStandingDelegation');
       assert.strictEqual(result.executorPartyId, 'executor::1220bbbb');
       assert.strictEqual(result.recipients, undefined);
+    });
+
+    describe('Canton participant allow-list intent propagation', function () {
+      for (const intentType of ['cantonParticipantAllowListAdd', 'cantonParticipantAllowListRemove'] as const) {
+        it(`propagates persisted fields for ${intentType} when signing carries no txParams`, function () {
+          const txRequest = makeTxRequest({
+            intent: {
+              intentType,
+              endInvestorPartyIds: ['investor-1::1220aaaa', 'investor-2::1220bbbb'],
+              participantPartyId: 'participant::1220cccc',
+              participantServiceCid: '00servicecid',
+              allowListCid: '00allowlistcid',
+              credentialCids: ['00cred1', '00cred2'],
+            } as PopulatedIntent,
+          });
+          const result = resolveEffectiveTxParams(txRequest, undefined);
+          assert.strictEqual(result.type, intentType);
+          assert.deepStrictEqual(result.endInvestorPartyIds, ['investor-1::1220aaaa', 'investor-2::1220bbbb']);
+          assert.strictEqual(result.participantPartyId, 'participant::1220cccc');
+          assert.strictEqual(result.participantServiceCid, '00servicecid');
+          assert.strictEqual(result.allowListCid, '00allowlistcid');
+          assert.deepStrictEqual(result.credentialCids, ['00cred1', '00cred2']);
+          assert.strictEqual(result.recipients, undefined);
+        });
+      }
+
+      it('does not overwrite caller-supplied allow-list hints', function () {
+        const txRequest = makeTxRequest({
+          intent: {
+            intentType: 'cantonParticipantAllowListRemove',
+            endInvestorPartyIds: ['investor-1::1220aaaa'],
+            participantServiceCid: '00intent-service',
+            allowListCid: '00intent-allowlist',
+            credentialCids: ['00intent-cred'],
+          } as PopulatedIntent,
+        });
+        const result = resolveEffectiveTxParams(txRequest, {
+          type: 'cantonParticipantAllowListRemove',
+          participantServiceCid: '00caller-service',
+          allowListCid: '00caller-allowlist',
+          credentialCids: ['00caller-cred'],
+        });
+        assert.strictEqual(result.participantServiceCid, '00caller-service');
+        assert.strictEqual(result.allowListCid, '00caller-allowlist');
+        assert.deepStrictEqual(result.credentialCids, ['00caller-cred']);
+      });
     });
 
     describe('ERC-7984 shield wrapParams propagation', function () {
@@ -590,6 +638,8 @@ describe('recipientUtils', function () {
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
         'cantonBroadridgeStandingDelegation',
+        'cantonParticipantAllowListAdd',
+        'cantonParticipantAllowListRemove',
       ];
 
       for (const intentType of cantonIntentTypes) {

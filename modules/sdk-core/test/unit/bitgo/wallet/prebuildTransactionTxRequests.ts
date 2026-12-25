@@ -147,4 +147,59 @@ describe('prebuildTransactionTxRequests transfer intent threading', function () 
     assert.ok(typeof prebuild === 'object' && prebuild !== null && 'buildParams' in prebuild);
     assert.strictEqual(prebuild.buildParams?.rawTx, rawTx);
   });
+
+  for (const intentType of ['cantonParticipantAllowListAdd', 'cantonParticipantAllowListRemove'] as const) {
+    it(`threads ${intentType} fields into prebuildTxWithIntent and preserves hints in buildParams`, async function () {
+      const wallet = buildTssWallet();
+      const calls = stubPrebuildTxWithIntent(wallet);
+      const reqId = new RequestTracer();
+
+      const prebuild = await wallet.prebuildTransaction({
+        reqId,
+        type: intentType,
+        endInvestorPartyIds: ['investor-1::1220aaaa', 'investor-2::1220bbbb'],
+        participantPartyId: 'participant::1220cccc',
+        participantServiceCid: '00servicecid',
+        allowListCid: '00allowlistcid',
+        credentialCids: ['00cred1'],
+        comment: 'allow-list update',
+        sequenceId: 'seq-allow-list-1',
+      });
+
+      assert.strictEqual(calls.length, 1);
+      assert.deepStrictEqual(calls[0], {
+        reqId,
+        intentType,
+        endInvestorPartyIds: ['investor-1::1220aaaa', 'investor-2::1220bbbb'],
+        participantPartyId: 'participant::1220cccc',
+        participantServiceCid: '00servicecid',
+        allowListCid: '00allowlistcid',
+        credentialCids: ['00cred1'],
+        comment: 'allow-list update',
+        sequenceId: 'seq-allow-list-1',
+      });
+      assert.ok(typeof prebuild === 'object' && prebuild !== null && 'buildParams' in prebuild);
+      assert.deepStrictEqual(prebuild.buildParams?.endInvestorPartyIds, [
+        'investor-1::1220aaaa',
+        'investor-2::1220bbbb',
+      ]);
+      assert.strictEqual(prebuild.buildParams?.participantServiceCid, '00servicecid');
+      assert.strictEqual(prebuild.buildParams?.allowListCid, '00allowlistcid');
+      assert.deepStrictEqual(prebuild.buildParams?.credentialCids, ['00cred1']);
+    });
+
+    it(`rejects ${intentType} when endInvestorPartyIds is missing or empty`, async function () {
+      const wallet = buildTssWallet();
+      stubPrebuildTxWithIntent(wallet);
+
+      await assert.rejects(
+        () => wallet.prebuildTransaction({ type: intentType }),
+        new RegExp(`endInvestorPartyIds is required for ${intentType} intent`)
+      );
+      await assert.rejects(
+        () => wallet.prebuildTransaction({ type: intentType, endInvestorPartyIds: [] }),
+        new RegExp(`endInvestorPartyIds is required for ${intentType} intent`)
+      );
+    });
+  }
 });
