@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.76](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-apechain%401.5.75...%40bitgo%2Fsdk-coin-apechain%401.5.76) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-apechain
+
+
+
+
+
 ## [1.5.75](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-apechain%401.5.74...%40bitgo%2Fsdk-coin-apechain%401.5.75) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-apechain

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.8.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-lightning%408.8.7...%40bitgo%2Fabstract-lightning%408.8.8) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/abstract-lightning
+
+
+
+
+
 ## [8.8.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-lightning%408.8.6...%40bitgo%2Fabstract-lightning%408.8.7) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/abstract-lightning

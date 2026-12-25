@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [54.8.4](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.8.3...bitgo%4054.8.4) (2026-12-25)
+
+### Bug Fixes
+
+* load wasm modules in the prebuilt browser bundle ([241bbb0](https://github.com/BitGo/BitGoJS/commit/241bbb053c022c0cec431916477921ba624a2b9b))
+
+
 ## [54.8.3](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.8.2...bitgo%4054.8.3) (2026-12-23)
 
 **Note:** Version bump only for package bitgo

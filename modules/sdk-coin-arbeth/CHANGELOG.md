@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [21.13.24](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-arbeth%4021.13.23...%40bitgo%2Fsdk-coin-arbeth%4021.13.24) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-arbeth
+
+
+
+
+
 ## [21.13.23](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-arbeth%4021.13.22...%40bitgo%2Fsdk-coin-arbeth%4021.13.23) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-arbeth
