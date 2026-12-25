@@ -1809,10 +1809,10 @@ class ApeChain extends Mainnet implements EthereumNetwork {
 class ApeChainTestnet extends Testnet implements EthereumNetwork {
   name = 'ApeChainTestnet';
   family = CoinFamily.APECHAIN;
-  explorerUrl = 'https://curtis.apescan.io/tx/';
-  accountExplorerUrl = 'https://curtis.apescan.io/address/';
-  chainId = 33111;
-  nativeCoinOperationHashPrefix = '33111';
+  explorerUrl = 'https://blue.apescan.io/tx/';
+  accountExplorerUrl = 'https://blue.apescan.io/address/';
+  chainId = 3313939;
+  nativeCoinOperationHashPrefix = '3313939';
   forwarderFactoryAddress = '0x37996e762fa8b671869740c79eb33f625b3bf92a';
   forwarderImplementationAddress = '0xd5fe1c1f216b775dfd30638fa7164d41321ef79b';
   walletFactoryAddress = '0x809ee567e413543af1caebcdb247f6a67eafc8dd';
