@@ -16,8 +16,8 @@ describe('Network Common Configuration', () => {
     const common = getCommon(NetworkType.TESTNET);
     should.equal(common.chainName(), 'tapechain testnet');
     should.equal(common.hardfork(), 'london');
-    should.equal(common.chainIdBN().toString(), '33111');
-    should.equal(common.networkIdBN().toString(), '33111');
+    should.equal(common.chainIdBN().toString(), '3313939');
+    should.equal(common.networkIdBN().toString(), '3313939');
   });
 
   it('getCommon for invalid network', () => {
