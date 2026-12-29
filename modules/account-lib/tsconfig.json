@@ -134,6 +134,9 @@
       "path": "../sdk-coin-trx"
     },
     {
+      "path": "../sdk-coin-vfx"
+    },
+    {
       "path": "../sdk-coin-wemix"
     },
     {
