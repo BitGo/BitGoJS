@@ -9525,4 +9525,28 @@ export const botOfcTokens = [
     undefined,
     'eth'
   ),
+  AccountCtors.ofcsolToken(
+    '810c726d-6121-43fd-83e8-f85f951ecf5f',
+    'ofcsol:hfindf1',
+    'DFA of Halyk Finance No 1',
+    0,
+    'sol:hfindf1' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.ofcsolToken(
+    '538cd1b0-8f97-40dd-8ed5-9c158dfb3249',
+    'ofcsol:ctk',
+    'Catholic Token',
+    8,
+    'sol:ctk' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ),
 ];

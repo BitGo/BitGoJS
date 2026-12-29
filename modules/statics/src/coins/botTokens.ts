@@ -21269,4 +21269,44 @@ export const botTokens = [
     undefined,
     undefined
   ),
+  AccountCtors.solToken(
+    '7fea64b2-db59-4734-84f3-f9ff3ebdc1f6',
+    'sol:hfindf1',
+    'DFA of Halyk Finance No 1',
+    0,
+    '7FrRZmmwyNXjp8tTaRHdZqjzUydyAoUWy4q8RosGsRZe',
+    '7FrRZmmwyNXjp8tTaRHdZqjzUydyAoUWy4q8RosGsRZe',
+    'sol:hfindf1' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
+  AccountCtors.solToken(
+    '430a4a0d-396e-489f-8852-6701aa500253',
+    'sol:ctk',
+    'Catholic Token',
+    8,
+    'CTKtBUmHCaKxir2mvgWuTSPBSosTuMDHUAuyTj9PFMRH',
+    'CTKtBUmHCaKxir2mvgWuTSPBSosTuMDHUAuyTj9PFMRH',
+    'sol:ctk' as unknown as UnderlyingAsset,
+    getTokenFeatures('sol', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    AccountCtors.ProgramID.Token2022ProgramId,
+    undefined,
+    undefined,
+    undefined
+  ),
 ];
