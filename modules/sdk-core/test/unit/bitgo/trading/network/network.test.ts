@@ -15,6 +15,7 @@ describe('TradingNetwork', function () {
     method: string;
     url: string;
     headers: Record<string, string>;
+    query?: unknown;
     body: unknown;
   }>;
   let tradingNetwork: TradingNetwork;
@@ -34,7 +35,7 @@ describe('TradingNetwork', function () {
 
     for (const method of ['get', 'post', 'put']) {
       mockBitGo[method] = sinon.stub().callsFake((url: string) => {
-        const call: { method: string; url: string; headers: Record<string, string>; body: unknown } = {
+        const call: (typeof requestCalls)[number] = {
           method,
           url,
           headers: {},
@@ -44,6 +45,10 @@ describe('TradingNetwork', function () {
         const request = {
           set: sinon.stub().callsFake((name: string, value: string) => {
             call.headers[name] = value;
+            return request;
+          }),
+          query: sinon.stub().callsFake((query: unknown) => {
+            call.query = query;
             return request;
           }),
           send: sinon.stub().callsFake((body: unknown) => {
@@ -61,22 +66,55 @@ describe('TradingNetwork', function () {
 
   it('uses enterprise-scoped URLs and headers for network reads', async function () {
     await tradingNetwork.getBalances({ pageNumber: 2 });
-    await tradingNetwork.getSettlementById({ settlementId: 'settlement-id' });
+    await tradingNetwork.getSettlementById({ settlementId: 'settlement-id', currencies: ['btc'] });
 
     assert.deepStrictEqual(requestCalls, [
       {
         method: 'get',
         url: 'https://microservices.example/api/network/v1/enterprises/enterprise-id/clients/balances',
         headers: { 'enterprise-id': enterpriseId },
-        body: { pageNumber: 2 },
+        query: { pageNumber: 2 },
+        body: undefined,
       },
       {
         method: 'get',
         url: 'https://microservices.example/api/network/v1/enterprises/enterprise-id/clients/settlements/settlement-id',
         headers: { 'enterprise-id': enterpriseId },
-        body: {},
+        query: { currencies: ['btc'] },
+        body: undefined,
       },
     ]);
+  });
+
+  it('sends network filters as query parameters and leaves GET bodies empty', async function () {
+    await tradingNetwork.getPartners({ active: false });
+    await tradingNetwork.getSupportedCurrencies({ partnerIds: ['a', 'b'] });
+    await tradingNetwork.getConnections({ names: 'A & B' });
+    await tradingNetwork.getConnectionById({ connectionId: 'connection-id' });
+    await tradingNetwork.getAllocations({ pageSize: 10 });
+    await tradingNetwork.getAllocationById({ allocationId: 'allocation-id' });
+    await tradingNetwork.getSettlements({ pageNumber: 3 });
+    await tradingNetwork.getSettlementTransfers({ currencies: ['btc', 'eth'] });
+    await tradingNetwork.getBalances();
+
+    assert.deepStrictEqual(
+      requestCalls.map((call) => call.query),
+      [
+        { active: false },
+        { partnerIds: ['a', 'b'] },
+        { names: 'A & B' },
+        undefined,
+        { pageSize: 10 },
+        undefined,
+        { pageNumber: 3 },
+        { currencies: ['btc', 'eth'] },
+        {},
+      ]
+    );
+    for (const call of requestCalls) {
+      assert.strictEqual(call.method, 'get');
+      assert.strictEqual(call.body, undefined);
+    }
   });
 
   it('prepares a signed allocation with generated identifiers', async function () {
