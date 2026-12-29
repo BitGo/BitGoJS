@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.40.8](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.40.7...%40bitgo%2Fkey-card%400.40.8) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/key-card
+
+
+
+
+
 ## [0.40.7](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fkey-card%400.40.6...%40bitgo%2Fkey-card%400.40.7) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/key-card

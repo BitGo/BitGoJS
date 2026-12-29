@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.5.76](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-rpc-wrapper%402.5.75...%40bitgo%2Fsdk-rpc-wrapper%402.5.76) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-rpc-wrapper
+
+
+
+
+
 ## [2.5.75](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-rpc-wrapper%402.5.74...%40bitgo%2Fsdk-rpc-wrapper%402.5.75) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-rpc-wrapper

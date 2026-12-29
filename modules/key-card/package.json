@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/key-card",
-  "version": "0.40.7",
+  "version": "0.40.8",
   "description": "key card generator for BitGo wallets",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -33,8 +33,8 @@
     ]
   },
   "dependencies": {
-    "@bitgo/sdk-api": "^4.1.5",
-    "@bitgo/sdk-core": "^40.18.1",
+    "@bitgo/sdk-api": "^4.1.6",
+    "@bitgo/sdk-core": "^40.19.0",
     "@bitgo/sdk-lib-safes": "^1.12.7",
     "@bitgo/statics": "^59.42.0",
     "jspdf": ">=4.2.0",

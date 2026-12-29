@@ -1,6 +1,6 @@
 {
   "name": "@bitgo/abstract-lightning",
-  "version": "8.8.7",
+  "version": "8.8.8",
   "description": "BitGo SDK coin library for base Lightning Network coin implementation",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@bitgo/public-types": "7.11.1",
-    "@bitgo/sdk-core": "^40.18.1",
+    "@bitgo/sdk-core": "^40.19.0",
     "@bitgo/statics": "^59.42.0",
     "@bitgo/utxo-lib": "^11.26.1",
     "bip174": "npm:@bitgo-forks/bip174@3.1.0-master.5",
@@ -51,7 +51,7 @@
     "macaroon": "^3.0.4"
   },
   "devDependencies": {
-    "@bitgo/sdk-api": "^4.1.5"
+    "@bitgo/sdk-api": "^4.1.6"
   },
   "gitHead": "18e460ddf02de2dbf13c2aa243478188fb539f0c",
   "files": [

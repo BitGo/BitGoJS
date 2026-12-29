@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.26](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-trx%404.2.25...%40bitgo%2Fsdk-coin-trx%404.2.26) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-trx
+
+
+
+
+
 ## [4.2.25](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-trx%404.2.24...%40bitgo%2Fsdk-coin-trx%404.2.25) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-trx

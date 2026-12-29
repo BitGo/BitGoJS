@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.10.26](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hash%403.10.25...%40bitgo%2Fsdk-coin-hash%403.10.26) (2026-12-25)
+
+**Note:** Version bump only for package @bitgo/sdk-coin-hash
+
+
+
+
+
 ## [3.10.25](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-hash%403.10.24...%40bitgo%2Fsdk-coin-hash%403.10.25) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-hash

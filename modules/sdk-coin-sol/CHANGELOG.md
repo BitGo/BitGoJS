@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [8.24.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.23.1...%40bitgo%2Fsdk-coin-sol%408.24.0) (2026-12-25)
+
+### Features
+
+* **sdk-coin-sol:** validate authorize, delegate, and deactivate intents ([1c5402b](https://github.com/BitGo/BitGoJS/commit/1c5402b8e7ee8013ad044a99377f138dab36db35))
+
+
 ## [8.23.1](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-sol%408.23.0...%40bitgo%2Fsdk-coin-sol%408.23.1) (2026-12-23)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-sol
