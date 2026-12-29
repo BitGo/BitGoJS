@@ -53,6 +53,39 @@ function shouldUsePsbt(bitgo: any, explicitUsePsbt?: boolean): boolean {
 const { getExternalChainCode, getInternalChainCode, isChainCode, scriptTypeForChain } = utxolib.bitgo;
 const request = require('superagent');
 
+interface V1SigningKeychain {
+  xpub: string;
+  xprv: string;
+  path: string;
+  walletSubPath: string;
+}
+
+/**
+ * Build the signTransaction key params for a decrypted v1 wallet key.
+ * Legacy safe wallets decrypt to a single WIF key. HD wallets decrypt to an xprv, which has to be derived per input.
+ */
+async function getRecoverySigningParams(
+  wallet: any,
+  plainKey: string,
+  unspents: { chainPath?: string }[]
+): Promise<{ keychain: V1SigningKeychain } | { signingKey: string }> {
+  if (!/^[xt]prv/.test(plainKey)) {
+    return { signingKey: plainKey };
+  }
+
+  const xpub = bip32.fromBase58(plainKey).neutered().toBase58();
+  const walletKeychain = _.find(wallet.keychains, { xpub });
+  if (!walletKeychain) {
+    throw new Error('decrypted key is not a keychain on this wallet');
+  }
+  if (!unspents.every((unspent) => _.isString(unspent.chainPath))) {
+    throw new Error('unspents must include chainPath to sign for an HD wallet, fetch them from the wallet');
+  }
+
+  const keychain = await wallet.bitgo.keychains().get({ xpub });
+  return { keychain: { ...keychain, xprv: plainKey, walletSubPath: walletKeychain.path } };
+}
+
 //
 // Constructor
 //
@@ -2613,6 +2646,10 @@ Wallet.prototype.recover = async function (params) {
     unspents: params.unspents,
     recipients,
     fee: Number(approximateTxFee),
+    // the result is parsed and signed as a legacy transaction, so never build a PSBT (the default on testnet)
+    usePsbt: false,
+    // the fee above covers every unspent, so do not let the builder drop small ones
+    originalFeeRate: 0,
   });
 
   const parsedUnsignedTx = utxolib.bitgo.createTransactionFromHex(unsignedTx.transactionHex, utxolib.networks.bitcoin);
@@ -2621,13 +2658,15 @@ Wallet.prototype.recover = async function (params) {
   assert(_.sumBy(params.unspents, 'value') - _.sumBy(parsedUnsignedTx.outs, 'value') === Number(approximateTxFee));
 
   const plainUserKey = await this.bitgo.decrypt({ password: params.walletPassphrase, input: params.userKey });
-  const halfSignedTx = await this.signTransaction({ ...unsignedTx, signingKey: plainUserKey });
+  const userKeyParams = await getRecoverySigningParams(this, plainUserKey, params.unspents);
+  const halfSignedTx = await this.signTransaction({ ...unsignedTx, ...userKeyParams });
 
   const plainBackupKey = await this.bitgo.decrypt({ password: params.walletPassphrase, input: params.backupKey });
+  const backupKeyParams = await getRecoverySigningParams(this, plainBackupKey, params.unspents);
   const fullSignedTx = await this.signTransaction({
     ...unsignedTx,
     transactionHex: halfSignedTx.tx,
-    signingKey: plainBackupKey,
+    ...backupKeyParams,
   });
   return fullSignedTx.tx;
 };
@@ -2673,6 +2712,10 @@ Wallet.prototype.sweep = async function (params) {
     unspents: params.unspents,
     recipients,
     fee: Number(approximateTxFee),
+    // the result is parsed and signed as a legacy transaction, so never build a PSBT (the default on testnet)
+    usePsbt: false,
+    // the fee above covers every unspent, so do not let the builder drop small ones
+    originalFeeRate: 0,
   });
 
   const parsedUnsignedTx = utxolib.bitgo.createTransactionFromHex(unsignedTx.transactionHex, utxolib.networks.bitcoin);
@@ -2681,11 +2724,13 @@ Wallet.prototype.sweep = async function (params) {
   assert(_.sumBy(params.unspents, 'value') - _.sumBy(parsedUnsignedTx.outs, 'value') === Number(approximateTxFee));
 
   const plainUserKey = await this.bitgo.decrypt({ password: params.walletPassphrase, input: params.userKey });
-  const halfSignedTx = await this.signTransaction({ ...unsignedTx, signingKey: plainUserKey });
+
+  const keyParams = await getRecoverySigningParams(this, plainUserKey, params.unspents);
+
+  const halfSignedTx = await this.signTransaction({ ...unsignedTx, ...keyParams });
 
   return await this.sendTransaction({
     tx: halfSignedTx.tx,
-    suppressBroadcast: true,
     otp: params.otp,
   });
 };
