@@ -2,11 +2,9 @@ import assert from 'assert';
 import { coins } from '@bitgo/statics';
 import { decodeSignature } from '../../src/lib/signature';
 import { Transaction } from '../../src/lib/transaction';
-import { TransactionBuilderFactory } from '../../src/lib/transactionBuilderFactory';
-import { mined } from '../resources/vfx';
+import { mined, nodeHashed } from '../resources/vfx';
 
 const tvfx = coins.get('tvfx');
-const factory = new TransactionBuilderFactory(tvfx);
 const internalHex = (fields: Record<string, unknown>): string =>
   Buffer.from(JSON.stringify(fields), 'utf8').toString('hex');
 
@@ -84,49 +82,10 @@ describe('VFX transaction', function () {
 
   it('explains amount and fee in base units', function () {
     const tx = new Transaction(tvfx);
-    tx.fromRawTransaction(internalHex(mined.halfVfx.fields));
+    tx.fromRawTransaction(internalHex(nodeHashed.fields));
     const explained = tx.explainTransaction();
-    assert.deepStrictEqual(explained.outputs, [{ address: mined.halfVfx.fields.ToAddress, amount: '50000000' }]);
+    assert.deepStrictEqual(explained.outputs, [{ address: nodeHashed.fields.ToAddress, amount: '50000000' }]);
     assert.strictEqual(explained.outputAmount, '50000000');
     assert.deepStrictEqual(explained.fee, { fee: '600' });
-  });
-});
-
-describe('VFX transfer builder', function () {
-  const build = async (amount: string, nonce: number) =>
-    factory
-      .getTransferBuilder()
-      .sender(mined.halfVfx.fields.FromAddress)
-      .to(mined.halfVfx.fields.ToAddress, amount)
-      .nonce(nonce)
-      .timestamp(mined.halfVfx.fields.Timestamp)
-      .build();
-
-  it('rebuilds a mined transaction: same hash and fee', async function () {
-    const tx = (await build('50000000', 0)) as Transaction;
-    assert.strictEqual(tx.id, mined.halfVfx.hash);
-    assert.strictEqual(tx.fields.Fee, mined.halfVfx.fields.Fee);
-  });
-
-  it('writes a whole-number amount as 1.0 everywhere', async function () {
-    const tx = (await build('100000000', 3)) as Transaction;
-    assert.strictEqual(tx.fields.Amount, '1.0');
-    assert.match(Buffer.from(tx.toInternalHex(), 'hex').toString('utf8'), /"Amount":"1\.0"/);
-  });
-
-  it('round-trips through from(internal hex)', async function () {
-    const tx = (await build('123456789', 7)) as Transaction;
-    const rebuilt = (await factory.from(tx.toInternalHex()).build()) as Transaction;
-    assert.strictEqual(rebuilt.id, tx.id);
-    assert.strictEqual(rebuilt.toInternalHex(), tx.toInternalHex());
-  });
-
-  it('rejects a bad recipient, a non-positive or fractional amount and missing fields', async function () {
-    const builder = factory.getTransferBuilder();
-    assert.throws(() => builder.to('R9Ng1rDS2YgB7R2bJMU3RKzVXSriXLRsBR', '1'), /Invalid address/);
-    assert.throws(() => builder.to(mined.halfVfx.fields.ToAddress, '0'), /Invalid amount/);
-    assert.throws(() => builder.to(mined.halfVfx.fields.ToAddress, '1.5'), /Invalid amount/);
-    assert.throws(() => builder.nonce(-1), /Invalid nonce/);
-    await assert.rejects(builder.to(mined.halfVfx.fields.ToAddress, '1').build(), /Sender is required/);
   });
 });

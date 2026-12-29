@@ -1,9 +1,3 @@
-/**
- * Mined VerifiedX testnet transfers, read from https://data-testnet.verifiedx.io/api/transaction/<hash>/.
- * Each `fields` object is the internal signing format; the hash is the on-chain id, the fee the on-chain
- * fee and the signature the on-chain `Signature` field. Timestamp and nonce were recovered by matching
- * the on-chain hash; `f28bfa37…` was signed by the HSM sandbox (hsm-firmware#2473) from an MPC key.
- */
 export const mined = {
   hsmSigned: {
     fields: {
@@ -37,20 +31,21 @@ export const mined = {
     signature:
       'MEQCIBW4TnZpE/JRiUizmqhmomfuFTkfnqaPmypuk6oTjPXYAiB0lbTEfSSMX9av5SoM/huhdoVN99hNGRYQf0e5LJYfjg==.3QeWpEzutkXTSCnLfnaqDue8Wd3QT2vDzsHaUW45nhsR9qqxRnNx9wq1Mrm97GbRec2NYc8drF2PQD7NEkfC54Xq',
   },
-  halfVfx: {
-    fields: {
-      Timestamp: 1795270339,
-      FromAddress: 'xXRTJGroKQnd3Bn1iia1DQq595Tnt8qhLd',
-      ToAddress: 'xBmJMd2ph2fzxdT5HX4YwXNaTt2Ln8u59w',
-      Amount: '0.5',
-      Fee: '0.000006',
-      Nonce: 0,
-      TransactionType: 'TX' as const,
-      Data: null,
-    },
-    hash: '67cade44ca5c8be4833c5edef2dd4d92fde1367b53dd3ad1f1b554b7205a97e8',
-    feeSize: 307,
+};
+
+export const nodeHashed = {
+  fields: {
+    Timestamp: 1795270339,
+    FromAddress: 'xXRTJGroKQnd3Bn1iia1DQq595Tnt8qhLd',
+    ToAddress: 'xBmJMd2ph2fzxdT5HX4YwXNaTt2Ln8u59w',
+    Amount: '0.5',
+    Fee: '0.000006',
+    Nonce: 0,
+    TransactionType: 'TX' as const,
+    Data: null,
   },
+  hash: '67cade44ca5c8be4833c5edef2dd4d92fde1367b53dd3ad1f1b554b7205a97e8',
+  feeSize: 307,
 };
 
 /** VerifiedX docs, Address Creation: a worked mainnet example. */

@@ -83,6 +83,7 @@
     "@bitgo/sdk-coin-ton": "^4.5.7",
     "@bitgo/sdk-coin-trx": "^4.2.26",
     "@bitgo/sdk-coin-vet": "^2.17.26",
+    "@bitgo/sdk-coin-vfx": "^1.1.2",
     "@bitgo/sdk-coin-wemix": "^1.7.76",
     "@bitgo/sdk-coin-world": "^1.8.76",
     "@bitgo/sdk-coin-xdc": "^2.0.26",
