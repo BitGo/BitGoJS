@@ -79,7 +79,17 @@ import { BigNumber } from 'bignumber.js';
 import BN from 'bn.js';
 import { randomBytes } from 'crypto';
 import debugLib from 'debug';
-import { addHexPrefix, bufArrToArr, stripHexPrefix, bufferToHex, setLengthLeft, toBuffer } from 'ethereumjs-util';
+import {
+  addHexPrefix,
+  bufArrToArr,
+  stripHexPrefix,
+  bufferToHex,
+  ECDSASignature,
+  fromRpcSig,
+  setLengthLeft,
+  toBuffer,
+  toRpcSig,
+} from 'ethereumjs-util';
 import Keccak from 'keccak';
 import _ from 'lodash';
 import secp256k1 from 'secp256k1';
@@ -238,6 +248,7 @@ interface PrecreateBitGoOptions {
 export interface OfflineVaultTxInfo {
   nextContractSequenceId?: string;
   contractSequenceId?: string;
+  expireTime?: number;
   tx?: string;
   txHex?: string;
   userKey?: string;
@@ -257,6 +268,23 @@ export interface OfflineVaultTxInfo {
   feesUsed?: FeesUsed;
   isEvmBasedCrossChainRecovery?: boolean;
   walletVersion?: number;
+}
+
+export type RecoverySweepTxInfo = Pick<
+  OfflineVaultTxInfo,
+  | 'userKey'
+  | 'recipients'
+  | 'expireTime'
+  | 'walletContractAddress'
+  | 'backupKeyNonce'
+  | 'gasPrice'
+  | 'gasLimit'
+  | 'eip1559'
+> & { contractSequenceId?: string | number };
+
+export interface RecoveryTxForBackupSigning {
+  txHash: string;
+  txHex: string;
 }
 
 interface UnformattedTxInfo {
@@ -1686,7 +1714,7 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
   private getSignedTxFromSignature(
     ethCommon: EthLikeCommon.default,
     tx: EthLikeTxLib.FeeMarketEIP1559Transaction | EthLikeTxLib.Transaction,
-    signature: ECDSAMethodTypes.Signature
+    signature: Pick<ECDSAMethodTypes.Signature, 'r' | 's' | 'recid'>
   ) {
     // get signed Tx from signature
     const txData = tx.toJSON();
@@ -1725,6 +1753,87 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
     }
 
     return finalTx;
+  }
+
+  private getRecoveryReplayProtectionOptions(): ReplayProtectionOptions {
+    return { chain: this.getChainId(), hardfork: 'london' };
+  }
+
+  private parseRecoverySignature(signature: string): ECDSASignature {
+    const prefixedSignature = addHexPrefix(signature);
+    if (!/^0x[0-9a-f]{130}$/i.test(prefixedSignature)) {
+      throw new Error('Invalid recovery signature: expected 65 bytes of hex (r, s, v)');
+    }
+    return fromRpcSig(prefixedSignature);
+  }
+
+  /**
+   * Embeds the user key's signature in an unsigned recovery sweep and builds the transaction the backup key signs
+   * @param {RecoverySweepTxInfo} unsignedSweep - unsigned sweep returned by recover()
+   * @param {string} userSignature - 65 byte hex signature (r, s, v) of the sweep's operation hash
+   * @returns {Promise<RecoveryTxForBackupSigning>} the unsigned transaction, and its hash for the backup key to sign
+   */
+  async buildRecoveryTxForBackupSigning(
+    unsignedSweep: RecoverySweepTxInfo,
+    userSignature: string
+  ): Promise<RecoveryTxForBackupSigning> {
+    const { userKey, recipients, expireTime, walletContractAddress, backupKeyNonce, gasPrice, gasLimit, eip1559 } =
+      unsignedSweep;
+    if (!userKey || expireTime === undefined || unsignedSweep.contractSequenceId === undefined) {
+      throw new Error('Unsigned sweep must include userKey, expireTime and contractSequenceId');
+    }
+    const contractSequenceId = Number(unsignedSweep.contractSequenceId);
+
+    const { r, s, v } = this.parseRecoverySignature(userSignature);
+    const signature = toRpcSig(v, r, s);
+    const operationHash = this.getOperationSha3ForExecuteAndConfirm(recipients, expireTime, contractSequenceId);
+    // a wrong user signature reverts on chain, after the backup key has already paid for gas
+    if (Util.ecRecoverEthAddress(operationHash, signature) !== Util.xpubToEthAddress(userKey)) {
+      throw new Error('User signature does not match the user key of the unsigned sweep');
+    }
+
+    const sendMethodArgs = this.getSendMethodArgs({
+      recipient: recipients[0],
+      expireTime,
+      contractSequenceId,
+      signature,
+    });
+    const tx = AbstractEthLikeNewCoins.buildTransaction({
+      to: walletContractAddress,
+      nonce: backupKeyNonce,
+      value: 0,
+      data: this.getMethodCallData(this.sendMethodName, _.map(sendMethodArgs, 'type'), _.map(sendMethodArgs, 'value')),
+      gasPrice,
+      gasLimit,
+      eip1559,
+      replayProtectionOptions: this.getRecoveryReplayProtectionOptions(),
+    });
+
+    return { txHash: bufferToHex(tx.getMessageToSign(true)), txHex: bufferToHex(tx.serialize()) };
+  }
+
+  /**
+   * Adds the backup key's signature to a recovery transaction
+   * @param {string} txHex - unsigned transaction from buildRecoveryTxForBackupSigning()
+   * @param {string} backupSignature - 65 byte hex signature (r, s, v) of the transaction hash
+   * @returns {Promise<string>} the signed transaction, ready to broadcast
+   */
+  async finalizeRecoveryTx(txHex: string, backupSignature: string): Promise<string> {
+    const common = AbstractEthLikeNewCoins.getEthLikeCommon(undefined, this.getRecoveryReplayProtectionOptions());
+    const unsignedTx = TransactionFactory.fromSerializedData(toBuffer(addHexPrefix(txHex)), { common });
+    if (!(unsignedTx instanceof FeeMarketEIP1559Transaction || unsignedTx instanceof LegacyTransaction)) {
+      throw new Error('Unsupported recovery transaction type');
+    }
+    const { r, s, v } = this.parseRecoverySignature(backupSignature);
+    const signedTx = this.getSignedTxFromSignature(common, unsignedTx, {
+      r: r.toString('hex'),
+      s: s.toString('hex'),
+      recid: v - 27,
+    });
+    if (!signedTx?.verifySignature()) {
+      throw new Error('Invalid backup signature');
+    }
+    return bufferToHex(signedTx.serialize());
   }
 
   /**

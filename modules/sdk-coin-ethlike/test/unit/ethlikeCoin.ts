@@ -1,7 +1,7 @@
 import assert from 'assert';
 import { BitGoAPI } from '@bitgo/sdk-api';
-import { common, FullySignedTransaction, HalfSignedTransaction, TransactionType } from '@bitgo/sdk-core';
-import { OfflineVaultTxInfo, TransferBuilder } from '@bitgo/abstract-eth';
+import { common, FullySignedTransaction, HalfSignedTransaction, TransactionType, Util } from '@bitgo/sdk-core';
+import { OfflineVaultTxInfo, optionalDeps, TransferBuilder } from '@bitgo/abstract-eth';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { bip32 } from '@bitgo/secp256k1';
 import nock from 'nock';
@@ -166,6 +166,34 @@ describe('EthLike coin tests', function () {
         const tx = await txBuilder.build();
         const txHex = tx.toBroadcastFormat();
         assert.strictEqual(txHex, mockData.custodialHot[coin.name].signedTxHex);
+      });
+
+      it('should build and finalize a recovery on its own chain', async function () {
+        const userKey = bip32.fromSeed(Buffer.alloc(32, 1));
+        const backupKey = bip32.fromSeed(Buffer.alloc(32, 2));
+        const recipients = [{ address: '0xb9f62c71d5f6949cfb211a67fb13ccf079cc760b', amount: '100000000' }];
+        const sign = (key: typeof userKey, hash: string) =>
+          Util.ethSignMsgHash(hash, Util.xprvToEthPrivateKey(key.toBase58()));
+
+        const { txHash, txHex } = await basecoin.buildRecoveryTxForBackupSigning(
+          {
+            userKey: userKey.neutered().toBase58(),
+            recipients,
+            expireTime: 1744049633,
+            contractSequenceId: 100,
+            walletContractAddress: '0x702cf81e03aa310ec9481d814e3d04a20b04b505',
+            backupKeyNonce: 3,
+            gasPrice: 100000,
+            gasLimit: 21000,
+          },
+          sign(userKey, basecoin.getOperationSha3ForExecuteAndConfirm(recipients, 1744049633, 100))
+        );
+        const signedTx = await basecoin.finalizeRecoveryTx(txHex, sign(backupKey, txHash));
+
+        const tx = optionalDeps.EthTx.Transaction.fromSerializedTx(optionalDeps.ethUtil.toBuffer(signedTx), {
+          common: coin.common,
+        });
+        assert.strictEqual(tx.getSenderAddress().toString(), Util.xpubToEthAddress(backupKey.neutered().toBase58()));
       });
     });
   });
