@@ -5481,7 +5481,7 @@ export const ofcCoins = [
     'ofctsui:hbtc',
     'Testnet Hashi BTC',
     8,
-    UnderlyingAsset['tsui:hbtc']
+    UnderlyingAsset['sui:hbtc']
   ),
   ofc('d45636f8-f120-4374-b717-70fe999baa43', 'ofcarcusdc', 'USDC (ARC)', 18, UnderlyingAsset.ARCUSDC, CoinKind.CRYPTO),
   tofc(
