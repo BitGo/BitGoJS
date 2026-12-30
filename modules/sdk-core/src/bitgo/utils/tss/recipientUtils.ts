@@ -126,6 +126,39 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'authorize',
 ]);
 
+/**
+ * Canton intents whose persisted intent carries the fields Canton.verifyTransaction binds (the no-recipient
+ * identifiers and the DAML command params); resolveEffectiveTxParams surfaces them so signing still checks them.
+ */
+const CANTON_NO_RECIPIENT_INTENT_TYPES = new Set([
+  'transferAccept',
+  'transferReject',
+  'transferOfferWithdrawn',
+  'transferAcknowledge',
+  'cosignDelegationProposal',
+  'cosignDelegationAccept',
+  'allocationRequest',
+  'allocationReject',
+  'allocationAllocate',
+  'allocationOfferWithdrawn',
+  'cantonEndInvestorOnboardingOffer',
+  'cantonEndInvestorOnboardingAccept',
+  'cantonEndInvestorOnboardingReject',
+  'cantonEndInvestorOnboardingCancel',
+  'cantonEndInvestorOffboarding',
+  'cantonParticipantOnboardingRequest',
+  'cantonCommand',
+]);
+
+/** The DTCC party IDs a cantonParticipantOnboardingRequest intent carries (all required by the build path). */
+const CANTON_PARTICIPANT_ONBOARDING_PARTY_FIELDS = [
+  'operator',
+  'provider',
+  'compliance',
+  'registrar',
+  'clientOnboarder',
+] as const;
+
 /** Canton CIP-0127 lock-manager intents whose stored intent the Canton verifier checks at signing. */
 const CANTON_GOVERNANCE_LOCK_INTENT_TYPES = new Set([
   'cantonGovernanceLockCreate',
@@ -263,6 +296,52 @@ export function resolveEffectiveTxParams(
     CANTON_GOVERNANCE_LOCK_INTENT_TYPES.has((txRequest.intent as PopulatedIntent | undefined)?.intentType ?? '')
   ) {
     effectiveTxParams.cantonGovernanceLockIntent = txRequest.intent;
+  }
+
+  // Copy the Canton no-recipient intent fields onto txParams so the intent-sourced signing path still binds the
+  // intent to the prepared transaction. A caller value wins; only non-empty strings propagate, so a malformed
+  // stored intent surfaces nothing and the coin verifier rejects the sign (fail closed).
+  const cantonIntent = txRequest.intent as PopulatedIntent | undefined;
+  if (cantonIntent && CANTON_NO_RECIPIENT_INTENT_TYPES.has(cantonIntent.intentType ?? '')) {
+    if (
+      !effectiveTxParams.cantonCommandParams &&
+      cantonIntent.cantonCommandParams !== undefined &&
+      cantonIntent.cantonCommandParams !== null
+    ) {
+      effectiveTxParams.cantonCommandParams = cantonIntent.cantonCommandParams;
+    }
+    if (
+      !effectiveTxParams.txRequestId &&
+      typeof cantonIntent.txRequestId === 'string' &&
+      cantonIntent.txRequestId !== ''
+    ) {
+      effectiveTxParams.txRequestId = cantonIntent.txRequestId;
+    }
+    if (
+      !effectiveTxParams.transferOfferId &&
+      typeof cantonIntent.transferOfferId === 'string' &&
+      cantonIntent.transferOfferId !== ''
+    ) {
+      effectiveTxParams.transferOfferId = cantonIntent.transferOfferId;
+    }
+    if (
+      !effectiveTxParams.endInvestorPartyId &&
+      typeof cantonIntent.endInvestorPartyId === 'string' &&
+      cantonIntent.endInvestorPartyId !== ''
+    ) {
+      effectiveTxParams.endInvestorPartyId = cantonIntent.endInvestorPartyId;
+    }
+    if (!effectiveTxParams.reason && typeof cantonIntent.reason === 'string' && cantonIntent.reason !== '') {
+      effectiveTxParams.reason = cantonIntent.reason;
+    }
+    // The DTCC party IDs of a cantonParticipantOnboardingRequest intent: wallet platform forwards them verbatim to
+    // IMS, so the signer's verifier must see the exact set the persisted intent was built from.
+    for (const partyField of CANTON_PARTICIPANT_ONBOARDING_PARTY_FIELDS) {
+      const intentParty = cantonIntent[partyField];
+      if (!effectiveTxParams[partyField] && typeof intentParty === 'string' && intentParty !== '') {
+        effectiveTxParams[partyField] = intentParty;
+      }
+    }
   }
 
   // Canton split (fanout) is verified against the intent's split count, which the prebuilt transaction alone cannot prove.

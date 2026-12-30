@@ -10,7 +10,9 @@ import {
   EDDSAMethods,
   extractCommonKeychain,
   InvalidAddressError,
+  InvalidTransactionError,
   KeyPair,
+  NoRecipientIntentSpec,
   MPCAlgorithm,
   MultisigType,
   multisigTypes,
@@ -25,6 +27,7 @@ import {
   TransactionParams,
   TransactionType,
   TssVerifyAddressOptions,
+  verifyNoRecipientIntent,
   VerifyTransactionOptions,
 } from '@bitgo/sdk-core';
 import { auditEddsaPrivateKey } from '@bitgo/sdk-lib-mpc';
@@ -57,6 +60,46 @@ export interface CantonTransactionParams extends TransactionParams, CantonGovern
   broadridgeCommandParams?: BroadridgeCommandParams;
   executorPartyId?: string;
 }
+
+/**
+ * Decoded types with no recipient to compare. Each must carry a registered validator (getNoRecipientIntentValidators)
+ * even when txParams.type is absent, so a prebuild cannot sign unreviewed by omitting the type.
+ */
+const NO_RECIPIENT_DECODED_TX_TYPES = new Set<TransactionType>([
+  TransactionType.WalletInitialization,
+  TransactionType.TransferAccept,
+  TransactionType.TransferReject,
+  TransactionType.TransferAcknowledge,
+  TransactionType.TransferOfferWithdrawn,
+  TransactionType.CosignDelegationAccept,
+  TransactionType.CosignDelegationProposal,
+  TransactionType.AllocationAllocate,
+  TransactionType.AllocationRequest,
+  TransactionType.AllocationReject,
+  TransactionType.EndInvestorOnboardingOffer,
+  TransactionType.AllocationAllocateWithdrawn,
+]);
+
+/** Intent identifiers the no-recipient validators re-check on the signing path (propagated by resolveEffectiveTxParams). */
+type CantonIntentField =
+  | 'txRequestId'
+  | 'transferOfferId'
+  | 'endInvestorPartyId'
+  | 'reason'
+  | 'operator'
+  | 'provider'
+  | 'compliance'
+  | 'registrar'
+  | 'clientOnboarder';
+
+/** The DTCC party IDs a cantonParticipantOnboardingRequest intent carries into the IMS build. */
+const PARTICIPANT_ONBOARDING_REQUEST_FIELDS = [
+  'operator',
+  'provider',
+  'compliance',
+  'registrar',
+  'clientOnboarder',
+] as const satisfies readonly CantonIntentField[];
 
 export class Canton extends BaseCoin {
   protected readonly _staticsCoin: Readonly<StaticsBaseCoin>;
@@ -151,6 +194,28 @@ export class Canton extends BaseCoin {
       const intent =
         txParams.cantonGovernanceLockIntent ?? governanceLockIntentFromTxParams(txParams as CantonTransactionParams);
       return this.verifyGovernanceLockTransaction(transaction, intent, params.wallet);
+    }
+    // A declared no-recipient intent must be registered and a decoded no-recipient type must be checked, even when
+    // txParams.type is absent — otherwise a prebuild could omit the type and sign unreviewed.
+    const noRecipientValidators = this.getNoRecipientIntentValidators();
+    const hasRegisteredNoRecipientValidator =
+      typeof txParams.type === 'string' && Object.prototype.hasOwnProperty.call(noRecipientValidators, txParams.type);
+    if (hasRegisteredNoRecipientValidator || NO_RECIPIENT_DECODED_TX_TYPES.has(transaction.type)) {
+      verifyNoRecipientIntent(
+        noRecipientValidators,
+        txParams,
+        { explainedTx, transaction },
+        TransactionType[transaction.type]
+      );
+    }
+    // A registered no-recipient intent is fully verified by its table entry: the decoded type is bound to the declared
+    // intent type and the intent identifiers are re-checked. IMS-prepared intents (the onboarding accept/reject/cancel,
+    // offboarding and the participant onboarding request) decode as CantonCommand but never carry cantonCommandParams —
+    // wallet platform builds the command server-side — so they stop here instead of falling through to the CantonCommand
+    // case, which requires those params. The explicit `cantonCommand` intent is the flow that genuinely carries them, so
+    // it keeps the deep command verification below.
+    if (hasRegisteredNoRecipientValidator && txParams.type !== 'cantonCommand') {
+      return true;
     }
     switch (transaction.type) {
       case TransactionType.WalletInitialization:
@@ -272,6 +337,172 @@ export class Canton extends BaseCoin {
       }
     }
   }
+  /**
+   * No-recipient intent validators keyed by declared intent type: each binds the intent to the decoded types it may
+   * produce and re-checks the intent identifiers the build path requires. Unlisted types are rejected.
+   */
+  getNoRecipientIntentValidators(): Record<string, NoRecipientIntentSpec> {
+    return {
+      createAccount: {
+        expectedDecodedTypes: [TransactionType[TransactionType.WalletInitialization]],
+      },
+      transferAccept: {
+        expectedDecodedTypes: [TransactionType[TransactionType.TransferAccept]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'transferAccept');
+          this.assertOptionalIntentFieldIfPresent(txParams, 'transferOfferId', 'transferAccept');
+        },
+      },
+      transferReject: {
+        expectedDecodedTypes: [TransactionType[TransactionType.TransferReject]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'transferReject');
+          this.assertOptionalIntentFieldIfPresent(txParams, 'transferOfferId', 'transferReject');
+        },
+      },
+      transferOfferWithdrawn: {
+        expectedDecodedTypes: [TransactionType[TransactionType.TransferOfferWithdrawn]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'transferOfferId', 'transferOfferWithdrawn');
+        },
+      },
+      allocationOfferWithdrawn: {
+        expectedDecodedTypes: [TransactionType[TransactionType.AllocationAllocateWithdrawn]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'transferOfferId', 'allocationOfferWithdrawn');
+        },
+      },
+      transferAcknowledge: {
+        expectedDecodedTypes: [TransactionType[TransactionType.TransferAcknowledge]],
+      },
+      cosignDelegationProposal: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CosignDelegationProposal]],
+      },
+      cosignDelegationAccept: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CosignDelegationAccept]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'cosignDelegationAccept');
+        },
+      },
+      allocationRequest: {
+        // Internal/dummy txRequest surfacing DvP trade details; it carries no txRequestId to re-check.
+        expectedDecodedTypes: [TransactionType[TransactionType.AllocationRequest]],
+      },
+      allocationAllocate: {
+        expectedDecodedTypes: [TransactionType[TransactionType.AllocationAllocate]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'allocationAllocate');
+        },
+      },
+      allocationReject: {
+        expectedDecodedTypes: [TransactionType[TransactionType.AllocationReject]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'allocationReject');
+        },
+      },
+      cantonEndInvestorOnboardingOffer: {
+        // Indexer flow: EndInvestorOnboardingOfferBuilder records the on-chain offer locally.
+        // Participant API flow: wallet platform wraps the IMS-prepared ParticipantService request in the
+        // CantonCommandBuilder, so the prebuild decodes as CantonCommand and the intent carries only
+        // endInvestorPartyId (no cantonCommandParams).
+        expectedDecodedTypes: [
+          TransactionType[TransactionType.EndInvestorOnboardingOffer],
+          TransactionType[TransactionType.CantonCommand],
+        ],
+        verifyIntentFields: (context, txParams) => {
+          const endInvestorPartyId = this.assertIntentField(
+            txParams,
+            'endInvestorPartyId',
+            'cantonEndInvestorOnboardingOffer'
+          );
+          const { transaction } = this.extractNoRecipientVerifyContext(context);
+          if (transaction.type !== TransactionType.EndInvestorOnboardingOffer) {
+            // The participant API command is IMS-prepared: its Daml argument layout is the ledger template's, not a
+            // shape this SDK knows, so the intent field is checked for presence rather than matched against it.
+            return;
+          }
+          const recordedEndInvestorPartyId = transaction.toJson().endInvestorOnboardingOfferData?.endInvestorPartyId;
+          if (recordedEndInvestorPartyId !== endInvestorPartyId) {
+            throw new InvalidTransactionError(
+              `Canton cantonEndInvestorOnboardingOffer intent endInvestorPartyId '${endInvestorPartyId}' does not match the recorded offer party '${
+                recordedEndInvestorPartyId ?? ''
+              }'`
+            );
+          }
+        },
+      },
+      cantonParticipantOnboardingRequest: {
+        // Wallet platform forwards these five DTCC party IDs verbatim to IMS (participantPartyId is derived from the
+        // wallet root, never from the intent) and the prepared command decodes as CantonCommand. No cantonCommandParams
+        // are persisted, so this entry is the binding: every party ID the build consumed must be present.
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+        verifyIntentFields: (_context, txParams) => {
+          for (const field of PARTICIPANT_ONBOARDING_REQUEST_FIELDS) {
+            this.assertIntentField(txParams, field, 'cantonParticipantOnboardingRequest');
+          }
+        },
+      },
+      cantonEndInvestorOnboardingAccept: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'cantonEndInvestorOnboardingAccept');
+        },
+      },
+      cantonEndInvestorOnboardingReject: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'cantonEndInvestorOnboardingReject');
+          this.assertIntentField(txParams, 'reason', 'cantonEndInvestorOnboardingReject');
+        },
+      },
+      cantonEndInvestorOnboardingCancel: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'txRequestId', 'cantonEndInvestorOnboardingCancel');
+        },
+      },
+      cantonEndInvestorOffboarding: {
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+        verifyIntentFields: (_context, txParams) => {
+          this.assertIntentField(txParams, 'endInvestorPartyId', 'cantonEndInvestorOffboarding');
+        },
+      },
+      cantonCommand: {
+        // The command itself is checked by verifyCantonCommandTransaction, which fails closed without params.
+        expectedDecodedTypes: [TransactionType[TransactionType.CantonCommand]],
+      },
+    };
+  }
+
+  /** Context handed to the validators: the decoded transaction the intent fields are bound against. */
+  private extractNoRecipientVerifyContext(context: unknown): { transaction: Transaction } {
+    const transaction = (context as { transaction?: unknown } | undefined)?.transaction;
+    if (!(transaction instanceof Transaction)) {
+      throw new InvalidTransactionError('Canton no-recipient intent verification is missing the decoded transaction');
+    }
+    return { transaction };
+  }
+
+  /** Fails closed unless the propagated no-recipient intent field is a non-empty string; returns it. */
+  private assertIntentField(txParams: TransactionParams, field: CantonIntentField, intentType: string): string {
+    const value = txParams[field];
+    if (typeof value !== 'string' || value === '') {
+      throw new InvalidTransactionError(`Canton ${intentType} intent is missing ${field}`);
+    }
+    return value;
+  }
+
+  /** Fails closed when an optional intent field is present but not a non-empty string. */
+  private assertOptionalIntentFieldIfPresent(
+    txParams: TransactionParams,
+    field: CantonIntentField,
+    intentType: string
+  ): void {
+    if (txParams[field] !== undefined) {
+      this.assertIntentField(txParams, field, intentType);
+    }
+  }
+
   /**
    * Verifies a CIP-0127 lock-manager prepared transaction against the typed intent. The expected amount and
    * memo are re-derived from the intent and compared exactly; the memo is never split on `?memoId=`.
@@ -440,7 +671,9 @@ export class Canton extends BaseCoin {
     userParams: CantonCommandParams | undefined
   ): boolean {
     if (!userParams) {
-      return true;
+      // Fail closed: without the command params there is nothing to verify the prepared command against, so
+      // signing would hand the wallet's signature to an unreviewed DAML command.
+      throw new InvalidTransactionError('CantonCommand verifyTransaction: missing cantonCommandParams');
     }
 
     const cantonTx = transaction as Transaction;

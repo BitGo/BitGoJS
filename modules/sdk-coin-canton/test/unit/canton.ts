@@ -453,10 +453,21 @@ describe('Canton verifyTransaction - AllocationReject:', function () {
     const txHex = buildRawTx('AllocationReject', CantonAllocationRejectPrepareResponse, AllocationRejection.commandId);
     const result = await basecoin.verifyTransaction({
       txPrebuild: { txHex },
-      txParams: {},
+      txParams: { type: 'allocationReject', txRequestId: 'txreq-allocation-reject' },
       wallet: {} as any,
     });
     result.should.equal(true);
+  });
+
+  it('should fail closed for an AllocationReject transaction with no declared intent', async function () {
+    const txHex = buildRawTx('AllocationReject', CantonAllocationRejectPrepareResponse, AllocationRejection.commandId);
+    await basecoin
+      .verifyTransaction({
+        txPrebuild: { txHex },
+        txParams: {},
+        wallet: {} as any,
+      })
+      .should.be.rejectedWith(/Unsupported or unvalidated no-recipient intent type/);
   });
 });
 describe('Canton verifyTransaction - Broadridge standing delegation:', function () {
@@ -618,13 +629,14 @@ describe('Canton verifyTransaction - CantonCommand:', function () {
       txHex = buildCantonCommandRawTx(CantonExerciseCommandPrepareResponse, 'test-canton-cmd-001');
     });
 
-    it('should return true when cantonCommandParams is undefined (no user params to verify)', async function () {
-      const result = await basecoin.verifyTransaction({
-        txPrebuild: { txHex },
-        txParams: {},
-        wallet: {} as IWallet,
-      });
-      result.should.equal(true);
+    it('should fail closed when cantonCommandParams is undefined (nothing to verify the command against)', async function () {
+      await basecoin
+        .verifyTransaction({
+          txPrebuild: { txHex },
+          txParams: {},
+          wallet: {} as IWallet,
+        })
+        .should.be.rejectedWith(/CantonCommand verifyTransaction: missing cantonCommandParams/);
     });
 
     it('should return true for matching ExerciseCommand (templateId, choice, contractId, actAs, argument)', async function () {
