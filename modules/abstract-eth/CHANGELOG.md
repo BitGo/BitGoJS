@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [25.7.14](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.13...%40bitgo%2Fabstract-eth%4025.7.14) (2026-12-30)
+
+### Bug Fixes
+
+* **abstract-eth:** accept ERC-8021 attribution suffix on defiDeposit ([a864c52](https://github.com/BitGo/BitGoJS/commit/a864c529b470cc41138a0663e3294ebab753b134))
+
+
 ## [25.7.13](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fabstract-eth%4025.7.12...%40bitgo%2Fabstract-eth%4025.7.13) (2026-12-25)
 
 **Note:** Version bump only for package @bitgo/abstract-eth

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [26.8.20](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-eth%4026.8.19...%40bitgo%2Fsdk-coin-eth%4026.8.20) (2026-12-30)
+
+### Bug Fixes
+
+* **abstract-eth:** accept ERC-8021 attribution suffix on defiDeposit ([a864c52](https://github.com/BitGo/BitGoJS/commit/a864c529b470cc41138a0663e3294ebab753b134))
+
+
 ## [26.8.19](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-eth%4026.8.18...%40bitgo%2Fsdk-coin-eth%4026.8.19) (2026-12-25)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-eth
