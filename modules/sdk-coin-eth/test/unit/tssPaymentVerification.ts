@@ -1921,6 +1921,79 @@ describe('TSS payment verification', function () {
         /not canonical/
       );
     });
+
+    // DEFI-1687: defi-service appends an ERC-8021 schema-2 attribution suffix to a wallet's first
+    // vault deposit: cbor({ m: { t: <16-byte tag> } }) || cborLength (2 bytes BE) || 0x02 || marker.
+    describe('ERC-8021 attribution suffix on defiDeposit', function () {
+      const marker = '80218021802180218021802180218021';
+      // a1 (map, 1) 61 6d ("m") a1 (map, 1) 61 74 ("t") 50 (bytes, 16) <tag>
+      const cborPayload = 'a1616da1617450' + 'ab'.repeat(16);
+      const cborLengthHex = (cborPayload.length / 2).toString(16).padStart(4, '0');
+      const suffix = cborPayload + cborLengthHex + '02' + marker;
+
+      it('accepts a deposit that carries one well-formed attribution suffix', async function () {
+        const txHex = await buildTx({ to: tokenContract, data: depositData + suffix });
+        (await verify({ type: 'defiDeposit', defiParams }, txHex)).should.be.true();
+      });
+
+      it('still verifies amount and receiver when the suffix is present', async function () {
+        const wrongAmount = calldata('deposit', ['uint256', 'address'], ['11', baseAddress]);
+        await expectMismatch(
+          verify({ type: 'defiDeposit', defiParams }, await buildTx({ to: tokenContract, data: wrongAmount + suffix })),
+          /defiDeposit transaction amount does not match the requested amount/
+        );
+        const wrongReceiver = calldata('deposit', ['uint256', 'address'], ['10', recipient]);
+        await expectMismatch(
+          verify(
+            { type: 'defiDeposit', defiParams },
+            await buildTx({ to: tokenContract, data: wrongReceiver + suffix })
+          ),
+          /defiDeposit transaction receiver does not match wallet base address/
+        );
+      });
+
+      it('rejects extra bytes between the arguments and the suffix', async function () {
+        await expectMismatch(
+          verify(
+            { type: 'defiDeposit', defiParams },
+            await buildTx({ to: tokenContract, data: depositData + '00'.repeat(32) + suffix })
+          ),
+          /not canonical/
+        );
+      });
+
+      it('rejects malformed suffixes', async function () {
+        const malformed = [
+          // wrong schema id
+          cborPayload + cborLengthHex + '00' + marker,
+          // declared CBOR length longer than the payload
+          cborPayload + (cborPayload.length / 2 + 1).toString(16).padStart(4, '0') + '02' + marker,
+          // payload is not a CBOR map
+          '50' + 'ab'.repeat(16) + '0011' + '02' + marker,
+          // zero-length payload
+          '0000' + '02' + marker,
+          // marker alone
+          marker,
+        ];
+        for (const tail of malformed) {
+          await expectMismatch(
+            verify({ type: 'defiDeposit', defiParams }, await buildTx({ to: tokenContract, data: depositData + tail })),
+            /not canonical/
+          );
+        }
+      });
+
+      it('does not accept the suffix on defiApprove or defiWithdraw', async function () {
+        await expectMismatch(
+          verify({ type: 'defiApprove', defiParams }, await buildTx({ to: tokenContract, data: approveData + suffix })),
+          /not canonical/
+        );
+        await expectMismatch(
+          verify({ type: 'defiWithdraw', defiParams }, await buildTx({ to: tokenContract, data: redeemData + suffix })),
+          /not canonical/
+        );
+      });
+    });
   });
 
   // CECHO-2861: stored-intent MPCv2 signing (no caller txParams) must fail closed for unlisted

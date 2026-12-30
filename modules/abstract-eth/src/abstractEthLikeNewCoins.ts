@@ -830,6 +830,52 @@ function isCanonicalTssCalldata(data: string, types: string[]): boolean {
   }
 }
 
+/** ERC-8021 marker: the last 16 bytes of calldata that carries an attribution suffix. */
+const ERC_8021_MARKER = '80218021802180218021802180218021';
+/** ERC-8021 schema id for a CBOR-encoded attribution payload. */
+const ERC_8021_CBOR_SCHEMA_ID = '02';
+/** Bytes after the CBOR payload: 2-byte big-endian CBOR length, 1-byte schema id, 16-byte marker. */
+const ERC_8021_SCHEMA_2_TRAILER_BYTES = 2 + 1 + 16;
+/** Upper bound on the CBOR payload, so a suffix cannot smuggle an arbitrary amount of trailing data. */
+const ERC_8021_MAX_CBOR_BYTES = 255;
+
+/**
+ * Removes one trailing ERC-8021 schema-2 attribution suffix from calldata, if present:
+ * `cbor || cborLength (2 bytes BE) || 0x02 || marker`, where `cbor` is a CBOR map.
+ *
+ * Solidity ignores calldata past the ABI arguments, so the suffix cannot change what the call
+ * does; it only tags the transaction for off-chain attribution. defi-service tags a wallet's first
+ * Aave vault deposit this way. Returns `data` unchanged when the tail is not a well-formed suffix,
+ * so the canonical check that follows still rejects any other trailing bytes.
+ */
+function stripErc8021AttributionSuffix(data: string): string {
+  const hex = stripHexPrefix(data).toLowerCase();
+  const selectorChars = 8;
+  const trailerChars = ERC_8021_SCHEMA_2_TRAILER_BYTES * 2;
+  if (hex.length % 2 !== 0 || hex.length < selectorChars + trailerChars || !hex.endsWith(ERC_8021_MARKER)) {
+    return data;
+  }
+  const schemaStart = hex.length - ERC_8021_MARKER.length - 2;
+  if (hex.slice(schemaStart, schemaStart + 2) !== ERC_8021_CBOR_SCHEMA_ID) {
+    return data;
+  }
+  const cborLength = parseInt(hex.slice(schemaStart - 4, schemaStart), 16);
+  if (!(cborLength > 0 && cborLength <= ERC_8021_MAX_CBOR_BYTES)) {
+    return data;
+  }
+  const suffixChars = cborLength * 2 + trailerChars;
+  if (hex.length - selectorChars < suffixChars) {
+    return data;
+  }
+  const payloadStart = hex.length - suffixChars;
+  // CBOR major type 5 (map): the first byte is 0xa0..0xbf.
+  const firstPayloadByte = parseInt(hex.slice(payloadStart, payloadStart + 2), 16);
+  if (firstPayloadByte >> 5 !== 5) {
+    return data;
+  }
+  return addHexPrefix(hex.slice(0, payloadStart));
+}
+
 export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implements CoinWithSignableConsistency {
   static hopTransactionSalt = 'bitgoHopAddressRequestSalt';
   protected readonly sendMethodName: 'sendMultiSig' | 'sendMultiSigToken';
@@ -5015,10 +5061,14 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
         if (!data.startsWith(selector)) {
           await mismatch('defiDeposit transaction must use deposit(uint256,address) calldata');
         }
-        if (!isCanonicalTssCalldata(data, TSS_DEFI_DEPOSIT_TYPES)) {
+        // A first-time vault deposit may carry an ERC-8021 attribution suffix after the
+        // arguments (DEFI-1687). Drop exactly one well-formed suffix; any other trailing bytes
+        // still fail the canonical check.
+        const depositData = stripErc8021AttributionSuffix(data);
+        if (!isCanonicalTssCalldata(depositData, TSS_DEFI_DEPOSIT_TYPES)) {
           await mismatch('defiDeposit deposit calldata is not canonical');
         }
-        const [amount, receiver] = decodeTssCalldataArgs(data, TSS_DEFI_DEPOSIT_TYPES);
+        const [amount, receiver] = decodeTssCalldataArgs(depositData, TSS_DEFI_DEPOSIT_TYPES);
         const decodedReceiver = addHexPrefix(receiver.toString()).toLowerCase();
         if (decodedReceiver !== validatedBaseAddress.toLowerCase()) {
           await mismatch(
