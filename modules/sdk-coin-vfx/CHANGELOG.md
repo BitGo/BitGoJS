@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.2.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-vfx%401.1.2...%40bitgo%2Fsdk-coin-vfx%401.2.0) (2026-12-30)
+
+### Features
+
+* **bitgo:** wire VerifiedX into coin factory and account-lib ([e91c24b](https://github.com/BitGo/BitGoJS/commit/e91c24bde946b8f8d8b3cc5348d721d31aef851a))
+
+
 ## [1.1.2](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Fsdk-coin-vfx%401.1.1...%40bitgo%2Fsdk-coin-vfx%401.1.2) (2026-12-25)
 
 **Note:** Version bump only for package @bitgo/sdk-coin-vfx

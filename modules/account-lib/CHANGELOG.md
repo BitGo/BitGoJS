@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [27.26.0](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Faccount-lib%4027.25.29...%40bitgo%2Faccount-lib%4027.26.0) (2026-12-30)
+
+### Features
+
+* **bitgo:** wire VerifiedX into coin factory and account-lib ([e91c24b](https://github.com/BitGo/BitGoJS/commit/e91c24bde946b8f8d8b3cc5348d721d31aef851a))
+
+
 ## [27.25.29](https://github.com/BitGo/BitGoJS/compare/%40bitgo%2Faccount-lib%4027.25.28...%40bitgo%2Faccount-lib%4027.25.29) (2026-12-25)
 
 **Note:** Version bump only for package @bitgo/account-lib

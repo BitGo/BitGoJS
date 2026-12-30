@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [54.9.0](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.8.4...bitgo%4054.9.0) (2026-12-30)
+
+### Features
+
+* **bitgo:** wire VerifiedX into coin factory and account-lib ([e91c24b](https://github.com/BitGo/BitGoJS/commit/e91c24bde946b8f8d8b3cc5348d721d31aef851a))
+
+
 ## [54.8.4](https://github.com/BitGo/BitGoJS/compare/bitgo%4054.8.3...bitgo%4054.8.4) (2026-12-25)
 
 ### Bug Fixes
