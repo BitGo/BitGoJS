@@ -190,11 +190,42 @@ describe('Canton verifyTransaction: no-recipient intent validation', function ()
       txHex: cosignAcceptTx,
       txParams: { type: 'cosignDelegationAccept', txRequestId: 'txreq-cosign' },
     },
-    { name: 'allocationRequest', txHex: allocationRequestTx, txParams: { type: 'allocationRequest' } },
     {
+      // Wallet platform records the requested trade on the internal request, so the intent carries the trade terms.
+      name: 'allocationRequest',
+      txHex: allocationRequestTx,
+      txParams: {
+        type: 'allocationRequest',
+        cantonAllocationIntent: {
+          intentType: 'allocationRequest',
+          updateId: 'update-2',
+          operatorId: CANTON_CMD_ACT_AS,
+          tradeId: 'trade-1',
+          transferLegId: 'leg-1',
+          senderPartyId: CANTON_CMD_ACT_AS,
+          receiverPartyId: END_INVESTOR_PARTY_ID,
+          amount: '10',
+          token: 'canton',
+        },
+      },
+    },
+    {
+      // Wallet platform assigns the leg's parties and amount onto the allocate intent before the IMS build.
       name: 'allocationAllocate',
       txHex: allocateTx,
-      txParams: { type: 'allocationAllocate', txRequestId: 'txreq-allocate' },
+      txParams: {
+        type: 'allocationAllocate',
+        txRequestId: 'txreq-allocate',
+        cantonAllocationIntent: {
+          intentType: 'allocationAllocate',
+          txRequestId: 'txreq-allocate',
+          senderPartyId: 'ravi-2-step-party::122092e7d33ac10c0f3d55976342f37555df05da5b742956d56a62ae2367769079d2',
+          receiverPartyId:
+            'ravi-2-step-party-new::122092e7d33ac10c0f3d55976342f37555df05da5b742956d56a62ae2367769079d2',
+          amount: '50000000000',
+          interfaceVersion: 'v1',
+        },
+      },
     },
     {
       name: 'allocationReject',

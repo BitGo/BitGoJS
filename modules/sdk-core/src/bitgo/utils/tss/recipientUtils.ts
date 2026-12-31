@@ -334,6 +334,12 @@ export function resolveEffectiveTxParams(
     if (!effectiveTxParams.reason && typeof cantonIntent.reason === 'string' && cantonIntent.reason !== '') {
       effectiveTxParams.reason = cantonIntent.reason;
     }
+    // An allocationAllocate's trade terms (the leg's parties and amount) live only on the persisted intent, so the
+    // signer's verifier must see the whole intent to bind the decoded allocation to it. The internal allocationRequest
+    // has no recipients and is not a no-recipient signing type, so it never reaches here.
+    if (effectiveTxParams.cantonAllocationIntent === undefined && cantonIntent.intentType === 'allocationAllocate') {
+      effectiveTxParams.cantonAllocationIntent = cantonIntent;
+    }
     // The DTCC party IDs of a cantonParticipantOnboardingRequest intent: wallet platform forwards them verbatim to
     // IMS, so the signer's verifier must see the exact set the persisted intent was built from.
     for (const partyField of CANTON_PARTICIPANT_ONBOARDING_PARTY_FIELDS) {
