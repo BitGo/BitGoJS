@@ -1,4 +1,5 @@
 import 'should';
+import * as assert from 'assert';
 import { BitGoAPI } from '@bitgo/sdk-api';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import {
@@ -190,11 +191,42 @@ describe('Canton verifyTransaction: no-recipient intent validation', function ()
       txHex: cosignAcceptTx,
       txParams: { type: 'cosignDelegationAccept', txRequestId: 'txreq-cosign' },
     },
-    { name: 'allocationRequest', txHex: allocationRequestTx, txParams: { type: 'allocationRequest' } },
     {
+      // Wallet platform records the requested trade on the internal request, so the intent carries the trade terms.
+      name: 'allocationRequest',
+      txHex: allocationRequestTx,
+      txParams: {
+        type: 'allocationRequest',
+        cantonAllocationIntent: {
+          intentType: 'allocationRequest',
+          updateId: 'update-2',
+          operatorId: CANTON_CMD_ACT_AS,
+          tradeId: 'trade-1',
+          transferLegId: 'leg-1',
+          senderPartyId: CANTON_CMD_ACT_AS,
+          receiverPartyId: END_INVESTOR_PARTY_ID,
+          amount: '10',
+          token: 'canton',
+        },
+      },
+    },
+    {
+      // Wallet platform assigns the leg's parties and amount onto the allocate intent before the IMS build.
       name: 'allocationAllocate',
       txHex: allocateTx,
-      txParams: { type: 'allocationAllocate', txRequestId: 'txreq-allocate' },
+      txParams: {
+        type: 'allocationAllocate',
+        txRequestId: 'txreq-allocate',
+        cantonAllocationIntent: {
+          intentType: 'allocationAllocate',
+          txRequestId: 'txreq-allocate',
+          senderPartyId: 'ravi-2-step-party::122092e7d33ac10c0f3d55976342f37555df05da5b742956d56a62ae2367769079d2',
+          receiverPartyId:
+            'ravi-2-step-party-new::122092e7d33ac10c0f3d55976342f37555df05da5b742956d56a62ae2367769079d2',
+          amount: '50000000000',
+          interfaceVersion: 'v1',
+        },
+      },
     },
     {
       name: 'allocationReject',
@@ -364,6 +396,38 @@ describe('Canton verifyTransaction: no-recipient intent validation', function ()
         ...PARTICIPANT_ONBOARDING_REQUEST_FIELDS,
         clientOnboarder: 42 as unknown as string,
       }).should.be.rejectedWith(/Canton cantonParticipantOnboardingRequest intent is missing clientOnboarder/);
+    });
+  });
+
+  describe('no-recipient signing path (NO_RECIPIENT_TX_TYPES)', function () {
+    it('surfaces an allocationReject intent so the stored reject command is verified', async function () {
+      // The reject is an IMS-prepared AllocationRequest_Reject command the user signs. Wallet platform persists the
+      // referenced allocationRequest txRequestId on the intent, which is exactly what the validator re-checks.
+      const txParams = signingTxParams({ intentType: 'allocationReject', txRequestId: 'txreq-alloc-reject' });
+      txParams.type!.should.equal('allocationReject');
+      txParams.txRequestId!.should.equal('txreq-alloc-reject');
+      (await verify(allocationRejectTx, txParams)).should.equal(true);
+    });
+
+    it('still rejects an allocationReject intent whose txRequestId is missing', async function () {
+      const txParams = signingTxParams({ intentType: 'allocationReject' });
+      await verify(allocationRejectTx, txParams).should.be.rejectedWith(
+        /Canton allocationReject intent is missing txRequestId/
+      );
+    });
+
+    it('refuses the dummy transferAcknowledge, cosignDelegationProposal and allocationRequest intents', function () {
+      // Wallet platform treats these three as non-signable dummy requests that surface a user action
+      // (accept/reject/allocate) and filters them out of the awaiting-signature list
+      // (listTxRequestAwaitingSignature.ts: "they cannot be signed by Trust"). Their validators bind no transfer
+      // terms (transferAcknowledge, cosignDelegationProposal) or need the request-side trade fields
+      // (allocationRequest), so they stay out of NO_RECIPIENT_TX_TYPES and the recipients guard keeps refusing them.
+      for (const intentType of ['transferAcknowledge', 'cosignDelegationProposal', 'allocationRequest']) {
+        assert.throws(
+          () => signingTxParams({ intentType }),
+          /Recipient details are required to verify this transaction before signing/
+        );
+      }
     });
   });
 

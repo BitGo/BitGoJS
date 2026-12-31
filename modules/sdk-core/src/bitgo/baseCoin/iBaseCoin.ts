@@ -341,6 +341,12 @@ export interface TransactionParams {
   compliance?: string;
   registrar?: string;
   clientOnboarder?: string;
+  /**
+   * Canton allocation intent (`allocationRequest` / `allocationAllocate`) the decoded allocation is bound to.
+   * Surfaced from the persisted intent by resolveEffectiveTxParams so signing checks the request's trade terms
+   * (request updateId/contractId/tradeId/leg, the leg's parties and amount) against the decoded allocation.
+   */
+  cantonAllocationIntent?: unknown;
   /** Canton split (fanout): number of equal-value holdings the selected unspents are split into. */
   numberOfSplits?: number;
   /** Top-level token name for token-scoped intents (e.g. `tokenApproval`, `consolidate`). */

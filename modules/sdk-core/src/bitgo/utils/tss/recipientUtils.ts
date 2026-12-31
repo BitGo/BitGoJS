@@ -97,6 +97,11 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'cosignDelegationAccept',
   'allocationAllocate',
   'allocationOfferWithdrawn',
+  // The reject is an IMS-prepared AllocationRequest_Reject command the user signs, and the intent's txRequestId is
+  // what Canton.verifyTransaction binds. The dummy transferAcknowledge, cosignDelegationProposal and allocationRequest
+  // requests stay out of this set: wallet platform marks them non-signable (listTxRequestAwaitingSignature.ts filters
+  // them out of the awaiting-signature list) and their validators bind no transfer terms, so signing one is refused.
+  'allocationReject',
   'cantonCommand',
   'cantonBroadridgeStandingDelegation',
   'cantonEndInvestorOnboardingOffer',
@@ -333,6 +338,12 @@ export function resolveEffectiveTxParams(
     }
     if (!effectiveTxParams.reason && typeof cantonIntent.reason === 'string' && cantonIntent.reason !== '') {
       effectiveTxParams.reason = cantonIntent.reason;
+    }
+    // An allocationAllocate's trade terms (the leg's parties and amount) live only on the persisted intent, so the
+    // signer's verifier must see the whole intent to bind the decoded allocation to it. The internal allocationRequest
+    // has no recipients and is not a no-recipient signing type, so it never reaches here.
+    if (effectiveTxParams.cantonAllocationIntent === undefined && cantonIntent.intentType === 'allocationAllocate') {
+      effectiveTxParams.cantonAllocationIntent = cantonIntent;
     }
     // The DTCC party IDs of a cantonParticipantOnboardingRequest intent: wallet platform forwards them verbatim to
     // IMS, so the signer's verifier must see the exact set the persisted intent was built from.

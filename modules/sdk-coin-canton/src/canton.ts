@@ -92,6 +92,17 @@ type CantonIntentField =
   | 'registrar'
   | 'clientOnboarder';
 
+/** Allocation intent fields wallet platform persists on an allocationRequest / allocationAllocate intent. */
+type CantonAllocationIntentField =
+  | 'updateId'
+  | 'contractId'
+  | 'tradeId'
+  | 'transferLegId'
+  | 'senderPartyId'
+  | 'receiverPartyId'
+  | 'amount'
+  | 'interfaceVersion';
+
 /** The DTCC party IDs a cantonParticipantOnboardingRequest intent carries into the IMS build. */
 const PARTICIPANT_ONBOARDING_REQUEST_FIELDS = [
   'operator',
@@ -385,13 +396,18 @@ export class Canton extends BaseCoin {
         },
       },
       allocationRequest: {
-        // Internal/dummy txRequest surfacing DvP trade details; it carries no txRequestId to re-check.
+        // Internal/dummy txRequest surfacing DvP trade details; it carries no txRequestId to re-check. Wallet platform
+        // records the requested trade on the transaction, so the intent is bound field by field to it instead.
         expectedDecodedTypes: [TransactionType[TransactionType.AllocationRequest]],
+        verifyIntentFields: (context, txParams) => {
+          this.verifyAllocationRequestIntent(context, txParams);
+        },
       },
       allocationAllocate: {
         expectedDecodedTypes: [TransactionType[TransactionType.AllocationAllocate]],
-        verifyIntentFields: (_context, txParams) => {
+        verifyIntentFields: (context, txParams) => {
           this.assertIntentField(txParams, 'txRequestId', 'allocationAllocate');
+          this.verifyAllocationAllocateIntent(context, txParams);
         },
       },
       allocationReject: {
@@ -490,6 +506,134 @@ export class Canton extends BaseCoin {
       throw new InvalidTransactionError(`Canton ${intentType} intent is missing ${field}`);
     }
     return value;
+  }
+
+  /**
+   * Binds a recorded allocation request to the intent it was built from: the request identity (update, settlement
+   * contract, trade and leg) and the leg's counterparty and amount. The decoded side decides which bindings apply —
+   * a standing (legless) request records no counterparty, leg or leg amount — while any value the decoded request
+   * carries has to be named by the intent, otherwise the sign cannot be bound to the trade and is rejected.
+   */
+  private verifyAllocationRequestIntent(context: unknown, txParams: TransactionParams): void {
+    const intent = this.allocationIntentFields(txParams, 'allocationRequest');
+    const { transaction } = this.extractNoRecipientVerifyContext(context);
+    const recorded = transaction.toJson().allocationRequestData;
+    if (!recorded) {
+      throw new InvalidTransactionError(
+        'Canton allocationRequest intent is missing the recorded allocation request it was built from'
+      );
+    }
+    for (const field of [
+      'updateId',
+      'contractId',
+      'tradeId',
+      'transferLegId',
+      'senderPartyId',
+      'receiverPartyId',
+      'amount',
+    ] as const) {
+      const recordedValue = recorded[field];
+      this.assertAllocationFieldBound(
+        intent,
+        field,
+        typeof recordedValue === 'string' ? recordedValue : undefined,
+        'allocationRequest'
+      );
+    }
+  }
+
+  /**
+   * Binds the decoded allocation (the transfer leg the signer is asked to allocate) to the intent: the leg's sender
+   * and receiver must be the parties wallet platform named, and the allocated quantity must be the one the user
+   * requested.
+   */
+  private verifyAllocationAllocateIntent(context: unknown, txParams: TransactionParams): void {
+    const intent = this.allocationIntentFields(txParams, 'allocationAllocate');
+    const { transaction } = this.extractNoRecipientVerifyContext(context);
+    const decoded = transaction.toJson();
+    this.assertAllocationFieldBound(intent, 'senderPartyId', decoded.sender, 'allocationAllocate');
+    this.assertAllocationFieldBound(intent, 'receiverPartyId', decoded.receiver, 'allocationAllocate');
+    this.assertAllocationAmountBound(intent, decoded.amount, 'allocationAllocate');
+  }
+
+  /**
+   * The allocation trade fields wallet platform persists on an allocationRequest / allocationAllocate intent. The
+   * signing path resolves them from the stored intent (resolveEffectiveTxParams); a sign that carries none cannot be
+   * bound to the trade and fails closed.
+   */
+  private allocationIntentFields(txParams: TransactionParams, intentType: string): Record<string, unknown> {
+    const intent = txParams.cantonAllocationIntent;
+    if (typeof intent !== 'object' || intent === null) {
+      throw new InvalidTransactionError(`Canton ${intentType} intent is missing the allocation trade fields`);
+    }
+    return intent as Record<string, unknown>;
+  }
+
+  /** The intent's value for an allocation field, when it carries a non-empty string. */
+  private allocationIntentField(
+    intent: Record<string, unknown>,
+    field: CantonAllocationIntentField
+  ): string | undefined {
+    const value = intent[field];
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  }
+
+  /** Fails closed unless the intent names the value the decoded allocation recorded for the same field. */
+  private assertAllocationFieldBound(
+    intent: Record<string, unknown>,
+    field: CantonAllocationIntentField,
+    recorded: string | undefined,
+    intentType: string
+  ): void {
+    if (recorded === undefined || recorded === '') {
+      // The decoded allocation does not carry this field (standing request, receive-only allocation).
+      return;
+    }
+    const intentValue = this.allocationIntentField(intent, field);
+    if (intentValue === undefined) {
+      throw new InvalidTransactionError(`Canton ${intentType} intent is missing ${field}`);
+    }
+    if (intentValue !== recorded) {
+      throw new InvalidTransactionError(
+        `Canton ${intentType} intent ${field} '${intentValue}' does not match the decoded allocation ${field} '${recorded}'`
+      );
+    }
+  }
+
+  /**
+   * Binds the allocated quantity. A V1 allocation executes exactly the leg amount the intent carries, while a V2
+   * allocation can fund several transfer legs in one command: the decoded transaction reports the first leg (the same
+   * single leg explainTransaction shows) and the intent authorises their sum. A V2 receive-only allocation allocates
+   * nothing from this wallet, so it carries a zero amount while the decoded leg reports what arrives.
+   */
+  private assertAllocationAmountBound(
+    intent: Record<string, unknown>,
+    recorded: string | undefined,
+    intentType: string
+  ): void {
+    if (recorded === undefined || recorded === '') {
+      return;
+    }
+    const intentAmount = this.allocationIntentField(intent, 'amount');
+    if (intentAmount === undefined) {
+      throw new InvalidTransactionError(`Canton ${intentType} intent is missing amount`);
+    }
+    if (intentAmount === recorded) {
+      return;
+    }
+    const isV2Allocation = this.allocationIntentField(intent, 'interfaceVersion') === 'v2' || intent.v2 !== undefined;
+    if (isV2Allocation) {
+      // A receive-only allocation allocates nothing from this wallet, so its leg amount is not this wallet's quantity.
+      if (intentAmount === '0') {
+        return;
+      }
+      if (!new BigNumber(recorded).isGreaterThan(intentAmount)) {
+        return;
+      }
+    }
+    throw new InvalidTransactionError(
+      `Canton ${intentType} intent amount '${intentAmount}' does not match the decoded allocation amount '${recorded}'`
+    );
   }
 
   /** Fails closed when an optional intent field is present but not a non-empty string. */
