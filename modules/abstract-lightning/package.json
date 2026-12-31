@@ -39,7 +39,7 @@
     ]
   },
   "dependencies": {
-    "@bitgo/public-types": "7.11.1",
+    "@bitgo/public-types": "7.13.0",
     "@bitgo/sdk-core": "^40.19.0",
     "@bitgo/statics": "^59.42.0",
     "@bitgo/utxo-lib": "^11.26.1",

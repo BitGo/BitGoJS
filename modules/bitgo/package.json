@@ -145,7 +145,7 @@
     "superagent": "^9.0.1"
   },
   "devDependencies": {
-    "@bitgo/public-types": "7.11.1",
+    "@bitgo/public-types": "7.13.0",
     "@bitgo/sdk-opensslbytes": "^2.1.0",
     "@bitgo/sdk-test": "^9.1.111",
     "@bitgo/utxo-ord": "^1.35.7",
