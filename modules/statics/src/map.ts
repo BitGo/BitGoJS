@@ -221,7 +221,7 @@ export class CoinMap {
     50312: 'tstt',
     1868: 'soneium',
     1946: 'tsoneium',
-    33111: 'tapechain',
+    3313939: 'tapechain',
     33139: 'apechain',
     688689: 'tphrs',
     102030: 'ctc',
