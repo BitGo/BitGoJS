@@ -7863,12 +7863,12 @@ export const botTokens = [
     Networks.test.canton
   ),
   AccountCtors.tarbethErc20(
-    '1980e122-1c96-48c8-bd1a-63b454c4c82e',
-    'tarbeth:targt',
-    'Testnet Argentine Peso token',
+    'fc863168-93c2-4a61-9a07-d5b831c50465',
+    'tarbeth:tbrat',
+    'Testnet Brazilian Real token',
     18,
-    '0x9f99924c89de50ef63865b3796ce440bf1f71181',
-    'tarbeth:targt' as unknown as UnderlyingAsset,
+    '0x7798fc8903f68fec974b65799846ed481483dee5',
+    'tarbeth:tbrat' as unknown as UnderlyingAsset,
     getTokenFeatures('arbeth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -7881,12 +7881,12 @@ export const botTokens = [
     Networks.test.arbitrum
   ),
   AccountCtors.tarbethErc20(
-    'fc863168-93c2-4a61-9a07-d5b831c50465',
-    'tarbeth:tbrat',
-    'Testnet Brazilian Real token',
+    '1980e122-1c96-48c8-bd1a-63b454c4c82e',
+    'tarbeth:targt',
+    'Testnet Argentine Peso token',
     18,
-    '0x7798fc8903f68fec974b65799846ed481483dee5',
-    'tarbeth:tbrat' as unknown as UnderlyingAsset,
+    '0x9f99924c89de50ef63865b3796ce440bf1f71181',
+    'tarbeth:targt' as unknown as UnderlyingAsset,
     getTokenFeatures('arbeth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,
@@ -7935,6 +7935,24 @@ export const botTokens = [
     Networks.test.arbitrum
   ),
   AccountCtors.tarbethErc20(
+    'f77a1586-a08e-4c84-b2a3-49e687075b45',
+    'tarbeth:tchlt',
+    'Testnet Chilean Peso token',
+    18,
+    '0x34d306e32b1d381f9dd91dc84eaeae1ef57cc134',
+    'tarbeth:tchlt' as unknown as UnderlyingAsset,
+    getTokenFeatures('arbeth', [
+      'custody-bitgo-new-york' as CoinFeature,
+      'custody-bitgo-germany' as CoinFeature,
+      'custody-bitgo-switzerland' as CoinFeature,
+      'custody-bitgo-sister-trust-one' as CoinFeature,
+      'custody-bitgo-korea' as CoinFeature,
+    ]),
+    undefined,
+    undefined,
+    Networks.test.arbitrum
+  ),
+  AccountCtors.tarbethErc20(
     '33d5dca6-c437-4566-81a7-3133fa6f1b06',
     'tarbeth:tcolt',
     'Testnet Colombian Peso token',
@@ -7959,24 +7977,6 @@ export const botTokens = [
     18,
     '0xdadfc0cae991d50cd7128769f5758c9da26623e6',
     'tarbeth:tmext' as unknown as UnderlyingAsset,
-    getTokenFeatures('arbeth', [
-      'custody-bitgo-new-york' as CoinFeature,
-      'custody-bitgo-germany' as CoinFeature,
-      'custody-bitgo-switzerland' as CoinFeature,
-      'custody-bitgo-sister-trust-one' as CoinFeature,
-      'custody-bitgo-korea' as CoinFeature,
-    ]),
-    undefined,
-    undefined,
-    Networks.test.arbitrum
-  ),
-  AccountCtors.tarbethErc20(
-    'f77a1586-a08e-4c84-b2a3-49e687075b45',
-    'tarbeth:tchlt',
-    'Testnet Chilean Peso token',
-    18,
-    '0x34d306e32b1d381f9dd91dc84eaeae1ef57cc134',
-    'tarbeth:tchlt' as unknown as UnderlyingAsset,
     getTokenFeatures('arbeth', [
       'custody-bitgo-new-york' as CoinFeature,
       'custody-bitgo-germany' as CoinFeature,

@@ -716,11 +716,11 @@ export const botOfcTokens = [
     'hteth'
   ),
   AccountCtors.tofcArbethErc20(
-    '1d2d3f8a-71db-4d78-ac53-ac0af5087e48',
-    'ofctarbeth:targt',
-    'Testnet Argentine Peso token',
+    '7da517f9-cf09-4057-bb55-79625c50e562',
+    'ofctarbeth:tbrat',
+    'Testnet Brazilian Real token',
     18,
-    'tarbeth:targt' as unknown as UnderlyingAsset,
+    'tarbeth:tbrat' as unknown as UnderlyingAsset,
     undefined,
     undefined,
     undefined,
@@ -730,11 +730,11 @@ export const botOfcTokens = [
     'tarbeth'
   ),
   AccountCtors.tofcArbethErc20(
-    '7da517f9-cf09-4057-bb55-79625c50e562',
-    'ofctarbeth:tbrat',
-    'Testnet Brazilian Real token',
+    '1d2d3f8a-71db-4d78-ac53-ac0af5087e48',
+    'ofctarbeth:targt',
+    'Testnet Argentine Peso token',
     18,
-    'tarbeth:tbrat' as unknown as UnderlyingAsset,
+    'tarbeth:targt' as unknown as UnderlyingAsset,
     undefined,
     undefined,
     undefined,
@@ -772,6 +772,20 @@ export const botOfcTokens = [
     'tarbeth'
   ),
   AccountCtors.tofcArbethErc20(
+    '0d47572f-f6e4-4543-9518-19336bc3393d',
+    'ofctarbeth:tchlt',
+    'Testnet Chilean Peso token',
+    18,
+    'tarbeth:tchlt' as unknown as UnderlyingAsset,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'tarbeth'
+  ),
+  AccountCtors.tofcArbethErc20(
     'd2ca979a-9e08-46a8-aedc-d7bce2c85bfe',
     'ofctarbeth:tcolt',
     'Testnet Colombian Peso token',
@@ -791,20 +805,6 @@ export const botOfcTokens = [
     'Testnet Mexican Peso token',
     18,
     'tarbeth:tmext' as unknown as UnderlyingAsset,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    'tarbeth'
-  ),
-  AccountCtors.tofcArbethErc20(
-    '0d47572f-f6e4-4543-9518-19336bc3393d',
-    'ofctarbeth:tchlt',
-    'Testnet Chilean Peso token',
-    18,
-    'tarbeth:tchlt' as unknown as UnderlyingAsset,
     undefined,
     undefined,
     undefined,
