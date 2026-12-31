@@ -461,3 +461,103 @@ describe('populateIntent cantonGovernanceLockProvisionalUnlock', function () {
     assert.throws(() => mpcUtils.populateIntent(nonCantonCoin, params()), /only supported for the canton coin family/);
   });
 });
+
+describe('populateIntent cantonParticipantAllowListAdd / cantonParticipantAllowListRemove', function () {
+  const reqId = new RequestTracer();
+  let mpcUtils: TestMpcUtils;
+  let coin: IBaseCoin;
+
+  beforeEach(function () {
+    const mockBitgo = { getEnv: sinon.stub().returns('test') } as unknown as BitGoBase;
+    coin = {
+      getChain: () => 'tcanton',
+      getFamily: () => 'canton',
+      isEVM: () => false,
+      supportsTss: () => true,
+      setCoinSpecificFieldsInIntent: (intent: PopulatedIntent, params: PrebuildTransactionWithIntentOptions) => {
+        if (params.endInvestorPartyIds) {
+          intent.endInvestorPartyIds = params.endInvestorPartyIds;
+        }
+        if (params.participantPartyId) {
+          intent.participantPartyId = params.participantPartyId;
+        }
+        if (params.participantServiceCid) {
+          intent.participantServiceCid = params.participantServiceCid;
+        }
+        if (params.allowListCid) {
+          intent.allowListCid = params.allowListCid;
+        }
+        if (params.credentialCids) {
+          intent.credentialCids = params.credentialCids;
+        }
+      },
+    } as unknown as IBaseCoin;
+    mpcUtils = new TestMpcUtils(mockBitgo, coin);
+  });
+
+  for (const intentType of ['cantonParticipantAllowListAdd', 'cantonParticipantAllowListRemove'] as const) {
+    it(`populates ${intentType} without recipients`, function () {
+      const intent = mpcUtils.populateIntent(coin, {
+        reqId,
+        intentType,
+        endInvestorPartyIds: ['investor-1::1220aaaa', 'investor-2::1220bbbb'],
+        participantPartyId: 'participant::1220cccc',
+        participantServiceCid: '00servicecid',
+        allowListCid: '00allowlistcid',
+        credentialCids: ['00cred1', '00cred2'],
+      });
+
+      assert.strictEqual(intent.intentType, intentType);
+      assert.deepStrictEqual(intent.endInvestorPartyIds, ['investor-1::1220aaaa', 'investor-2::1220bbbb']);
+      assert.strictEqual(intent.participantPartyId, 'participant::1220cccc');
+      assert.strictEqual(intent.participantServiceCid, '00servicecid');
+      assert.strictEqual(intent.allowListCid, '00allowlistcid');
+      assert.deepStrictEqual(intent.credentialCids, ['00cred1', '00cred2']);
+      assert.strictEqual(intent.recipients, undefined);
+    });
+
+    it(`rejects empty, blank, or duplicate endInvestorPartyIds for ${intentType}`, function () {
+      for (const bad of [undefined, [], [''], ['   '], ['investor-1::1220aaaa', 'investor-1::1220aaaa']] as Array<
+        string[] | undefined
+      >) {
+        assert.throws(
+          () =>
+            mpcUtils.populateIntent(coin, {
+              reqId,
+              intentType,
+              endInvestorPartyIds: bad,
+            }),
+          /endInvestorPartyIds.*non-empty array of unique non-blank strings/
+        );
+      }
+    });
+
+    it(`rejects blank or duplicate credentialCids hints for ${intentType}`, function () {
+      for (const bad of [[''], ['   '], ['00cred1', '00cred1']]) {
+        assert.throws(
+          () =>
+            mpcUtils.populateIntent(coin, {
+              reqId,
+              intentType,
+              endInvestorPartyIds: ['investor-1::1220aaaa'],
+              credentialCids: bad,
+            }),
+          /credentialCids.*array of unique non-blank strings/
+        );
+      }
+    });
+
+    it(`rejects ${intentType} for non-Canton coins`, function () {
+      const nonCantonCoin = { ...coin, getFamily: () => 'eth' } as unknown as IBaseCoin;
+      assert.throws(
+        () =>
+          mpcUtils.populateIntent(nonCantonCoin, {
+            reqId,
+            intentType,
+            endInvestorPartyIds: ['investor-1::1220aaaa'],
+          }),
+        /only supported for the canton coin family/
+      );
+    });
+  }
+});

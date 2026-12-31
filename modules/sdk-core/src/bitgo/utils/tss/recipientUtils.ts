@@ -105,6 +105,8 @@ export const NO_RECIPIENT_TX_TYPES = new Set([
   'cantonEndInvestorOnboardingCancel',
   'cantonEndInvestorOffboarding',
   'cantonParticipantOnboardingRequest',
+  'cantonParticipantAllowListAdd',
+  'cantonParticipantAllowListRemove',
   // CIP-0127 lock-manager requests: the lock-manager receiver is fixed and verified by Canton.verifyTransaction.
   'cantonGovernanceLockCreate',
   'cantonGovernanceLockUnlock',
@@ -132,6 +134,12 @@ const CANTON_GOVERNANCE_LOCK_INTENT_TYPES = new Set([
   'cantonGovernanceLockUnlock',
   'cantonGovernanceLockProvisionalUnlock',
 ]);
+
+/** Canton DTCC V3 participant allow-list intents whose hints are propagated to Canton.verifyTransaction. */
+const CANTON_PARTICIPANT_ALLOW_LIST_INTENT_TYPES: Record<string, true> = {
+  cantonParticipantAllowListAdd: true,
+  cantonParticipantAllowListRemove: true,
+};
 
 /**
  * DeFi vault intents: the kebab-case intentType WP persists → the camelCase
@@ -263,6 +271,29 @@ export function resolveEffectiveTxParams(
     CANTON_GOVERNANCE_LOCK_INTENT_TYPES.has((txRequest.intent as PopulatedIntent | undefined)?.intentType ?? '')
   ) {
     effectiveTxParams.cantonGovernanceLockIntent = txRequest.intent;
+  }
+
+  // Propagate persisted Canton allow-list intent fields on no-txParams signing paths
+  // (e.g. pendingApproval.approve() -> signTxRequest()) so Canton.verifyTransaction can still verify hints.
+  if (CANTON_PARTICIPANT_ALLOW_LIST_INTENT_TYPES[txType]) {
+    const allowListIntent = txRequest.intent as PopulatedIntent | undefined;
+    if (allowListIntent && CANTON_PARTICIPANT_ALLOW_LIST_INTENT_TYPES[allowListIntent.intentType]) {
+      if (!effectiveTxParams.endInvestorPartyIds && Array.isArray(allowListIntent.endInvestorPartyIds)) {
+        effectiveTxParams.endInvestorPartyIds = allowListIntent.endInvestorPartyIds;
+      }
+      if (!effectiveTxParams.participantPartyId && typeof allowListIntent.participantPartyId === 'string') {
+        effectiveTxParams.participantPartyId = allowListIntent.participantPartyId;
+      }
+      if (!effectiveTxParams.participantServiceCid && typeof allowListIntent.participantServiceCid === 'string') {
+        effectiveTxParams.participantServiceCid = allowListIntent.participantServiceCid;
+      }
+      if (!effectiveTxParams.allowListCid && typeof allowListIntent.allowListCid === 'string') {
+        effectiveTxParams.allowListCid = allowListIntent.allowListCid;
+      }
+      if (!effectiveTxParams.credentialCids && Array.isArray(allowListIntent.credentialCids)) {
+        effectiveTxParams.credentialCids = allowListIntent.credentialCids;
+      }
+    }
   }
 
   // Canton split (fanout) is verified against the intent's split count, which the prebuilt transaction alone cannot prove.

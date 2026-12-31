@@ -5067,6 +5067,28 @@ export class Wallet implements IWallet {
         );
         break;
       }
+      case 'cantonParticipantAllowListAdd':
+      case 'cantonParticipantAllowListRemove': {
+        if (!params.endInvestorPartyIds || params.endInvestorPartyIds.length === 0) {
+          throw new Error(`endInvestorPartyIds is required for ${params.type} intent`);
+        }
+        txRequest = await this.tssUtils!.prebuildTxWithIntent(
+          {
+            reqId,
+            intentType: params.type,
+            endInvestorPartyIds: params.endInvestorPartyIds,
+            participantPartyId: params.participantPartyId,
+            participantServiceCid: params.participantServiceCid,
+            allowListCid: params.allowListCid,
+            credentialCids: params.credentialCids,
+            comment: params.comment,
+            sequenceId: params.sequenceId,
+          },
+          apiVersion,
+          params.preview
+        );
+        break;
+      }
       case 'cantonBroadridgeStandingDelegation': {
         if (!params.executorPartyId) {
           throw new Error('executorPartyId is required for cantonBroadridgeStandingDelegation intent');
@@ -5333,9 +5355,18 @@ export class Wallet implements IWallet {
 
     // A shield or an unshield names its amount at the top level. It is not a build param of any other coin, so it is
     // kept here only for this type: a preview prebuild is re-created from its buildParams when it is sent.
+    const isCantonAllowList =
+      params.type === 'cantonParticipantAllowListAdd' || params.type === 'cantonParticipantAllowListRemove';
     const whitelistedParams = {
       ..._.pick(params, this.prebuildWhitelistedParams()),
       ...(params.type === 'confidentialTransfer' && params.amount !== undefined && { amount: params.amount }),
+      ...(isCantonAllowList && {
+        ...(params.endInvestorPartyIds !== undefined && { endInvestorPartyIds: params.endInvestorPartyIds }),
+        ...(params.participantPartyId !== undefined && { participantPartyId: params.participantPartyId }),
+        ...(params.participantServiceCid !== undefined && { participantServiceCid: params.participantServiceCid }),
+        ...(params.allowListCid !== undefined && { allowListCid: params.allowListCid }),
+        ...(params.credentialCids !== undefined && { credentialCids: params.credentialCids }),
+      }),
     };
     return {
       walletId: this.id(),

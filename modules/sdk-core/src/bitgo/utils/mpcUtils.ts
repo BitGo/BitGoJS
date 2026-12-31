@@ -187,6 +187,32 @@ export abstract class MpcUtils {
       assert(params.registrar, `'registrar' is required parameter for ${params.intentType} intent`);
       assert(params.clientOnboarder, `'clientOnboarder' is required parameter for ${params.intentType} intent`);
     }
+
+    if (
+      params.intentType === 'cantonParticipantAllowListAdd' ||
+      params.intentType === 'cantonParticipantAllowListRemove'
+    ) {
+      assert(
+        baseCoin.getFamily() === 'canton',
+        `'${params.intentType}' intent is only supported for the canton coin family`
+      );
+      const { endInvestorPartyIds, credentialCids } = params;
+      assert(
+        Array.isArray(endInvestorPartyIds) &&
+          endInvestorPartyIds.length > 0 &&
+          endInvestorPartyIds.every((id) => typeof id === 'string' && id.trim().length > 0) &&
+          new Set(endInvestorPartyIds).size === endInvestorPartyIds.length,
+        `'endInvestorPartyIds' must be a non-empty array of unique non-blank strings for ${params.intentType} intent`
+      );
+      if (credentialCids !== undefined) {
+        assert(
+          Array.isArray(credentialCids) &&
+            credentialCids.every((cid) => typeof cid === 'string' && cid.trim().length > 0) &&
+            new Set(credentialCids).size === credentialCids.length,
+          `'credentialCids' must be an array of unique non-blank strings for ${params.intentType} intent`
+        );
+      }
+    }
     if (params.intentType === 'cantonBroadridgeStandingDelegation') {
       assert(
         baseCoin.getFamily() === 'canton',
@@ -415,6 +441,8 @@ export abstract class MpcUtils {
         'cantonEndInvestorOnboardingCancel',
         'cantonEndInvestorOffboarding',
         'cantonParticipantOnboardingRequest',
+        'cantonParticipantAllowListAdd',
+        'cantonParticipantAllowListRemove',
         'cantonGovernanceLockCreate',
         'cantonGovernanceLockUnlock',
         'cantonGovernanceLockProvisionalUnlock',

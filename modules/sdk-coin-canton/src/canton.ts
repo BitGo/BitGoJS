@@ -52,6 +52,18 @@ export interface ExplainTransactionOptions {
   txHex: string;
 }
 
+const CANTON_ALLOW_LIST_TEMPLATE_MODULE = 'Dtc.Registry.App.V3.Service.Participant';
+const CANTON_ALLOW_LIST_TEMPLATE_ENTITY = 'ParticipantService';
+const CANTON_ALLOW_LIST_CHOICE_BY_INTENT = {
+  cantonParticipantAllowListAdd: 'ParticipantService_AddWalletsToAllowList',
+  cantonParticipantAllowListRemove: 'ParticipantService_RemoveWalletsFromAllowList',
+} as const;
+type CantonAllowListIntentType = keyof typeof CANTON_ALLOW_LIST_CHOICE_BY_INTENT;
+
+function isCantonAllowListIntentType(type: string | undefined): type is CantonAllowListIntentType {
+  return type !== undefined && Object.prototype.hasOwnProperty.call(CANTON_ALLOW_LIST_CHOICE_BY_INTENT, type);
+}
+
 export interface CantonTransactionParams extends TransactionParams, CantonGovernanceLockTxParams {
   cantonCommandParams?: CantonCommandParams;
   broadridgeCommandParams?: BroadridgeCommandParams;
@@ -144,6 +156,13 @@ export class Canton extends BaseCoin {
         throw new Error('cantonBroadridgeStandingDelegation verifyTransaction: missing executorPartyId');
       }
       return this.verifyBroadridgeStandingDelegationTransaction(transaction, executorPartyId);
+    }
+    if (isCantonAllowListIntentType(txParams.type)) {
+      return this.verifyParticipantAllowListTransaction(
+        transaction,
+        txParams.type,
+        txParams as CantonTransactionParams
+      );
     }
     if (txParams.cantonGovernanceLockIntent || CANTON_GOVERNANCE_LOCK_INTENT_TYPES.includes(txParams.type ?? '')) {
       // The persisted intent is only on txParams for signing paths; right after a prebuild only the caller's own
@@ -393,6 +412,79 @@ export class Canton extends BaseCoin {
           parsed?.executor ?? ''
         }'`
       );
+    }
+    return true;
+  }
+
+  private verifyParticipantAllowListTransaction(
+    transaction: BaseTransaction,
+    intentType: CantonAllowListIntentType,
+    txParams: CantonTransactionParams
+  ): boolean {
+    const rawPrepared = (transaction as Transaction).prepareCommand?.preparedTransaction;
+    if (!rawPrepared) {
+      throw new Error(`${intentType} verifyTransaction: missing preparedTransaction protobuf`);
+    }
+    const actual = utils.extractCantonCommandInfo(rawPrepared);
+    if (actual.kind !== 'ExerciseCommand') {
+      throw new Error(`${intentType} verifyTransaction: expected ExerciseCommand, got ${actual.kind}`);
+    }
+    if (
+      actual.templateId.moduleName !== CANTON_ALLOW_LIST_TEMPLATE_MODULE ||
+      actual.templateId.entityName !== CANTON_ALLOW_LIST_TEMPLATE_ENTITY
+    ) {
+      throw new Error(
+        `${intentType} verifyTransaction: templateId mismatch — expected '${CANTON_ALLOW_LIST_TEMPLATE_MODULE}:${CANTON_ALLOW_LIST_TEMPLATE_ENTITY}', got '${actual.templateId.moduleName}:${actual.templateId.entityName}'`
+      );
+    }
+    const expectedChoice = CANTON_ALLOW_LIST_CHOICE_BY_INTENT[intentType];
+    if (actual.choice !== expectedChoice) {
+      throw new Error(
+        `${intentType} verifyTransaction: choice mismatch — expected '${expectedChoice}', got '${actual.choice ?? ''}'`
+      );
+    }
+    if (txParams.participantServiceCid !== undefined && actual.contractId !== txParams.participantServiceCid) {
+      throw new Error(
+        `${intentType} verifyTransaction: participantServiceCid mismatch — expected '${
+          txParams.participantServiceCid
+        }', got '${actual.contractId ?? ''}'`
+      );
+    }
+    if (!utils.isPlainObject(actual.argument)) {
+      throw new Error(`${intentType} verifyTransaction: choiceArgument must be a record`);
+    }
+    const choiceArg = actual.argument;
+    const actualAllowListCid = choiceArg.allowListCid;
+    if (typeof actualAllowListCid !== 'string' || actualAllowListCid.trim().length === 0) {
+      throw new Error(`${intentType} verifyTransaction: choiceArgument.allowListCid must be a non-empty string`);
+    }
+    if (txParams.allowListCid !== undefined && actualAllowListCid !== txParams.allowListCid) {
+      throw new Error(
+        `${intentType} verifyTransaction: allowListCid mismatch — expected '${txParams.allowListCid}', got '${actualAllowListCid}'`
+      );
+    }
+    const actualCredentialCids = choiceArg.credentialCids;
+    if (
+      !Array.isArray(actualCredentialCids) ||
+      actualCredentialCids.length === 0 ||
+      !actualCredentialCids.every((cid): cid is string => typeof cid === 'string' && cid.trim().length > 0)
+    ) {
+      throw new Error(
+        `${intentType} verifyTransaction: choiceArgument.credentialCids must be a non-empty array of non-empty strings`
+      );
+    }
+    const actualCredentialCidSet = new Set(actualCredentialCids);
+    if (actualCredentialCidSet.size !== actualCredentialCids.length) {
+      throw new Error(`${intentType} verifyTransaction: choiceArgument.credentialCids must contain unique strings`);
+    }
+    if (txParams.credentialCids !== undefined) {
+      for (const hintedCid of txParams.credentialCids) {
+        if (!actualCredentialCidSet.has(hintedCid)) {
+          throw new Error(
+            `${intentType} verifyTransaction: choiceArgument.credentialCids is missing hinted credentialCid '${hintedCid}'`
+          );
+        }
+      }
     }
     return true;
   }
@@ -725,6 +817,21 @@ export class Canton extends BaseCoin {
     }
     if (params.endInvestorPartyId) {
       intent.endInvestorPartyId = params.endInvestorPartyId;
+    }
+    if (params.endInvestorPartyIds) {
+      intent.endInvestorPartyIds = params.endInvestorPartyIds;
+    }
+    if (params.participantPartyId) {
+      intent.participantPartyId = params.participantPartyId;
+    }
+    if (params.participantServiceCid) {
+      intent.participantServiceCid = params.participantServiceCid;
+    }
+    if (params.allowListCid) {
+      intent.allowListCid = params.allowListCid;
+    }
+    if (params.credentialCids) {
+      intent.credentialCids = params.credentialCids;
     }
     if (params.reason) {
       intent.reason = params.reason;

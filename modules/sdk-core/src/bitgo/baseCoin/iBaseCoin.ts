@@ -310,6 +310,12 @@ export interface TransactionParams {
   executorPartyId?: string;
   /** Persisted CIP-0127 lock intent (`cantonGovernanceLock*`) the Canton verifier checks the prepared transaction against. */
   cantonGovernanceLockIntent?: unknown;
+  /** Canton participant allow-list operation hints/fields (cantonParticipantAllowListAdd / cantonParticipantAllowListRemove intents). */
+  endInvestorPartyIds?: string[];
+  participantPartyId?: string;
+  participantServiceCid?: string;
+  allowListCid?: string;
+  credentialCids?: string[];
   /** Canton split (fanout): number of equal-value holdings the selected unspents are split into. */
   numberOfSplits?: number;
   /** Top-level token name for token-scoped intents (e.g. `tokenApproval`, `consolidate`). */
