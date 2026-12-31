@@ -1453,6 +1453,13 @@ describe('Token contract address field defaults', () => {
   });
 });
 
+describe('Testnet token underlying assets', function () {
+  it('maps tsui:hbtc and ofctsui:hbtc to the mainnet sui:hbtc underlying asset', () => {
+    coins.get('tsui:hbtc').asset.should.equal(UnderlyingAsset['sui:hbtc']);
+    coins.get('ofctsui:hbtc').asset.should.equal(UnderlyingAsset['sui:hbtc']);
+  });
+});
+
 describe('Cold Wallet Features', () => {
   it('Coins that support both multisig & tss cold should have expected flags', () => {
     const both = coins
