@@ -6076,7 +6076,7 @@ export const erc20Coins = [
     2,
     '0x467bccd9d29f223bce8043b84e8c8b282827790f',
     UnderlyingAsset.TEL,
-    ETH_FEATURES_WITH_FRANKFURT_EXCLUDE_SINGAPORE
+    ETH_FEATURES_WITH_FRANKFURT
   ),
   erc20(
     '8e1d91c3-9b23-4adf-82b3-6dd0f077c7b8',
@@ -9854,8 +9854,7 @@ export const erc20Coins = [
     'Origin Dollar',
     18,
     '0x9c354503c38481a7a7a51629142963f98ecc12d0',
-    UnderlyingAsset.OGV,
-    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset.OGV
   ),
   erc20(
     '0f56f27d-2e1c-4411-95ae-543c5af3499b',
@@ -10890,8 +10889,7 @@ export const erc20Coins = [
     'WisdomTree 500 Digital Fund',
     18,
     '0x873d589f38abbcdd1fca27261aba2f1aa0661d44',
-    UnderlyingAsset['eth:spxux'],
-    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['eth:spxux']
   ),
   erc20(
     '19f73ddf-723e-4eec-9deb-279794bca9f6', // CECHO-2732
@@ -11017,7 +11015,7 @@ export const erc20Coins = [
     18,
     '0x90a1717e0dabe37693f79afe43ae236dc3b65957',
     UnderlyingAsset['eth:usdm1'],
-    [...ACCOUNT_COIN_DEFAULT_FEATURES_EXCLUDE_SINGAPORE, CoinFeature.STABLECOIN]
+    [...ACCOUNT_COIN_DEFAULT_FEATURES, CoinFeature.STABLECOIN]
   ),
   erc20(
     '4400af90-30d8-43fb-98b6-ca6791c94aa2',
@@ -11302,8 +11300,7 @@ export const erc20Coins = [
     'VanEck Treasury Fund',
     6,
     '0x2255718832bc9fd3be1caf75084f4803da14ff01',
-    UnderlyingAsset['eth:vbill'],
-    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['eth:vbill']
   ),
   erc20(
     'ce3abc01-0515-4c88-b14b-ce670b68e49d',
@@ -11794,8 +11791,7 @@ export const erc20Coins = [
     'Echelon Prime',
     18,
     '0xb23d80f5fefcddaa212212f028021b41ded428cf',
-    UnderlyingAsset['eth:prime'],
-    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['eth:prime']
   ),
   erc20(
     '356456e1-5b20-4f77-bfb5-799f78af4225',
@@ -11992,8 +11988,7 @@ export const erc20Coins = [
     'Bio Protocol',
     18,
     '0xcb1592591996765ec0efc1f92599a19767ee5ffa',
-    UnderlyingAsset['eth:bio'],
-    ERC20_TOKEN_FEATURES_EXCLUDE_SINGAPORE
+    UnderlyingAsset['eth:bio']
   ),
   erc20(
     '71738095-97de-4404-9b10-e9dcd1bc8cbf',
