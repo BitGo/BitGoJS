@@ -47,34 +47,31 @@ export class TradingNetwork implements ITradingNetwork {
     this.bitgo = bitgo;
   }
 
-  getBalances(params?: GetNetworkBalancesParams): Promise<GetNetworkBalancesResponse> {
+  getBalances(params: GetNetworkBalancesParams = {}): Promise<GetNetworkBalancesResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/clients/balances`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
-  getPartners(params?: GetNetworkPartnersParams): Promise<GetNetworkPartnersResponse> {
+  getPartners(params: GetNetworkPartnersParams = {}): Promise<GetNetworkPartnersResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/partners`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
   getSupportedCurrencies(params: GetNetworkSupportedCurrenciesParams): Promise<GetNetworkSupportedCurrenciesResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/supportedCurrencies`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
-  getConnections(params?: GetNetworkConnectionsParams): Promise<GetNetworkConnectionsResponse> {
+  getConnections(params: GetNetworkConnectionsParams = {}): Promise<GetNetworkConnectionsResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/clients/connections`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
-  getConnectionById({
-    connectionId,
-    ...params
-  }: GetNetworkConnectionByIdParams): Promise<GetNetworkConnectionByIdResponse> {
+  getConnectionById({ connectionId }: GetNetworkConnectionByIdParams): Promise<GetNetworkConnectionByIdResponse> {
     const url = this.bitgo.microservicesUrl(
       `/api/network/v1/enterprises/${this.enterpriseId}/clients/connections/${connectionId}`
     );
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).result();
   }
 
   createConnection(params: CreateNetworkConnectionParams): Promise<CreateNetworkConnectionResponse> {
@@ -92,19 +89,16 @@ export class TradingNetwork implements ITradingNetwork {
     return this.bitgo.put(url).set('enterprise-id', this.enterpriseId).send(params).result();
   }
 
-  getAllocations(params?: GetNetworkAllocationsParams): Promise<GetNetworkAllocationsResponse> {
+  getAllocations(params: GetNetworkAllocationsParams = {}): Promise<GetNetworkAllocationsResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/clients/allocations`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
-  getAllocationById({
-    allocationId,
-    ...params
-  }: GetNetworkAllocationByIdParams): Promise<GetNetworkAllocationByIdResponse> {
+  getAllocationById({ allocationId }: GetNetworkAllocationByIdParams): Promise<GetNetworkAllocationByIdResponse> {
     const url = this.bitgo.microservicesUrl(
       `/api/network/v1/enterprises/${this.enterpriseId}/clients/allocations/${allocationId}`
     );
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).result();
   }
 
   /**
@@ -155,9 +149,9 @@ export class TradingNetwork implements ITradingNetwork {
     return this.bitgo.post(url).set('enterprise-id', this.enterpriseId).send(params).result();
   }
 
-  getSettlements(params?: GetNetworkSettlementsParams): Promise<GetNetworkSettlementsResponse> {
+  getSettlements(params: GetNetworkSettlementsParams = {}): Promise<GetNetworkSettlementsResponse> {
     const url = this.bitgo.microservicesUrl(`/api/network/v1/enterprises/${this.enterpriseId}/clients/settlements`);
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
   getSettlementById({
@@ -167,13 +161,15 @@ export class TradingNetwork implements ITradingNetwork {
     const url = this.bitgo.microservicesUrl(
       `/api/network/v1/enterprises/${this.enterpriseId}/clients/settlements/${settlementId}`
     );
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 
-  getSettlementTransfers(params?: GetNetworkSettlementTransfersParams): Promise<GetNetworkSettlementTransfersResponse> {
+  getSettlementTransfers(
+    params: GetNetworkSettlementTransfersParams = {}
+  ): Promise<GetNetworkSettlementTransfersResponse> {
     const url = this.bitgo.microservicesUrl(
       `/api/network/v1/enterprises/${this.enterpriseId}/clients/settlementTransfers`
     );
-    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).send(params).result();
+    return this.bitgo.get(url).set('enterprise-id', this.enterpriseId).query(params).result();
   }
 }
