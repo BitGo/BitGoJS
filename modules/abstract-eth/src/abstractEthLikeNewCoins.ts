@@ -280,7 +280,7 @@ export type RecoverySweepTxInfo = Pick<
   | 'gasPrice'
   | 'gasLimit'
   | 'eip1559'
-> & { contractSequenceId?: string | number };
+> & { contractSequenceId?: string | number; tokenContractAddress?: string };
 
 export interface RecoveryTxForBackupSigning {
   txHash: string;
@@ -1764,45 +1764,80 @@ export abstract class AbstractEthLikeNewCoins extends AbstractEthLikeCoin implem
     if (!/^0x[0-9a-f]{130}$/i.test(prefixedSignature)) {
       throw new Error('Invalid recovery signature: expected 65 bytes of hex (r, s, v)');
     }
-    return fromRpcSig(prefixedSignature);
+    const { r, s, v } = fromRpcSig(prefixedSignature);
+    // external signers can return a high s value, which wallet contracts and the network reject
+    const compact = Buffer.concat([r, s]);
+    const normalized = Buffer.from(secp256k1.signatureNormalize(Uint8Array.from(compact)));
+    return { r, s: normalized.subarray(32), v: normalized.equals(compact) ? v : v === 27 ? 28 : 27 };
+  }
+
+  private buildRecoveryTransfer(unsignedSweep: RecoverySweepTxInfo, signature = '0x') {
+    const { recipients, expireTime, contractSequenceId, tokenContractAddress } = unsignedSweep;
+    if (recipients.length !== 1 || expireTime === undefined || contractSequenceId === undefined) {
+      throw new Error('Unsigned sweep must include exactly 1 recipient, expireTime and contractSequenceId');
+    }
+    const [{ address, amount, data = '0x' }] = recipients;
+
+    const common = AbstractEthLikeNewCoins.getEthLikeCommon(undefined, this.getRecoveryReplayProtectionOptions());
+    const txBuilder = this.getTransactionBuilder(common);
+    const transfer = txBuilder.transfer() as TransferBuilder;
+    transfer
+      .coin(this.getChain())
+      .to(address)
+      .amount(new BigNumber(amount).toFixed(0))
+      .data(data)
+      .expirationTime(expireTime)
+      .contractSequenceId(Number(contractSequenceId))
+      .setSignature(signature);
+    if (tokenContractAddress) {
+      transfer.tokenContractAddress(tokenContractAddress);
+    }
+    // signAndBuild sets the encoding that getOperationHash uses, so it must run first
+    const sendData = transfer.signAndBuild(
+      this.getChainId().toString(),
+      txBuilder.coinUsesNonPackedEncodingForTxData()
+    );
+    return { sendData, operationHash: transfer.getOperationHash() };
+  }
+
+  /**
+   * Gets the hash the user key signs for an unsigned recovery sweep.
+   * Use this instead of getOperationSha3ForExecuteAndConfirm(), which doesn't match every coin's wallet contract.
+   * @param {RecoverySweepTxInfo} unsignedSweep - unsigned sweep returned by recover()
+   * @returns {string} the operation hash
+   */
+  getRecoveryOperationHash(unsignedSweep: RecoverySweepTxInfo): string {
+    return this.buildRecoveryTransfer(unsignedSweep).operationHash;
   }
 
   /**
    * Embeds the user key's signature in an unsigned recovery sweep and builds the transaction the backup key signs
    * @param {RecoverySweepTxInfo} unsignedSweep - unsigned sweep returned by recover()
-   * @param {string} userSignature - 65 byte hex signature (r, s, v) of the sweep's operation hash
+   * @param {string} userSignature - 65 byte hex signature (r, s, v) of getRecoveryOperationHash()
    * @returns {Promise<RecoveryTxForBackupSigning>} the unsigned transaction, and its hash for the backup key to sign
    */
   async buildRecoveryTxForBackupSigning(
     unsignedSweep: RecoverySweepTxInfo,
     userSignature: string
   ): Promise<RecoveryTxForBackupSigning> {
-    const { userKey, recipients, expireTime, walletContractAddress, backupKeyNonce, gasPrice, gasLimit, eip1559 } =
-      unsignedSweep;
-    if (!userKey || expireTime === undefined || unsignedSweep.contractSequenceId === undefined) {
-      throw new Error('Unsigned sweep must include userKey, expireTime and contractSequenceId');
+    const { userKey, walletContractAddress, backupKeyNonce, gasPrice, gasLimit, eip1559 } = unsignedSweep;
+    if (!userKey) {
+      throw new Error('Unsigned sweep must include userKey');
     }
-    const contractSequenceId = Number(unsignedSweep.contractSequenceId);
 
     const { r, s, v } = this.parseRecoverySignature(userSignature);
     const signature = toRpcSig(v, r, s);
-    const operationHash = this.getOperationSha3ForExecuteAndConfirm(recipients, expireTime, contractSequenceId);
+    const { sendData, operationHash } = this.buildRecoveryTransfer(unsignedSweep, signature);
     // a wrong user signature reverts on chain, after the backup key has already paid for gas
     if (Util.ecRecoverEthAddress(operationHash, signature) !== Util.xpubToEthAddress(userKey)) {
       throw new Error('User signature does not match the user key of the unsigned sweep');
     }
 
-    const sendMethodArgs = this.getSendMethodArgs({
-      recipient: recipients[0],
-      expireTime,
-      contractSequenceId,
-      signature,
-    });
     const tx = AbstractEthLikeNewCoins.buildTransaction({
       to: walletContractAddress,
       nonce: backupKeyNonce,
       value: 0,
-      data: this.getMethodCallData(this.sendMethodName, _.map(sendMethodArgs, 'type'), _.map(sendMethodArgs, 'value')),
+      data: toBuffer(sendData),
       gasPrice,
       gasLimit,
       eip1559,

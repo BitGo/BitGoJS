@@ -34,13 +34,10 @@ describe('Recovery with externally held keys', function () {
     return optionalDeps.EthTx.TransactionFactory.fromSerializedData(optionalDeps.ethUtil.toBuffer(txHex), { common });
   }
 
-  function getOperationHash(coin: AbstractEthLikeNewCoins, sweep: OfflineVaultTxInfo): string {
-    assert(sweep.expireTime);
-    return coin.getOperationSha3ForExecuteAndConfirm(
-      sweep.recipients,
-      sweep.expireTime,
-      Number(sweep.contractSequenceId)
-    );
+  function toHighS(signature: string): string {
+    const order = BigInt('0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141');
+    const s = order - BigInt(`0x${signature.slice(66, 130)}`);
+    return signature.slice(0, 66) + s.toString(16).padStart(64, '0') + (signature.endsWith('1b') ? '1c' : '1b');
   }
 
   async function getUnsignedSweep(coin: AbstractEthLikeNewCoins, isEip1559 = true): Promise<OfflineVaultTxInfo> {
@@ -98,7 +95,7 @@ describe('Recovery with externally held keys', function () {
   for (const isEip1559 of [true, false]) {
     it(`should build and finalize a native recovery (${isEip1559 ? 'EIP-1559' : 'legacy'})`, async function () {
       const sweep = await getUnsignedSweep(hteth, isEip1559);
-      const userSignature = sign(userKey, getOperationHash(hteth, sweep));
+      const userSignature = sign(userKey, hteth.getRecoveryOperationHash(sweep));
 
       const { txHash, txHex } = await hteth.buildRecoveryTxForBackupSigning(sweep, userSignature);
       const unsignedTx = parseTx(txHex);
@@ -130,7 +127,7 @@ describe('Recovery with externally held keys', function () {
 
   it('should build and finalize a token recovery', async function () {
     const sweep = await getUnsignedSweep(token);
-    const userSignature = sign(userKey, getOperationHash(token, sweep));
+    const userSignature = sign(userKey, token.getRecoveryOperationHash(sweep));
 
     const { txHash, txHex } = await token.buildRecoveryTxForBackupSigning(sweep, userSignature);
     const signedTx = parseTx(await token.finalizeRecoveryTx(txHex, sign(backupKey, txHash)));
@@ -148,7 +145,7 @@ describe('Recovery with externally held keys', function () {
     const sweep = await getUnsignedSweep(hteth);
     const toRecoveryId = (signature: string) =>
       signature.slice(2, 130) + (parseInt(signature.slice(130), 16) - 27).toString(16).padStart(2, '0');
-    const userSignature = sign(userKey, getOperationHash(hteth, sweep));
+    const userSignature = sign(userKey, hteth.getRecoveryOperationHash(sweep));
 
     const expected = await hteth.buildRecoveryTxForBackupSigning(sweep, userSignature);
     const actual = await hteth.buildRecoveryTxForBackupSigning(sweep, toRecoveryId(userSignature));
@@ -163,7 +160,7 @@ describe('Recovery with externally held keys', function () {
 
   it('should reject a user signature from another key', async function () {
     const sweep = await getUnsignedSweep(hteth);
-    const signature = sign(backupKey, getOperationHash(hteth, sweep));
+    const signature = sign(backupKey, hteth.getRecoveryOperationHash(sweep));
     await assert.rejects(
       hteth.buildRecoveryTxForBackupSigning(sweep, signature),
       /User signature does not match the user key/
@@ -172,23 +169,49 @@ describe('Recovery with externally held keys', function () {
 
   it('should reject a sweep that is missing signing details', async function () {
     const sweep = await getUnsignedSweep(hteth);
-    const signature = sign(userKey, getOperationHash(hteth, sweep));
+    const signature = sign(userKey, hteth.getRecoveryOperationHash(sweep));
     for (const field of ['userKey', 'expireTime', 'contractSequenceId']) {
       await assert.rejects(
         hteth.buildRecoveryTxForBackupSigning({ ...sweep, [field]: undefined }, signature),
-        /Unsigned sweep must include userKey, expireTime and contractSequenceId/
+        /Unsigned sweep must include/
       );
     }
   });
 
+  it('should reject a sweep with more than one recipient', async function () {
+    const sweep = await getUnsignedSweep(hteth);
+    assert.throws(
+      () => hteth.getRecoveryOperationHash({ ...sweep, recipients: [...sweep.recipients, ...sweep.recipients] }),
+      /must include exactly 1 recipient/
+    );
+  });
+
+  it('should normalize high s signatures', async function () {
+    const sweep = await getUnsignedSweep(hteth);
+    const userSignature = sign(userKey, hteth.getRecoveryOperationHash(sweep));
+    const expected = await hteth.buildRecoveryTxForBackupSigning(sweep, userSignature);
+    assert.deepStrictEqual(await hteth.buildRecoveryTxForBackupSigning(sweep, toHighS(userSignature)), expected);
+
+    const backupSignature = sign(backupKey, expected.txHash);
+    assert.strictEqual(
+      await hteth.finalizeRecoveryTx(expected.txHex, toHighS(backupSignature)),
+      await hteth.finalizeRecoveryTx(expected.txHex, backupSignature)
+    );
+  });
+
   it('should reject malformed signatures', async function () {
     const sweep = await getUnsignedSweep(hteth);
-    const { txHex } = await hteth.buildRecoveryTxForBackupSigning(sweep, sign(userKey, getOperationHash(hteth, sweep)));
+    const { txHex } = await hteth.buildRecoveryTxForBackupSigning(
+      sweep,
+      sign(userKey, hteth.getRecoveryOperationHash(sweep))
+    );
     for (const signature of ['', '0x1234', `0x${'zz'.repeat(65)}`, `0x${'11'.repeat(66)}`]) {
       await assert.rejects(hteth.buildRecoveryTxForBackupSigning(sweep, signature), /expected 65 bytes of hex/);
       await assert.rejects(hteth.finalizeRecoveryTx(txHex, signature), /expected 65 bytes of hex/);
     }
-    await assert.rejects(hteth.finalizeRecoveryTx(txHex, `0x${'00'.repeat(64)}1b`), /Invalid backup signature/);
+    const invalidSignature = `0x${'00'.repeat(64)}1b`;
+    await assert.rejects(hteth.buildRecoveryTxForBackupSigning(sweep, invalidSignature));
+    await assert.rejects(hteth.finalizeRecoveryTx(txHex, invalidSignature), /Invalid backup signature/);
   });
 
   it('should reject an unsupported transaction type', async function () {

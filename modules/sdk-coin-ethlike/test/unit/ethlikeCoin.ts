@@ -175,18 +175,20 @@ describe('EthLike coin tests', function () {
         const sign = (key: typeof userKey, hash: string) =>
           Util.ethSignMsgHash(hash, Util.xprvToEthPrivateKey(key.toBase58()));
 
+        const sweep = {
+          userKey: userKey.neutered().toBase58(),
+          recipients,
+          expireTime: 1744049633,
+          contractSequenceId: 100,
+          walletContractAddress: '0x702cf81e03aa310ec9481d814e3d04a20b04b505',
+          backupKeyNonce: 3,
+          gasPrice: 100000,
+          gasLimit: 21000,
+        };
+
         const { txHash, txHex } = await basecoin.buildRecoveryTxForBackupSigning(
-          {
-            userKey: userKey.neutered().toBase58(),
-            recipients,
-            expireTime: 1744049633,
-            contractSequenceId: 100,
-            walletContractAddress: '0x702cf81e03aa310ec9481d814e3d04a20b04b505',
-            backupKeyNonce: 3,
-            gasPrice: 100000,
-            gasLimit: 21000,
-          },
-          sign(userKey, basecoin.getOperationSha3ForExecuteAndConfirm(recipients, 1744049633, 100))
+          sweep,
+          sign(userKey, basecoin.getRecoveryOperationHash(sweep))
         );
         const signedTx = await basecoin.finalizeRecoveryTx(txHex, sign(backupKey, txHash));
 
@@ -194,6 +196,20 @@ describe('EthLike coin tests', function () {
           common: coin.common,
         });
         assert.strictEqual(tx.getSenderAddress().toString(), Util.xpubToEthAddress(backupKey.neutered().toBase58()));
+
+        const txBuilder = getBuilder(coin.name, coin.common) as EthLikeTransactionBuilder;
+        txBuilder.fee({ fee: '100000', gasLimit: '21000' });
+        txBuilder.counter(3);
+        txBuilder.contract(sweep.walletContractAddress);
+        const transferBuilder = txBuilder.transfer() as TransferBuilder;
+        transferBuilder
+          .coin(coin.name)
+          .expirationTime(sweep.expireTime)
+          .amount(recipients[0].amount)
+          .to(recipients[0].address)
+          .contractSequenceId(sweep.contractSequenceId)
+          .key(Util.xprvToEthPrivateKey(userKey.toBase58()));
+        assert.strictEqual(optionalDeps.ethUtil.bufferToHex(tx.data), (await txBuilder.build()).toJson().data);
       });
     });
   });

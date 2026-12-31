@@ -1,12 +1,13 @@
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { BitGoAPI } from '@bitgo/sdk-api';
-import { AvaxC, TavaxC, TransactionBuilder } from '../../src';
+import { AvaxC, AvaxCToken, TavaxC, TransactionBuilder } from '../../src';
 import { getBuilder } from './getBuilder';
 import * as secp256k1 from 'secp256k1';
 import { bip32 } from '@bitgo/secp256k1';
 import * as nock from 'nock';
-import { InvalidAddressError, common, RecoveryProviderError, TransactionType, Wallet } from '@bitgo/sdk-core';
+import { InvalidAddressError, common, RecoveryProviderError, TransactionType, Util, Wallet } from '@bitgo/sdk-core';
 import { Eth, optionalDeps, TssVerifyEthAddressOptions, VerifyEthAddressOptions } from '@bitgo/sdk-coin-eth';
+import { RecoverySweepTxInfo } from '@bitgo/abstract-eth';
 import { AvaxSignTransactionOptions } from '../../src/iface';
 import * as assert from 'node:assert';
 import * as should from 'should';
@@ -1487,6 +1488,59 @@ describe('Avalanche C-Chain', function () {
         recoveryTxn.should.have.property('contractSequenceId');
         recoveryTxn.should.have.property('nextContractSequenceId');
       });
+    });
+  });
+
+  describe('Recovery with externally held keys', function () {
+    const userKey = bip32.fromSeed(Buffer.alloc(32, 1));
+    const userPrv = Util.xprvToEthPrivateKey(userKey.toBase58());
+    const tokenContractAddress = '0x0b9d5d9136855f6fec3c0993fee6e9ce8a297846';
+    const sweep = {
+      userKey: userKey.neutered().toBase58(),
+      recipients: [{ address: '0xc74b1c0ee90a481b528253042ce3228a8cd6873e', amount: '2500000' }],
+      expireTime: 1744049633,
+      contractSequenceId: 7,
+      walletContractAddress: '0xe5986ce4490deb67d2950562ceb930ddf9be7a14',
+      backupKeyNonce: 3,
+      gasPrice: 30000000000,
+      gasLimit: 500000,
+    };
+
+    async function assertMatchesHotWalletTransfer(coin: AvaxC, coinName: string, unsignedSweep: RecoverySweepTxInfo) {
+      const txBuilder = getBuilder('tavaxc');
+      txBuilder.fee({ fee: '30000000000', gasLimit: '500000' });
+      txBuilder.counter(sweep.backupKeyNonce);
+      txBuilder.contract(sweep.walletContractAddress);
+      txBuilder
+        .transfer()
+        .coin(coinName)
+        .amount(sweep.recipients[0].amount)
+        .to(sweep.recipients[0].address)
+        .contractSequenceId(sweep.contractSequenceId)
+        .expirationTime(sweep.expireTime)
+        .key(userPrv);
+      const expected = (await txBuilder.build()).toJson();
+
+      const userSignature = Util.ethSignMsgHash(coin.getRecoveryOperationHash(unsignedSweep), userPrv);
+      const { txHex } = await coin.buildRecoveryTxForBackupSigning(unsignedSweep, userSignature);
+      const { data } = optionalDeps.EthTx.TransactionFactory.fromSerializedData(optionalDeps.ethUtil.toBuffer(txHex));
+      assert.strictEqual(optionalDeps.ethUtil.bufferToHex(data), expected.data);
+    }
+
+    it('should build a native recovery', async function () {
+      await assertMatchesHotWalletTransfer(tavaxCoin, 'tavaxc', sweep);
+    });
+
+    it('should build a token recovery', async function () {
+      await assertMatchesHotWalletTransfer(tavaxCoin, 'tavaxc:link', { ...sweep, tokenContractAddress });
+    });
+
+    it('should build a token recovery from a token instance', async function () {
+      const tokenConstructor = AvaxCToken.createTokenConstructors().find(({ name }) => name === 'tavaxc:link');
+      assert.ok(tokenConstructor);
+      const token = tokenConstructor.coinConstructor(bitgo);
+      assert.ok(token instanceof AvaxCToken);
+      await assertMatchesHotWalletTransfer(token, 'tavaxc:link', sweep);
     });
   });
 
