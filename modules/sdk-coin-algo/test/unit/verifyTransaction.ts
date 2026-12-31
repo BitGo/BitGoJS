@@ -1,11 +1,14 @@
 import { Talgo } from '../../src';
+import { TransactionBuilderFactory } from '../../src/lib';
 import { TestBitGo, TestBitGoAPI } from '@bitgo/sdk-test';
 import { BitGoAPI } from '@bitgo/sdk-api';
 import * as testData from '../fixtures/resources';
 import assert from 'assert';
 import nock = require('nock');
 import * as sinon from 'sinon';
-import { common, Wallet } from '@bitgo/sdk-core';
+import { randomBytes } from 'crypto';
+import { coins } from '@bitgo/statics';
+import { common, IWallet, TransactionParams, Wallet } from '@bitgo/sdk-core';
 
 describe('Algorand Verify Transaction:', function () {
   let bitgo: TestBitGoAPI;
@@ -752,6 +755,131 @@ describe('Algorand Verify Transaction:', function () {
           message: 'Unable to determine base address for consolidation',
         }
       );
+    });
+  });
+
+  describe('Note Verification', () => {
+    const noteTxPrebuild = { txHex: testData.rawTx.transfer.unsigned }; // this tx carries the note "note"
+
+    const buildNotelessTransaction = async () => {
+      const factory = new TransactionBuilderFactory(coins.get('algo'));
+      const txBuilder = factory
+        .getTransferBuilder()
+        .sender({ address: testData.accounts.account1.address })
+        .to({ address: testData.accounts.account2.address })
+        .amount(10000)
+        .isFlatFee(true)
+        .fee({ fee: '1000' })
+        .firstRound(1)
+        .lastRound(100)
+        .lease(new Uint8Array(randomBytes(32)))
+        .testnet();
+      const tx = await txBuilder.build();
+      return Buffer.from(tx.toBroadcastFormat()).toString('hex');
+    };
+
+    it('should pass when the declared message matches the transaction note', async function () {
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000' }],
+        message: 'note',
+      };
+
+      const result = await basecoin.verifyTransaction({
+        txParams: txParams as TransactionParams,
+        txPrebuild: noteTxPrebuild,
+        wallet: {} as unknown as IWallet,
+      });
+      assert.strictEqual(result, true);
+    });
+
+    it('should pass when the declared recipient memo matches the transaction note', async function () {
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000', memo: 'note' }],
+      };
+
+      const result = await basecoin.verifyTransaction({
+        txParams,
+        txPrebuild: noteTxPrebuild,
+        wallet: {} as unknown as IWallet,
+      });
+      assert.strictEqual(result, true);
+    });
+
+    it('should pass when the declared recipient memo object matches the transaction note', async function () {
+      const txParams = {
+        recipients: [
+          {
+            address: testData.accounts.account2.address,
+            amount: '10000',
+            memo: { value: 'note', type: 'text' },
+          },
+        ],
+      };
+
+      const result = await basecoin.verifyTransaction({
+        txParams: txParams as unknown as TransactionParams,
+        txPrebuild: noteTxPrebuild,
+        wallet: {} as unknown as IWallet,
+      });
+      assert.strictEqual(result, true);
+    });
+
+    it('should fail when the declared message does not match the transaction note', async function () {
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000' }],
+        message: 'a different note',
+      };
+
+      await assert.rejects(
+        basecoin.verifyTransaction({
+          txParams: txParams as TransactionParams,
+          txPrebuild: noteTxPrebuild,
+          wallet: {} as unknown as IWallet,
+        }),
+        {
+          message: 'transaction note in txPrebuild does not match the note given by client',
+        }
+      );
+    });
+
+    it('should fail when the declared recipient memo does not match the transaction note', async function () {
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000', memo: 'not the note' }],
+      };
+
+      await assert.rejects(
+        basecoin.verifyTransaction({ txParams, txPrebuild: noteTxPrebuild, wallet: {} as unknown as IWallet }),
+        {
+          message: 'transaction note in txPrebuild does not match the note given by client',
+        }
+      );
+    });
+
+    it('should pass when no note is declared and the transaction carries a note', async function () {
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000' }],
+      };
+
+      const result = await basecoin.verifyTransaction({
+        txParams,
+        txPrebuild: noteTxPrebuild,
+        wallet: {} as unknown as IWallet,
+      });
+      assert.strictEqual(result, true);
+    });
+
+    it('should pass when no note is declared and the transaction has no note', async function () {
+      const txHex = await buildNotelessTransaction();
+      const txParams = {
+        recipients: [{ address: testData.accounts.account2.address, amount: '10000' }],
+      };
+
+      const result = await basecoin.verifyTransaction({
+        txParams,
+        txPrebuild: { txHex },
+        wallet: {} as unknown as IWallet,
+      });
+      assert.strictEqual(result, true);
     });
   });
 });

@@ -209,6 +209,7 @@ export const ALGO_FEATURES = [
   CoinFeature.MULTISIG_COLD,
   CoinFeature.MULTISIG,
   CoinFeature.BULK_TRANSACTION,
+  CoinFeature.SUPPORTS_FREE_TEXT_NOTE,
 ];
 export const HTETH_TOKEN_FEATURES = [
   ...ACCOUNT_COIN_DEFAULT_FEATURES,
