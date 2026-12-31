@@ -43,7 +43,7 @@
     "@api-ts/typed-express-router": "2.0.0",
     "@bitgo/abstract-lightning": "^8.8.8",
     "@bitgo/logger": "^1.4.0",
-    "@bitgo/public-types": "7.11.1",
+    "@bitgo/public-types": "7.13.0",
     "@bitgo/sdk-core": "^40.19.0",
     "@bitgo/utxo-lib": "^11.26.1",
     "@types/proxyquire": "^1.3.31",

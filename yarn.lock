@@ -1034,10 +1034,10 @@
     "@scure/base" "1.1.5"
     micro-eth-signer "0.7.2"
 
-"@bitgo/public-types@7.11.1":
-  version "7.11.1"
-  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.11.1.tgz#549d5cead04124a26db4cf6e5465e1963d3aabf1"
-  integrity sha512-4xZ/toL7sfknPG5VCeRReIuddTUT+b+6yAwpzscMXAs4N2rUoEpGmxeYb+q0RWqtrNGelWzMdrMS9Rubf4eZhw==
+"@bitgo/public-types@7.13.0":
+  version "7.13.0"
+  resolved "https://registry.npmjs.org/@bitgo/public-types/-/public-types-7.13.0.tgz#18f12ba9a25116baffeb98ff5dfa15b8ad5ab9b7"
+  integrity sha512-eW5ohgX792vxxXpBfkvQj3meeNE2avu5m47tsGv2t2WDD+Y+vFDhX9wyLbvrCGeD8TcjFTkXFK+s2KJTLUnS3A==
   dependencies:
     fp-ts "^2.0.0"
     io-ts "npm:@bitgo-forks/io-ts@2.1.4"
