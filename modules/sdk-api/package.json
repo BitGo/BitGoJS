@@ -55,7 +55,7 @@
     "lodash": "^4.18.0",
     "sanitize-html": "^2.17.4",
     "secp256k1": "5.0.1",
-    "secrets.js-grempe": "^1.1.0",
+    "secrets.js-grempe": "^1.2.0",
     "superagent": "^9.0.1"
   },
   "devDependencies": {
