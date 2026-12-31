@@ -12,12 +12,17 @@ import {
   InvalidAddressError,
   KeyPair,
   MPCAlgorithm,
+  MPCConsolidationRecoveryOptions,
+  MPCTx,
+  MPCTxs,
+  MPCSweepTxs,
   MultisigType,
   multisigTypes,
   ParsedTransaction,
   ParseTransactionOptions,
   RecoveryKeyMismatchError,
   RecoveryProviderError,
+  RecoveryTxRequest,
   SignedTransaction,
   SigningError,
   SignTransactionOptions,
@@ -34,6 +39,7 @@ import * as mpc from '@bitgo/sdk-lib-mpc';
 
 import {
   CurveType,
+  DEFAULT_SCAN_FACTOR,
   LEDGER_CANISTER_ID,
   TESTNET_LEDGER_CANISTER_ID,
   PayloadsData,
@@ -365,13 +371,20 @@ export class Icp extends BaseCoin {
     senderPublicKey: string,
     userKeyShare: Buffer<ArrayBufferLike>,
     backupKeyShare: Buffer<ArrayBufferLike>,
-    commonKeyChain: string
+    commonKeyChain: string,
+    derivationPath = 'm/0'
   ): Promise<Signatures[]> {
     try {
       const payload = payloadsData.payloads[0] as SigningPayload;
       const message = Buffer.from(payload.hex_bytes, 'hex');
       const messageHash = createHash('sha256').update(message).digest();
-      const signature = await ECDSAUtils.signRecoveryMpcV2(messageHash, userKeyShare, backupKeyShare, commonKeyChain);
+      const signature = await ECDSAUtils.signRecoveryMpcV2(
+        messageHash,
+        userKeyShare,
+        backupKeyShare,
+        commonKeyChain,
+        derivationPath
+      );
       const signaturePayload: Signatures = {
         signing_payload: payload,
         signature_type: payload.signature_type,
@@ -393,7 +406,10 @@ export class Icp extends BaseCoin {
    * @param params
    * @returns the broadcast result when broadcasting, or the signed transaction payload when `broadcast` is false
    */
-  async recover(params: RecoveryOptions): Promise<RecoveryTransaction | UnsignedSweepRecoveryTransaction> {
+  async recover(
+    params: RecoveryOptions,
+    recoveryKeyShares?: { userKeyShare: Buffer; backupKeyShare: Buffer; commonKeyChain: string }
+  ): Promise<RecoveryTransaction | UnsignedSweepRecoveryTransaction> {
     try {
       if (!params.recoveryDestination || !this.isValidAddress(params.recoveryDestination)) {
         throw new Error('invalid recoveryDestination');
@@ -403,6 +419,7 @@ export class Icp extends BaseCoin {
       const backupKey = params.backupKey?.replace(/\s/g, '');
       const bitgoKey = params.bitgoKey?.replace(/\s/g, '');
       const isUnsignedSweep = !userKey && !backupKey && !params.walletPassphrase;
+      const derivationPath = `m/${params.index ?? 0}`;
 
       let publicKey: string | undefined;
       let userKeyShare: Buffer | undefined;
@@ -423,25 +440,28 @@ export class Icp extends BaseCoin {
           throw new Error('missing wallet passphrase');
         }
 
-        ({ userKeyShare, backupKeyShare, commonKeyChain } = await ECDSAUtils.getMpcV2RecoveryKeyShares(
-          userKey,
-          backupKey,
-          params.walletPassphrase,
-          this.bitgo
-        ));
+        if (recoveryKeyShares) {
+          ({ userKeyShare, backupKeyShare, commonKeyChain } = recoveryKeyShares);
+        } else {
+          ({ userKeyShare, backupKeyShare, commonKeyChain } = await ECDSAUtils.getMpcV2RecoveryKeyShares(
+            userKey,
+            backupKey,
+            params.walletPassphrase,
+            this.bitgo
+          ));
+        }
 
         if (bitgoKey && commonKeyChain !== bitgoKey) {
           throw new RecoveryKeyMismatchError('commonKeyChain from recovery keys does not match bitgoKey');
         }
 
-        publicKey = MPC.deriveUnhardened(commonKeyChain, ROOT_PATH).slice(0, 66);
+        publicKey = MPC.deriveUnhardened(commonKeyChain, derivationPath).slice(0, 66);
       } else {
         if (!bitgoKey) {
           throw new Error('missing bitgoKey');
         }
 
         const hdTree = new mpc.Secp256k1Bip32HdTree();
-        const derivationPath = 'm/0';
         const derivedPub = hdTree.publicDerive(
           {
             pk: mpc.bigIntFromBufferBE(Buffer.from(bitgoKey.slice(0, 66), 'hex')),
@@ -502,7 +522,8 @@ export class Icp extends BaseCoin {
         publicKey,
         userKeyShare,
         backupKeyShare,
-        commonKeyChain
+        commonKeyChain,
+        derivationPath
       );
       if (!signatures || signatures.length === 0) {
         throw new Error('Failed to generate signatures');
@@ -539,6 +560,118 @@ export class Icp extends BaseCoin {
       }
       throw new Error(`Error during ICP recovery: ${error.message || error}`);
     }
+  }
+
+  /**
+   * Recovers funds from ICP V2 derived addresses (`m/1..N`) into the bare root address (`m/0`).
+   * Only V2 (HD-derived) wallets are in scope; V1 memo-wallet consolidation is out of scope.
+   * Each funded index is recovered in offline mode — the returned transactions are not broadcast.
+   * @param params - recovery keys, bitgo key and the index range to scan
+   * @returns the signed transactions with the last scanned index, or the unsigned sweep txRequests
+   */
+  async recoverConsolidations(params: MPCConsolidationRecoveryOptions): Promise<MPCTxs | MPCSweepTxs> {
+    const isUnsignedSweep = !params.userKey && !params.backupKey && !params.walletPassphrase;
+    const startIdx = params.startingScanIndex ?? 1;
+    const endIdx = params.endingScanIndex ?? startIdx + DEFAULT_SCAN_FACTOR;
+
+    if (startIdx < 1 || endIdx <= startIdx || endIdx - startIdx > 10 * DEFAULT_SCAN_FACTOR) {
+      throw new Error(
+        `Invalid starting or ending index to scan for addresses. startingScanIndex: ${startIdx}, endingScanIndex: ${endIdx}.`
+      );
+    }
+
+    const bitgoKey = params.bitgoKey?.replace(/\s/g, '');
+    if (!bitgoKey) {
+      throw new Error('missing bitgoKey');
+    }
+
+    const MPC = new Ecdsa();
+    let baseAddress: string;
+    let recoveryKeyShares: { userKeyShare: Buffer; backupKeyShare: Buffer; commonKeyChain: string } | undefined;
+
+    if (!isUnsignedSweep) {
+      recoveryKeyShares = await ECDSAUtils.getMpcV2RecoveryKeyShares(
+        params.userKey!.replace(/\s/g, ''),
+        params.backupKey!.replace(/\s/g, ''),
+        params.walletPassphrase!,
+        this.bitgo
+      );
+      const basePubKey = MPC.deriveUnhardened(recoveryKeyShares.commonKeyChain, ROOT_PATH).slice(0, 66);
+      baseAddress = this.getAddressFromPublicKey(basePubKey);
+    } else {
+      const hdTree = new mpc.Secp256k1Bip32HdTree();
+      const derivedPub = hdTree.publicDerive(
+        {
+          pk: mpc.bigIntFromBufferBE(Buffer.from(bitgoKey.slice(0, 66), 'hex')),
+          chaincode: mpc.bigIntFromBufferBE(Buffer.from(bitgoKey.slice(66), 'hex')),
+        },
+        ROOT_PATH
+      );
+      baseAddress = this.getAddressFromPublicKey(mpc.bigIntToBufferBE(derivedPub.pk).toString('hex'));
+    }
+
+    const consolidationTransactions: (MPCTx | RecoveryTxRequest)[] = [];
+    let lastScanIndex = startIdx;
+    for (let i = startIdx; i < endIdx; i++) {
+      const recoverParams: RecoveryOptions = {
+        userKey: params.userKey,
+        backupKey: params.backupKey,
+        bitgoKey: params.bitgoKey,
+        walletPassphrase: params.walletPassphrase,
+        recoveryDestination: baseAddress,
+        index: i,
+        broadcast: false,
+      };
+
+      let recoveryTransaction;
+      try {
+        recoveryTransaction = await this.recover(recoverParams, isUnsignedSweep ? undefined : recoveryKeyShares);
+      } catch (e) {
+        if (
+          e instanceof ErrorNoInputToRecover ||
+          (e instanceof Error && e.message.includes('Did not have enough funds to recover'))
+        ) {
+          lastScanIndex = i;
+          continue;
+        }
+        throw e;
+      }
+
+      if (isUnsignedSweep) {
+        const sweepTransaction = recoveryTransaction as UnsignedSweepRecoveryTransaction;
+        consolidationTransactions.push({
+          walletCoin: this.getChain(),
+          transactions: [
+            {
+              unsignedTx: {
+                serializedTx: sweepTransaction.txHex,
+                scanIndex: i,
+                coin: this.getChain(),
+              },
+              signatureShares: [],
+            },
+          ],
+        } as RecoveryTxRequest);
+      } else {
+        consolidationTransactions.push({
+          serializedTx: (recoveryTransaction as RecoveryTransaction).tx,
+          scanIndex: i,
+        } as MPCTx);
+      }
+      lastScanIndex = i;
+    }
+
+    if (consolidationTransactions.length === 0) {
+      throw new ErrorNoInputToRecover('Did not find an address with funds to recover');
+    }
+
+    if (isUnsignedSweep) {
+      const lastTransaction = consolidationTransactions[consolidationTransactions.length - 1] as RecoveryTxRequest;
+      lastTransaction.transactions[0].unsignedTx.coinSpecific = { lastScanIndex };
+      return { txRequests: consolidationTransactions as RecoveryTxRequest[] };
+    }
+
+    return { transactions: consolidationTransactions as MPCTx[], lastScanIndex };
   }
 
   /** @inheritDoc */
