@@ -6855,7 +6855,7 @@ export const ofcCoins = [
     'ofctsui:usdc',
     'Test USDC',
     6,
-    UnderlyingAsset['tsui:usdc'],
+    UnderlyingAsset['sui:usdc'],
     undefined,
     [CoinFeature.STABLECOIN]
   ),

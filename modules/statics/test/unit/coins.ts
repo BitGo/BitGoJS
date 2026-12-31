@@ -1870,6 +1870,13 @@ describe('Eip1559 coins', () => {
   });
 });
 
+describe('Sui testnet USDC underlying asset', () => {
+  it('maps tsui:usdc and ofctsui:usdc to the mainnet sui:usdc underlying asset', () => {
+    coins.get('tsui:usdc').asset.should.equal(UnderlyingAsset['sui:usdc']);
+    coins.get('ofctsui:usdc').asset.should.equal(UnderlyingAsset['sui:usdc']);
+  });
+});
+
 describe('Liquid Staking Features', () => {
   it('should have LIQUID_STAKING feature for true LST assets', () => {
     [
