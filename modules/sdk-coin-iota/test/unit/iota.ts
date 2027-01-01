@@ -667,6 +667,7 @@ describe('IOTA:', function () {
 
       res.should.not.be.empty();
       res.should.hasOwnProperty('txRequests');
+      res.txRequests[0].txRequestId.should.equal('tiota-0');
       const unsignedTx = res.txRequests[0].transactions[0].unsignedTx;
       unsignedTx.scanIndex.should.equal(0);
       unsignedTx.coin.should.equal('tiota');
@@ -1126,6 +1127,8 @@ describe('IOTA:', function () {
 
       res.should.hasOwnProperty('txRequests');
       res.txRequests.length.should.equal(2);
+      res.txRequests[0].txRequestId.should.equal('tiota-1');
+      res.txRequests[1].txRequestId.should.equal('tiota-2');
 
       const unsignedTx1 = res.txRequests[0].transactions[0].unsignedTx;
       unsignedTx1.scanIndex.should.equal(1);
@@ -1479,6 +1482,8 @@ describe('IOTA:', function () {
 
       res.should.hasOwnProperty('txRequests');
       res.txRequests.length.should.equal(2);
+      res.txRequests[0].txRequestId.should.equal(`${tokenContractAddress}-1`);
+      res.txRequests[1].txRequestId.should.equal(`${tokenContractAddress}-2`);
 
       const unsignedTx1 = res.txRequests[0].transactions[0].unsignedTx;
       unsignedTx1.scanIndex.should.equal(1);
@@ -1552,6 +1557,8 @@ describe('IOTA:', function () {
 
       res.should.hasOwnProperty('txRequests');
       res.txRequests.length.should.equal(2);
+      res.txRequests[0].txRequestId.should.equal('tiota-1');
+      res.txRequests[1].txRequestId.should.equal('tiota-2');
 
       const unsignedTx1 = res.txRequests[0].transactions[0].unsignedTx;
       unsignedTx1.scanIndex.should.equal(1);

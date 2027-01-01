@@ -1013,7 +1013,11 @@ export class Iota extends BaseCoin {
     };
 
     const unsignedTxWrapper: MPCUnsignedTx = { unsignedTx: transaction, signatureShares: [] };
-    const txRequest: RecoveryTxRequest = { transactions: [unsignedTxWrapper], walletCoin };
+    const txRequest: RecoveryTxRequest = {
+      txRequestId: `${walletCoin}-${scanIndex}`,
+      transactions: [unsignedTxWrapper],
+      walletCoin,
+    };
     return { txRequests: [txRequest] };
   }
 

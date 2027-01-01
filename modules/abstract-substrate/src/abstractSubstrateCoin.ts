@@ -440,6 +440,7 @@ export class SubstrateCoin extends BaseCoin {
       const unsignedTx: MPCUnsignedTx = { unsignedTx: transaction, signatureShares: [] };
       const transactions: MPCUnsignedTx[] = [unsignedTx];
       const txRequest: RecoveryTxRequest = {
+        txRequestId: `${walletCoin}-${index}`,
         transactions: transactions,
         walletCoin: walletCoin,
       };

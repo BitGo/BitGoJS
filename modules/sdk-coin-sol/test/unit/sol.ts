@@ -4040,6 +4040,7 @@ describe('SOL:', function () {
       })) as MPCSweepTxs;
 
       unsignedSweepTxn.should.not.be.empty();
+      should.equal(unsignedSweepTxn.txRequests[0].txRequestId, 'tsol-0');
       unsignedSweepTxn.txRequests[0].transactions[0].unsignedTx.should.hasOwnProperty('serializedTx');
       unsignedSweepTxn.txRequests[0].transactions[0].unsignedTx.should.hasOwnProperty('scanIndex');
       should.equal(unsignedSweepTxn.txRequests[0].transactions[0].unsignedTx.scanIndex, 0);
@@ -4074,6 +4075,7 @@ describe('SOL:', function () {
       })) as MPCSweepTxs;
 
       unsignedSweepTxn.should.not.be.empty();
+      should.equal(unsignedSweepTxn.txRequests[0].txRequestId, 'tsol-0');
       unsignedSweepTxn.txRequests[0].transactions[0].unsignedTx.should.hasOwnProperty('serializedTx');
       should.equal(unsignedSweepTxn.txRequests[0].transactions[0].unsignedTx.scanIndex, 0);
 
@@ -4425,6 +4427,7 @@ describe('SOL:', function () {
       // 2 signatures and no rent exemption fee since the destination already has token accounts
       const expectedFee = 5000 + 5000;
 
+      assert.strictEqual(tokenTxn.txRequests[0].txRequestId, 'tsol-0');
       const { serializedTx, scanIndex, feeInfo, parsedTx } = tokenTxn.txRequests[0].transactions[0].unsignedTx;
       assert.ok(serializedTx);
       assert.strictEqual(scanIndex, 0);
