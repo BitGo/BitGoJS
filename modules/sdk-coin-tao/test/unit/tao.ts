@@ -150,6 +150,7 @@ describe('Tao:', function () {
       unsigned.txRequests.should.not.be.undefined();
       unsigned.txRequests.length.should.equal(1);
       unsigned.txRequests[0].transactions.length.should.equal(1);
+      unsigned.txRequests[0].txRequestId.should.equal('ttao-0');
       unsigned.txRequests[0].walletCoin.should.equal('ttao');
       unsigned.txRequests[0].transactions[0].unsignedTx.should.not.be.undefined();
       unsigned.txRequests[0].transactions[0].unsignedTx.serializedTx.should.not.be.undefined();
@@ -381,6 +382,8 @@ describe('Tao:', function () {
       });
       res.should.not.be.empty();
       res.txRequests.length.should.equal(2);
+      res.txRequests[0].txRequestId.should.equal('ttao-2');
+      res.txRequests[1].txRequestId.should.equal('ttao-3');
       sandbox.assert.calledThrice(baseCoin.getAccountInfo);
       sandbox.assert.calledTwice(baseCoin.getHeaderInfo);
 

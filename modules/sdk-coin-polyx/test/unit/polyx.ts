@@ -93,6 +93,7 @@ describe('Polyx:', function () {
       unsigned.txRequests.should.not.be.undefined();
       unsigned.txRequests.length.should.equal(1);
       unsigned.txRequests[0].transactions.length.should.equal(1);
+      unsigned.txRequests[0].txRequestId.should.equal('tpolyx-0');
       unsigned.txRequests[0].walletCoin.should.equal('tpolyx');
       unsigned.txRequests[0].transactions[0].unsignedTx.should.not.be.undefined();
       unsigned.txRequests[0].transactions[0].unsignedTx.serializedTx.should.not.be.undefined();
