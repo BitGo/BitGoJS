@@ -108,6 +108,7 @@ function isCanonicalPox5Lockup(descriptor: Descriptor, walletKeys: KeyTriple): b
       stakerCommitment: info.stakerCommitment,
       earlyExitKey: info.earlyExitKey,
       stakerKeys: [walletKeys[0], walletKeys[1], walletKeys[2]],
+      scriptForm: info.scriptForm,
     });
     return canonical.toString() === descriptor.toString();
   } catch {

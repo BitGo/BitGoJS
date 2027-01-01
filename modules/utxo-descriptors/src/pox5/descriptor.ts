@@ -1,8 +1,13 @@
 import { ast, bip32, Descriptor } from '@bitgo/wasm-utxo';
 
+import { assertDistinctStakerKeys } from './stakerKeys';
+
 type BIP32Interface = bip32.BIP32Interface;
 
 export type Pox5StakerKey = BIP32Interface | Buffer;
+
+/** Staker subscript encoding: `multi(2,...)` or `thresh(2,pkh,a:pkh,a:pkh)`, which hides the staker keys. */
+export type Pox5ScriptForm = 'multi' | 'pkhThresh';
 
 export type Pox5LockupDescriptorParams = {
   unlockHeight: number;
@@ -11,6 +16,8 @@ export type Pox5LockupDescriptorParams = {
   earlyExitKey: Buffer;
   /** User, backup, and BitGo keys, all BIP32 or all concrete compressed keys. */
   stakerKeys: [Pox5StakerKey, Pox5StakerKey, Pox5StakerKey];
+  /** Defaults to `multi`. */
+  scriptForm?: Pox5ScriptForm;
 };
 
 function validateCompressedKey(key: Buffer, field: string): void {
@@ -55,11 +62,17 @@ function validateParams(params: Pox5LockupDescriptorParams): void {
 
 /**
  * Build the canonical PoX-5 P2WSH descriptor. The post-CLTV and early-exit
- * paths share BitGo's standard 2-of-3 compressed-key multisig tail.
+ * paths share a 2-of-3 compressed-key tail, encoded according to `scriptForm`.
  */
 export function createPox5LockupDescriptor(params: Pox5LockupDescriptorParams): Descriptor {
   validateParams(params);
   const stakerKeys = params.stakerKeys.map((key, index) => asDescriptorKey(key, `stakerKeys[${index}]`));
+  assertDistinctStakerKeys(stakerKeys);
+  const [user, backup, bitgo] = stakerKeys;
+  const stakerNode: ast.MiniscriptNode =
+    params.scriptForm === 'pkhThresh'
+      ? { thresh: [2, { pkh: user }, { 'a:pkh': backup }, { 'a:pkh': bitgo }] }
+      : { multi: [2, ...stakerKeys] };
   const miniscript: ast.MiniscriptNode = {
     and_v: [
       {
@@ -73,7 +86,7 @@ export function createPox5LockupDescriptor(params: Pox5LockupDescriptorParams): 
           },
         ],
       },
-      { multi: [2, ...stakerKeys] },
+      stakerNode,
     ],
   };
   const descriptorString = ast.formatNode({ wsh: miniscript });

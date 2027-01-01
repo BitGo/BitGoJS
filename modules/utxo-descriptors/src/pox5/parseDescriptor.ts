@@ -1,5 +1,8 @@
 import { BIP32, Descriptor, ast, descriptorWallet } from '@bitgo/wasm-utxo';
 
+import type { Pox5ScriptForm } from './descriptor';
+import { assertDistinctStakerKeys } from './stakerKeys';
+
 type Pattern = descriptorWallet.Pattern;
 
 export type Pox5DescriptorInfo = {
@@ -9,12 +12,15 @@ export type Pox5DescriptorInfo = {
   stakerKeyStrings: [string, string, string];
   stakerKeys: [Buffer, Buffer, Buffer] | undefined;
   miniscriptNode: ast.MiniscriptNode;
+  scriptForm: Pox5ScriptForm;
 };
 
 /** @deprecated Use Pox5DescriptorInfo instead. */
 export type ParsedPox5LockupDescriptor = Pox5DescriptorInfo;
 
 const COMPRESSED_KEY = /^(02|03)[0-9a-fA-F]{64}$/;
+// OP_DUP..OP_CHECKSIG per key (25 + 28 + 28 bytes), then `2 OP_EQUAL`
+const PKH_THRESH_UNLOCK_BYTES_LENGTH = 83;
 const XPUB_WITH_INDEX = /^([1-9A-HJ-NP-Za-km-z]+)\/(\d+)$/;
 
 function asNumber(value: unknown, field: string): number {
@@ -55,6 +61,23 @@ function resolveStakerKey(value: string): Buffer | undefined {
   }
 }
 
+function matchStakerKeys(
+  matcher: descriptorWallet.PatternMatcher,
+  node: ast.MiniscriptNode
+): { scriptForm: Pox5ScriptForm; keys: unknown[] } | undefined {
+  const multi = matcher.match(node, { multi: { $var: 'stakerMulti' } });
+  if (multi) {
+    if (!Array.isArray(multi.stakerMulti) || multi.stakerMulti.length !== 4 || multi.stakerMulti[0] !== 2) {
+      throw new Error('staker multi must be a 2-of-3 multisig');
+    }
+    return { scriptForm: 'multi', keys: multi.stakerMulti.slice(1) };
+  }
+  const thresh = matcher.match(node, {
+    thresh: [2, { pkh: { $var: 'user' } }, { 'a:pkh': { $var: 'backup' } }, { 'a:pkh': { $var: 'bitgo' } }],
+  });
+  return thresh ? { scriptForm: 'pkhThresh', keys: [thresh.user, thresh.backup, thresh.bitgo] } : undefined;
+}
+
 /**
  * Parse only the canonical PoX-5 descriptor template. Other descriptors return
  * undefined; malformed fields within the template throw so callers cannot finalize
@@ -77,11 +100,15 @@ export function parsePox5LockupDescriptor(descriptor: Descriptor | ast.Descripto
           { and_v: [{ 'v:sha256': { $var: 'stakerCommitment' } }, { pk: { $var: 'earlyExitKey' } }] },
         ],
       },
-      { multi: { $var: 'stakerMulti' } },
+      { $var: 'stakers' },
     ],
   };
   const fields = matcher.match(miniscriptNode, pattern);
   if (!fields) {
+    return undefined;
+  }
+  const stakers = matchStakerKeys(matcher, fields.stakers as ast.MiniscriptNode);
+  if (!stakers) {
     return undefined;
   }
 
@@ -95,25 +122,32 @@ export function parsePox5LockupDescriptor(descriptor: Descriptor | ast.Descripto
   }
   const earlyExitKey = parseCompressedKey(asString(fields.earlyExitKey, 'early exit key'), 'earlyExitKey');
 
-  if (!Array.isArray(fields.stakerMulti) || fields.stakerMulti.length !== 4 || fields.stakerMulti[0] !== 2) {
-    throw new Error('staker multi must be a 2-of-3 multisig');
-  }
-  const stakerKeyStrings = fields.stakerMulti.slice(1).map((key, index) => asString(key, `staker key ${index}`));
+  const stakerKeyStrings = stakers.keys.map((key, index) => asString(key, `staker key ${index}`));
+  assertDistinctStakerKeys(stakerKeyStrings);
   const resolvedKeys = stakerKeyStrings.map(resolveStakerKey);
+  const concreteKeys = resolvedKeys.every((key): key is Buffer => key !== undefined)
+    ? ([resolvedKeys[0], resolvedKeys[1], resolvedKeys[2]] as [Buffer, Buffer, Buffer])
+    : undefined;
+  if (concreteKeys) {
+    // catches the same key written in different forms, e.g. `xpub/0` and its public key
+    assertDistinctStakerKeys(concreteKeys.map((key) => key.toString('hex')));
+  }
 
   return {
     unlockHeight,
     stakerCommitment: Buffer.from(commitmentHex, 'hex'),
     earlyExitKey,
     stakerKeyStrings: [stakerKeyStrings[0], stakerKeyStrings[1], stakerKeyStrings[2]],
-    stakerKeys: resolvedKeys.every((key): key is Buffer => key !== undefined)
-      ? [resolvedKeys[0], resolvedKeys[1], resolvedKeys[2]]
-      : undefined,
+    stakerKeys: concreteKeys,
     miniscriptNode,
+    scriptForm: stakers.scriptForm,
   };
 }
 
-/** Serialize the canonical 2-of-3 staker subscript for a concrete PoX-5 descriptor. */
+/**
+ * The 2-of-3 staker subscript of a concrete PoX-5 descriptor, i.e. the witness script bytes
+ * after `OP_ENDIF OP_VERIFY`.
+ */
 export function getPox5UnlockBytes(descriptor: Descriptor): Buffer {
   const parsed = parsePox5LockupDescriptor(descriptor);
   if (!parsed) {
@@ -121,6 +155,10 @@ export function getPox5UnlockBytes(descriptor: Descriptor): Buffer {
   }
   if (!parsed.stakerKeys) {
     throw new Error('PoX-5 descriptor keys must be concrete before deriving unlockBytes');
+  }
+
+  if (parsed.scriptForm === 'pkhThresh') {
+    return Buffer.from(descriptor.encode()).subarray(-PKH_THRESH_UNLOCK_BYTES_LENGTH);
   }
 
   const keyPushes = parsed.stakerKeys.map((key, index) => {
