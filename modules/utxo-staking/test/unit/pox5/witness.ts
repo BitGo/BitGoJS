@@ -17,7 +17,9 @@ function sha256(value: Uint8Array): Buffer {
 
 function createPox5Psbt(
   lockTime: number,
-  includeEarlyExitSignature: boolean
+  includeEarlyExitSignature: boolean,
+  scriptForm?: 'multi' | 'pkhThresh',
+  signers: [number, number] = [0, 1]
 ): {
   psbt: Psbt;
   params: Pox5FinalizerParams;
@@ -36,6 +38,7 @@ function createPox5Psbt(
     stakerCommitment: sha256(principalPreimage),
     earlyExitKey: Buffer.from(earlyExit.publicKey),
     stakerKeys,
+    ...(scriptForm ? { scriptForm } : {}),
   });
   const paramsDescriptor = descriptor as Descriptor;
   const scriptPubKey = paramsDescriptor.scriptPubkey();
@@ -48,7 +51,8 @@ function createPox5Psbt(
   assert.ok(match);
   const params: Pox5FinalizerParams = { match: match as Pox5InputMatch };
 
-  for (const key of includeEarlyExitSignature ? [user, backup, earlyExit] : [user, backup]) {
+  const stakerSigners = signers.map((i) => [user, backup, bitgo][i]);
+  for (const key of includeEarlyExitSignature ? [...stakerSigners, earlyExit] : stakerSigners) {
     assert.ok(key.privateKey, 'test key must include private key material');
     psbt.signWithPrv(key.privateKey);
   }
@@ -77,4 +81,38 @@ describe('PoX-5 witness finalization', function () {
     assert.deepStrictEqual(psbt.getPartialSignatures(0), []);
     assert.ok(psbt.extractTransaction().toBytes().length > 0);
   });
+});
+
+describe('PoX-5 witness finalization with scriptForm pkhThresh', function () {
+  const signerPairs: [number, number][] = [
+    [0, 1],
+    [0, 2],
+    [1, 2],
+  ];
+
+  function assertPkhThresh(params: Pox5FinalizerParams): void {
+    assert.ok(params.match.descriptor.toString().includes('thresh(2,pkh('), 'descriptor is not pkhThresh');
+  }
+
+  for (const signers of signerPairs) {
+    it(`finalizes the CLTV branch with signers ${signers.join('+')}`, function () {
+      const { psbt, params } = createPox5Psbt(UNLOCK_HEIGHT, false, 'pkhThresh', signers);
+      assertPkhThresh(params);
+
+      finalizePox5LocktimePath(psbt, 0, params);
+
+      assert.deepStrictEqual(psbt.getPartialSignatures(0), []);
+      assert.ok(psbt.extractTransaction().toBytes().length > 0);
+    });
+
+    it(`finalizes the early-exit branch with signers ${signers.join('+')}`, function () {
+      const { psbt, params, principalPreimage } = createPox5Psbt(0, true, 'pkhThresh', signers);
+      assertPkhThresh(params);
+
+      finalizePox5EarlyExitPath(psbt, 0, { ...params, principalPreimage });
+
+      assert.deepStrictEqual(psbt.getPartialSignatures(0), []);
+      assert.ok(psbt.extractTransaction().toBytes().length > 0);
+    });
+  }
 });

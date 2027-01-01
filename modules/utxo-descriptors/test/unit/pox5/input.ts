@@ -103,3 +103,36 @@ describe('PoX-5 input resolution', function () {
     assert.strictEqual(matchPox5Input(psbt, 0, new Map([['other', nonPox5Descriptor]])), undefined);
   });
 });
+
+describe('PoX-5 input resolution with scriptForm pkhThresh', function () {
+  function getPkhThreshParams(): Pox5Bip32Params {
+    return { ...getParams(), scriptForm: 'pkhThresh' };
+  }
+
+  it('matches a definite descriptor without derivation metadata', function () {
+    const stakerKeys = derivePox5StakerKeys(getParams().stakerKeys, 0);
+    const descriptor = createPox5LockupDescriptor({ ...getPkhThreshParams(), stakerKeys });
+    assert.ok(descriptor.toString().includes('thresh(2,pkh('), 'descriptor is not pkhThresh');
+    const psbt = Psbt.create(2, 0);
+    psbt.addInput('01'.repeat(32), 0, 100_000n, descriptor.scriptPubkey());
+    const match = matchPox5Input(psbt, 0, new Map([['lockup', descriptor]]));
+
+    assert.ok(match);
+    assert.strictEqual(match.info.scriptForm, 'pkhThresh');
+    assert.deepStrictEqual(match.info.stakerKeys, stakerKeys);
+  });
+
+  it('matches a derived descriptor', function () {
+    const params = getPkhThreshParams();
+    const descriptor = createPox5LockupDescriptor(params);
+    assert.ok(descriptor.toString().includes('thresh(2,pkh('), 'descriptor is not pkhThresh');
+    const concreteDescriptor = descriptor.atDerivationIndex(4);
+    const match = matchPox5Input(createInputPsbt(concreteDescriptor), 0, new Map([['lockup', descriptor]]));
+
+    assert.ok(match);
+    assert.strictEqual(match.index, 4);
+    assert.strictEqual(match.descriptor.toString(), concreteDescriptor.toString());
+    assert.strictEqual(match.info.scriptForm, 'pkhThresh');
+    assert.deepStrictEqual(match.info.stakerKeys, derivePox5StakerKeys(params.stakerKeys, 4));
+  });
+});

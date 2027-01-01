@@ -1,6 +1,8 @@
 import assert from 'assert';
+import { createHash } from 'crypto';
 
 import { Triple } from '@bitgo/sdk-core';
+import { pox5 } from '@bitgo/utxo-descriptors';
 import { bip32 } from '@bitgo/wasm-utxo';
 import * as testutils from '@bitgo/wasm-utxo/testutils';
 
@@ -87,5 +89,39 @@ describe('assertDescriptorPolicy', function () {
 
     // test is very permissive by default
     testAssertDescriptorPolicy([stripSignature(getNamedDescriptor('Wsh2Of2'))], getPolicyForEnv('test'), keys, null);
+  });
+});
+
+describe('assertDescriptorPolicy: PoX-5 pkhThresh lockup', function () {
+  const keys = testutils.getKeyTriple('default');
+  const foreignKeys = testutils.getKeyTriple('foreign');
+  const earlyExitKey = Buffer.from(testutils.getKey('pox5-policy-early-exit').publicKey);
+
+  function getLockup(stakerKeys: Triple<bip32.BIP32Interface>): NamedDescriptor {
+    const descriptor = pox5.createPox5LockupDescriptor({
+      unlockHeight: 840_000,
+      stakerCommitment: createHash('sha256').update(Buffer.alloc(32, 0x42)).digest(),
+      earlyExitKey,
+      stakerKeys: [stakerKeys[0].neutered(), stakerKeys[1].neutered(), stakerKeys[2].neutered()],
+      scriptForm: 'pkhThresh',
+    });
+    assert.ok(descriptor.toString().includes('thresh(2,pkh('), 'descriptor is not pkhThresh');
+    return { name: 'pox5-lockup', value: descriptor.toString() };
+  }
+
+  it('accepts a lockup with wallet keys', function () {
+    const external = { name: 'external', value: getDescriptor('Wsh2Of3').toString() };
+    testAssertDescriptorPolicy([getLockup(keys)], getPolicyForEnv('prod'), keys, null);
+    testAssertDescriptorPolicy([external, getLockup(keys)], getPolicyForEnv('prod'), keys, null);
+  });
+
+  it('rejects a lockup with foreign keys', function () {
+    const lockup = toNamedDescriptorNative(getLockup(foreignKeys), 'derivable');
+    assert.throws(() => assertDescriptorPolicy([lockup], getPolicyForEnv('prod'), keys), /does not match policy/);
+  });
+
+  it('rejects a lockup with wallet keys in another order', function () {
+    const lockup = toNamedDescriptorNative(getLockup([keys[1], keys[0], keys[2]]), 'derivable');
+    assert.throws(() => assertDescriptorPolicy([lockup], getPolicyForEnv('prod'), keys), /does not match policy/);
   });
 });
