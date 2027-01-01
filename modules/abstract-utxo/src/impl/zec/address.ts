@@ -169,8 +169,9 @@ export function getZcashAddressKind(
  * round-trips the parsed script through each known encoding format (see
  * `AbstractUtxoCoin.isValidAddress`), whereas this only calls
  * `toOutputScriptWithCoin` once via `getZcashAddressKind`. They agree in
- * practice since zec/tzec have no alternate transparent-address encoding to
- * round-trip against, but that's not guaranteed to remain true.
+ * practice because `Zec.isValidAddress` skips that round-trip, which would
+ * reject a TEX address (its script encodes back as `t1`), but that's not
+ * guaranteed to remain true.
  */
 export function isValidZcashAddress(address: string, network: fixedScriptWallet.ZcashNetworkName): boolean {
   return getZcashAddressKind(address, network) !== undefined;

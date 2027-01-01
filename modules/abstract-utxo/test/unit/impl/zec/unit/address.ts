@@ -26,6 +26,33 @@ const testnetWallet = {
   transparentAddress: 'tmM4DvLVJKXZt5ydn1tqYTHvahpKSwgjuRk',
 };
 
+// ZIP 320 vectors, copied from BitGoWASM/packages/wasm-utxo/test/fixtures/zcash/tex_address.json.
+const texAddresses = [
+  {
+    coin: 'zec',
+    tex: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9khdgte',
+    transparentAddress: 't1VmmGiyjVNeCjxDZzg7vZmd99WyzVby9yC',
+  },
+  {
+    coin: 'tzec',
+    tex: 'textest1s2rt77ggv6q989lr49rkgzmh5slsksa90ej7wz',
+    transparentAddress: 'tmMcWbZU8t39htCR1fQRfRSHtkW4p3Ax5Se',
+  },
+] as const;
+const invalidTexAddresses = [
+  { id: 'bech32-not-bech32m', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9rtaywm' },
+  { id: 'payload-19-bytes', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slskscxv8q42' },
+  { id: 'payload-21-bytes', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9qqf37tgt' },
+  { id: 'payload-with-prefix', coin: 'zec', address: 'tex1rjug9p4l0yyxdqznjl36j3mypdm6g0ctgwjsfe3q96' },
+  { id: 'excess-padding', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9qsjp53u' },
+  { id: 'non-zero-padding', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9pdy4pvw' },
+  { id: 'mixed-case', coin: 'zec', address: 'tex1S2rt77ggv6q989lr49rkgzmh5slsksa9khdgte' },
+  { id: 'checksum-typo', coin: 'zec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9khdgtf' },
+  { id: 'testnet-tex-on-mainnet', coin: 'zec', address: 'textest1s2rt77ggv6q989lr49rkgzmh5slsksa90ej7wz' },
+  { id: 'mainnet-tex-on-testnet', coin: 'tzec', address: 'tex1s2rt77ggv6q989lr49rkgzmh5slsksa9khdgte' },
+  { id: 'regtest-tex-on-mainnet', coin: 'zec', address: 'texregtest1s2rt77ggv6q989lr49rkgzmh5slsksa990zqpk' },
+] as const;
+
 describe('Zcash address validation', function () {
   let bitgo: BitGoAPI;
   let zec;
@@ -65,6 +92,25 @@ describe('Zcash address validation', function () {
     assert.strictEqual(getZcashAddressKind(address, 'zec'), 'transparent');
     assert.strictEqual(isValidZcashAddress(address, 'zec'), true);
   });
+
+  it('recognizes a TEX address as transparent', function () {
+    for (const { coin, tex } of texAddresses) {
+      for (const address of [tex, tex.toUpperCase()]) {
+        assert.strictEqual(bitgo.coin(coin).isValidAddress(address), true, address);
+        assert.strictEqual(getZcashAddressKind(address, coin), 'transparent', address);
+        assert.strictEqual(isValidZcashAddress(address, coin), true, address);
+      }
+    }
+  });
+
+  for (const { id, coin, address } of invalidTexAddresses) {
+    it(`rejects an invalid TEX address: ${id}`, function () {
+      assert.strictEqual(bitgo.coin(coin).isValidAddress(address), false);
+      assert.strictEqual(getZcashAddressKind(address, coin), undefined);
+      assert.strictEqual(isValidZcashAddress(address, coin), false);
+      assert.throws(() => new ZecAddressCodec(coin, coin).decode(address));
+    });
+  }
 
   it('rejects a garbage string', function () {
     const garbage = 'not-a-real-address';
@@ -139,6 +185,22 @@ describe('ZecAddressCodec', function () {
     assert.strictEqual(script[1], 0xa9); // OP_HASH160
     assert.strictEqual(script[2], 0x14); // push 20 bytes
     assert.strictEqual(script.length, 25); // total P2PKH length
+  });
+
+  it('decode: TEX address decodes to the script of its transparent form', function () {
+    for (const { coin, tex, transparentAddress } of texAddresses) {
+      const codec = new ZecAddressCodec(coin, coin);
+      const script = codec.decode(tex);
+      assert.deepStrictEqual(Buffer.from(script), Buffer.from(codec.decode(transparentAddress)));
+      assert.strictEqual(codec.encode(script), transparentAddress);
+    }
+  });
+
+  it('decode: shielded-bound codec throws for a TEX address', function () {
+    for (const { coin, tex } of texAddresses) {
+      const codec = new ZecAddressCodec(coin, coin, 'shielded');
+      assert.throws(() => codec.decode(tex), /is not a valid address for network/);
+    }
   });
 
   it('decode: UA with transparent receiver decodes to the same transparent script', function () {
@@ -250,6 +312,16 @@ describe('ZecAddressCodec', function () {
       testnetWallet.unified
     );
     assert.throws(() => codec.toExtendedAddressFormat(Buffer.from(transparentScript), 'not-a-real-address'));
+  });
+
+  it('isMatchingScript matches a TEX address only to its own script', function () {
+    const codec = new ZecAddressCodec('tzec', 'tzec');
+    const address = texAddresses[1].tex;
+    assert.strictEqual(codec.isMatchingScript({ address, script: codec.decode(address) }), true);
+    assert.strictEqual(
+      codec.isMatchingScript({ address, script: codec.decode(testnetWallet.transparentAddress) }),
+      false
+    );
   });
 
   // -- encode (inherited) ----------------------------------------------------

@@ -15,7 +15,7 @@ import {
   ShieldedTransactionVerificationError,
   verifyShieldedSpendAgainstRecipients,
 } from '../../../../src/impl/zec/shieldedVerify';
-import type { Zec } from '../../../../src/impl/zec';
+import { type Zec, ZecAddressCodec } from '../../../../src/impl/zec';
 import { getUtxoCoin } from '../../util';
 import { getDefaultWasmWalletKeys } from '../../util/keychains';
 
@@ -95,6 +95,24 @@ function buildSpendPsbt(outputs: { receiver: Uint8Array; amount: bigint }[], cha
   return toHex(psbt.serialize());
 }
 
+/** Build a keyless 1-spend PSBT paying 30_000_000 to a transparent address, plus change to the spent note. */
+function buildDeshieldPsbt(address: string): string {
+  const psbt = fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmptyKeyless(COIN, {
+    blockHeight: fixture.spendBuild.blockHeight,
+  });
+  psbt.addTransparentOutput(new ZecAddressCodec(COIN, COIN).decode(address), 30_000_000n);
+  // The transparent output is a third ZIP-317 action, so the fee is 15_000.
+  psbt.addShieldedSpends(spendRequests(), [], {
+    anchor: hex(fixture.spendBuild.anchor),
+    change: { amount: 69_985_000n, spendIndex: 0 },
+  });
+  return toHex(psbt.serialize());
+}
+
+// The same key hash as a transparent address and as a TEX address (ZIP 320).
+const transparentAddress = 'tmMcWbZU8t39htCR1fQRfRSHtkW4p3Ax5Se';
+const texAddress = 'textest1s2rt77ggv6q989lr49rkgzmh5slsksa90ej7wz';
+
 const recipientReceiver = hex(fixture.spendBuild.recipientReceiver);
 const recipientAddress = fixedScriptWallet.ZcashUnifiedAddress.encodeOrchardReceiver(recipientReceiver, COIN);
 const spentNoteReceiver = hex(fixture.spendBuild.spends[0].recipient);
@@ -169,6 +187,32 @@ describe('Zec shielded (RedPallas TSS) keyless verification', function () {
               { address: recipientAddress, amount: '30000000' },
               { address: otherAddress, amount: '1000' },
             ],
+            COIN
+          ),
+        /expected output missing/
+      );
+    });
+
+    it('accepts a transparent recipient but rejects its TEX form', function () {
+      const txHex = buildDeshieldPsbt(transparentAddress);
+      verifyShieldedSpendAgainstRecipients(txHex, [{ address: transparentAddress, amount: '30000000' }], COIN);
+      for (const address of [texAddress, texAddress.toUpperCase()]) {
+        assert.throws(
+          () => verifyShieldedSpendAgainstRecipients(txHex, [{ address, amount: '30000000' }], COIN),
+          (e: unknown) =>
+            e instanceof ShieldedTransactionVerificationError &&
+            e.message === `cannot pay TEX address ${address} from shielded funds (ZIP 320)`
+        );
+      }
+    });
+
+    it('rejects a malformed TEX recipient', function () {
+      const address = texAddress.slice(0, -1) + 'q';
+      assert.throws(
+        () =>
+          verifyShieldedSpendAgainstRecipients(
+            buildDeshieldPsbt(transparentAddress),
+            [{ address, amount: '30000000' }],
             COIN
           ),
         /expected output missing/
@@ -283,6 +327,17 @@ describe('Zec shielded (RedPallas TSS) keyless verification', function () {
           assert.strictEqual(JSON.parse(e.txExplanation as string).fee, FEE.toString());
           return true;
         }
+      );
+    });
+
+    it('throws TxIntentMismatchError for a TEX recipient', async function () {
+      await assert.rejects(
+        zec.verifyTransaction({
+          txParams: { recipients: [{ address: texAddress, amount: '30000000' }] },
+          txPrebuild: { txHex: buildDeshieldPsbt(transparentAddress) },
+          wallet: tssWallet,
+        }),
+        (e: unknown) => e instanceof TxIntentMismatchError && /cannot pay TEX address/.test(e.message)
       );
     });
 

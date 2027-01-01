@@ -11,7 +11,7 @@
  * Every function here is pure (no wallet, no network), so the same checks run in the online
  * `sendMany` path (`Zec.verifyTransaction`) and in the offline vault console.
  */
-import { fixedScriptWallet } from '@bitgo/wasm-utxo';
+import { fixedScriptWallet, zcashAddress } from '@bitgo/wasm-utxo';
 
 import { stringToBufferTryFormats } from '../../transaction/decode';
 import type { Output } from '../../transaction/types';
@@ -131,6 +131,8 @@ export type ShieldedRecipient = { address: string; amount: string | number | big
  * Recipients are matched first, against every output: a recipient paying back to a spent
  * note's own address (a note split) is parser-marked change yet is still a requested
  * recipient.
+ *
+ * A TEX recipient is rejected: ZIP 320 only allows paying one from transparent inputs.
  */
 export function assertShieldedOutputsMatchRecipients(
   outputs: fixedScriptWallet.ZcashIronwoodParsedOutput[],
@@ -142,6 +144,10 @@ export function assertShieldedOutputsMatchRecipients(
   for (const recipient of recipients) {
     if (!recipient.address) {
       fail('recipient address is required to verify a shielded transaction');
+    }
+    // A TEX address has the same script as its t1 form, so only the address string can tell them apart.
+    if (zcashAddress.isTexAddress(recipient.address, coinName)) {
+      fail(`cannot pay TEX address ${recipient.address} from shielded funds (ZIP 320)`);
     }
     let value: bigint;
     try {
