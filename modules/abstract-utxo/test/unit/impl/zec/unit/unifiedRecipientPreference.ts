@@ -33,6 +33,15 @@ describe('getUnifiedRecipientPreference', function () {
     );
   });
 
+  it('classifies a TEX address as transparent', function () {
+    const tex = { address: 'textest1s2rt77ggv6q989lr49rkgzmh5slsksa90ej7wz' };
+    assert.strictEqual(getUnifiedRecipientPreference('tzec', [tex]), undefined);
+    assert.throws(
+      () => getUnifiedRecipientPreference('tzec', [{ address: orchardOnlyUa('tzec') }, tex]),
+      /Mixed shielded and transparent recipients/
+    );
+  });
+
   it('returns undefined for a raw-script recipient with no address', function () {
     assert.strictEqual(getUnifiedRecipientPreference('tzec', [{ address: undefined }]), undefined);
   });

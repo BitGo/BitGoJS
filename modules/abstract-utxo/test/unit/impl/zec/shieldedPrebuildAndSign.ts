@@ -184,6 +184,32 @@ describe('Zec parseTransaction unifiedRecipientPreference (v6 Ironwood PSBT)', f
     assert.strictEqual(externalOutputs[0].address, unifiedAddress);
   });
 
+  it('accepts a TEX recipient when the inputs are transparent', async function () {
+    const address = 'textest1s2rt77ggv6q989lr49rkgzmh5slsksa90ej7wz';
+    const psbts = [
+      fixedScriptWallet.ZcashBitGoPsbt.createEmpty('tzec', walletKeys, { blockHeight: 3146400 }),
+      fixedScriptWallet.ZcashIronwoodBitGoPsbt.createEmpty('tzec', walletKeys, { blockHeight: 4200000 }),
+    ];
+    for (const psbt of psbts) {
+      psbt.addWalletInput({ txid: '11'.repeat(32), vout: 0, value: 100000n }, walletKeys, {
+        scriptId: { chain: 0, index: 0 },
+      });
+      psbt.addWalletOutput(walletKeys, { chain: 1, index: 0, value: 80000n });
+      psbt.addTransparentOutput(tzec.addressCodec.decode(address), 5000n);
+      const params = {
+        wallet: getMockWallet(),
+        txParams: { recipients: [{ address, amount: '5000' }] },
+        txPrebuild: { txHex: Buffer.from(psbt.serialize()).toString('hex') },
+        verification: getVerification(),
+      };
+      const parsed = await tzec.parseTransaction(params);
+      assert.strictEqual(parsed.explicitExternalSpendAmount.toString(), '5000');
+      assert.strictEqual(parsed.implicitExternalSpendAmount.toString(), '0');
+      assert.deepStrictEqual(parsed.missingOutputs, []);
+      assert.strictEqual(await tzec.verifyTransaction(params), true);
+    }
+  });
+
   it('rejects a transparent resolution of a shielded recipient (intent mismatch)', async function () {
     // Forcing the 'transparent' preference resolves the recipient's script — but an
     // Orchard-only UA has no transparent receiver, so the decode must fail rather than
