@@ -793,6 +793,7 @@ export class Trx extends BaseCoin {
         throw new Error('node type not found');
     }
   }
+
   private static readonly MIN_REQUEST_INTERVAL_MS = 250;
   private static readonly MAX_RETRIES = 4;
   private static readonly MAX_BACKOFF_MS = 30000;
@@ -872,6 +873,14 @@ export class Trx extends BaseCoin {
             // Exponential backoff: 1s, 2s, 4s, 8s
             delayMs = Math.min(1000 * Math.pow(2, attempt), Trx.MAX_BACKOFF_MS);
           }
+        }
+
+        // Fail fast when the server-requested delay exceeds our cap
+        if (delayMs > Trx.MAX_BACKOFF_MS) {
+          throw new RecoveryProviderError(
+            `Tron node rate limit exceeded: retry after ${Math.ceil(delayMs / 1000)}s, or provide a TronGrid API key`,
+            { status: 429 }
+          );
         }
 
         await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -1055,6 +1064,7 @@ export class Trx extends BaseCoin {
    * TODO: support token sweep from receive address.
    *
    * @param params
+   * @param {string} [params.apiKey] - optional TronGrid API key to avoid rate limits
    */
   async recover(params: RecoveryOptions): Promise<RecoveryTransaction> {
     if (params.isTss) {
@@ -1382,6 +1392,7 @@ export class Trx extends BaseCoin {
    * @param {ConsolidationRecoveryOptions} params - options for consolidation recovery.
    * @param {string} [params.startingScanIndex] - receive address index to start scanning from. default to 1 (inclusive).
    * @param {string} [params.endingScanIndex] - receive address index to end scanning at. default to startingScanIndex + 20 (exclusive).
+   * @param {string} [params.apiKey] - optional TronGrid API key to avoid rate limits
    */
   async recoverConsolidations(params: ConsolidationRecoveryOptions): Promise<ConsolidationRecoveryBatch> {
     const isUnsignedConsolidations = getIsUnsignedSweep(params);
