@@ -15,7 +15,15 @@ import { TokenEnablement, unifiedAddressPreference } from '@bitgo/public-types';
 import { Hash } from 'crypto';
 import { TransactionType } from '../../account-lib';
 import { IInscriptionBuilder } from '../inscriptionBuilder';
-import { MessageStandardType, MPCTx, PopulatedIntent, TokenTransferRecipientParams, TokenType, Triple } from '../utils';
+import {
+  CantonCommandParams,
+  MessageStandardType,
+  MPCTx,
+  PopulatedIntent,
+  TokenTransferRecipientParams,
+  TokenType,
+  Triple,
+} from '../utils';
 import type { SignableTransaction } from '../utils/tss/baseTypes';
 import { IWebhooks } from '../webhook/iWebhooks';
 
@@ -310,6 +318,35 @@ export interface TransactionParams {
   executorPartyId?: string;
   /** Persisted CIP-0127 lock intent (`cantonGovernanceLock*`) the Canton verifier checks the prepared transaction against. */
   cantonGovernanceLockIntent?: unknown;
+  /**
+   * Canton DAML command params (`cantonCommand` and every IMS-prepared Canton command intent), surfaced by
+   * resolveEffectiveTxParams so Canton.verifyTransaction verifies the prepared command and fails closed.
+   */
+  cantonCommandParams?: CantonCommandParams;
+  /** Canton no-recipient intents: the stored txRequest a transfer/cosign/allocation/onboarding intent resolves. */
+  txRequestId?: string;
+  /** Canton token or allocation offer the intent withdraws (transferOfferWithdrawn / allocationOfferWithdrawn). */
+  transferOfferId?: string;
+  /** Canton end-investor party id (cantonEndInvestorOnboardingOffer / cantonEndInvestorOffboarding intents). */
+  endInvestorPartyId?: string;
+  /** Canton end-investor onboarding reject reason (cantonEndInvestorOnboardingReject intent). */
+  reason?: string;
+  /**
+   * DTCC party IDs a cantonParticipantOnboardingRequest intent carries into the IMS build (operator, provider,
+   * compliance, registrar, clientOnboarder). Surfaced from the persisted intent by resolveEffectiveTxParams so
+   * Canton.verifyTransaction can bind the request the wallet signs to the parties it was built from.
+   */
+  operator?: string;
+  provider?: string;
+  compliance?: string;
+  registrar?: string;
+  clientOnboarder?: string;
+  /**
+   * Canton allocation intent (`allocationRequest` / `allocationAllocate`) the decoded allocation is bound to.
+   * Surfaced from the persisted intent by resolveEffectiveTxParams so signing checks the request's trade terms
+   * (request updateId/contractId/tradeId/leg, the leg's parties and amount) against the decoded allocation.
+   */
+  cantonAllocationIntent?: unknown;
   /** Canton split (fanout): number of equal-value holdings the selected unspents are split into. */
   numberOfSplits?: number;
   /** Top-level token name for token-scoped intents (e.g. `tokenApproval`, `consolidate`). */
