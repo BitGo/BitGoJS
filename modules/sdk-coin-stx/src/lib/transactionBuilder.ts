@@ -5,6 +5,7 @@ import {
   AuthType,
   BytesReader,
   compressPublicKey,
+  createSingleSigSpendingCondition,
   deserializeTransaction,
   emptyMessageSignature,
   isSingleSig,
@@ -44,6 +45,8 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   protected _signatures: SignatureData[];
   protected _network: StacksNetwork;
   protected _fromPubKeys: string[];
+  // true once the key set is fixed by the caller or by the parsed transaction, not by `sign()`
+  private _hasOwnPubKeys = false;
 
   constructor(_coinConfig: Readonly<CoinConfig>) {
     super(_coinConfig);
@@ -109,6 +112,7 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
         }
       });
     }
+    this._hasOwnPubKeys = this._fromPubKeys.length > 0;
   }
 
   /** @inheritdoc */
@@ -158,7 +162,9 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
   private getSignature = (_: string, index: number): SignatureData | undefined =>
     this._signatures.find((s) => s.index === index);
   private getPrivateKey = (pubKey: string, _: number): KeyPair | undefined =>
-    this._multiSignerKeyPairs.find((kp) => kp.getKeys(true).pub === pubKey || kp.getKeys().pub === pubKey);
+    this._multiSignerKeyPairs.find((kp) => this.isKeyPairFor(kp, pubKey));
+  private isKeyPairFor = (kp: KeyPair, pubKey: string): boolean =>
+    kp.getKeys(true).pub === pubKey || kp.getKeys().pub === pubKey;
 
   /** @inheritdoc */
   protected signImplementation(key: BaseKey): Transaction {
@@ -169,15 +175,43 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
       prv = new KeyPair({ prv: rawPrv }).getKeys(true).prv;
     }
     const signer = new KeyPair({ prv: prv });
+    this.validateSigner(signer);
 
     // Signing the transaction is an operation that relies on all the data being set,
     // so we set the source here and leave the actual signing for the build step
     this._multiSignerKeyPairs.push(signer);
-    const publicKey = signer.getKeys(signer.getCompressed()).pub;
-    if (!this._fromPubKeys.includes(publicKey)) {
-      this._fromPubKeys.push(publicKey);
+    if (!this._hasOwnPubKeys) {
+      // No key set to sign against yet: the signers define it, until `fromPubKey` is called
+      const publicKey = signer.getKeys(signer.getCompressed()).pub;
+      if (!this._fromPubKeys.includes(publicKey)) {
+        this._fromPubKeys.push(publicKey);
+      }
     }
     return this.transaction;
+  }
+
+  /**
+   * Validates that the signer is one of the transaction's own keys. Accepting any other key would
+   * change the sender address, e.g. turn a 2-of-3 into a 2-of-4.
+   *
+   * @param {KeyPair} signer - The key pair to check
+   */
+  private validateSigner(signer: KeyPair): void {
+    let isOwnKey = true;
+    if (this._hasOwnPubKeys) {
+      isOwnKey = this._fromPubKeys.some((pubKey) => this.isKeyPairFor(signer, pubKey));
+    } else {
+      // An unsigned single-sig transaction only carries the hash of its key
+      const condition = this._transaction.stxTransaction?.auth?.spendingCondition;
+      if (condition && isSingleSig(condition)) {
+        isOwnKey = [signer.getKeys(true).pub, signer.getKeys().pub].some(
+          (pubKey) => createSingleSigSpendingCondition(condition.hashMode, pubKey, 0, 0).signer === condition.signer
+        );
+      }
+    }
+    if (!isOwnKey) {
+      throw new SigningError(`Signing key ${signer.getKeys(true).pub} is not one of the transaction's keys`);
+    }
   }
 
   /** @inheritdoc */
@@ -230,6 +264,9 @@ export abstract class TransactionBuilder extends BaseTransactionBuilder {
         throw new InvalidParameterValueError('Invalid public key');
       }
     });
+    this._hasOwnPubKeys = this._fromPubKeys.length > 0;
+    // `sign` may be called before the key set is known
+    this._multiSignerKeyPairs.forEach((signer) => this.validateSigner(signer));
     return this;
   }
 
