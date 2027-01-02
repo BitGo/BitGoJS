@@ -103,6 +103,7 @@ export interface RecoveryOptions {
   startingScanIndex?: number;
   scan?: number;
   isTss?: boolean;
+  apiKey?: string;
 }
 
 export interface ConsolidationRecoveryOptions {
@@ -112,6 +113,7 @@ export interface ConsolidationRecoveryOptions {
   tokenContractAddress?: string;
   startingScanIndex?: number; // default to 1 (inclusive)
   endingScanIndex?: number; // default to startingScanIndex + 20 (exclusive)
+  apiKey?: string;
 }
 
 export interface ConsolidationRecoveryBatch {
@@ -165,6 +167,7 @@ function isTrxVerifyAddressOptions(params: VerifyAddressOptions): params is TrxV
 
 export class Trx extends BaseCoin {
   protected readonly _staticsCoin: Readonly<StaticsBaseCoin>;
+  private lastRequestTime = 0;
 
   constructor(bitgo: BitGoBase, staticsCoin?: Readonly<StaticsBaseCoin>) {
     super(bitgo);
@@ -790,64 +793,138 @@ export class Trx extends BaseCoin {
         throw new Error('node type not found');
     }
   }
+
+  private static readonly MIN_REQUEST_INTERVAL_MS = 250;
+  private static readonly MAX_RETRIES = 4;
+  private static readonly MAX_BACKOFF_MS = 30000;
+
   /**
-   * Make a query to Trongrid for information such as balance, token balance, solidity calls
-   * @param query {Object} key-value pairs of parameters to append after /api
-   * @returns {Object} response from Trongrid
+   * Shared HTTP helper for TronGrid recovery requests with rate limiting, API key support,
+   * and 429 retry with exponential backoff.
    */
-  private async recoveryPost(query: { path: string; jsonObj: any; node: NodeTypes }): Promise<any> {
+  private async recoveryRequest(
+    method: 'GET' | 'POST',
+    query: { path: string; jsonObj: any; node: NodeTypes },
+    apiKey?: string
+  ): Promise<any> {
     const nodeUri = this.getNodeUrl(query.node);
+    const url = nodeUri + query.path;
 
-    let response;
-    try {
-      response = await request
-        .post(nodeUri + query.path)
-        .type('json')
-        .send(query.jsonObj);
-    } catch (e) {
-      throw new RecoveryProviderError('could not reach Tron node', e);
+    // Enforce minimum interval between requests
+    const now = Date.now();
+    const elapsed = now - this.lastRequestTime;
+    if (elapsed < Trx.MIN_REQUEST_INTERVAL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, Trx.MIN_REQUEST_INTERVAL_MS - elapsed));
     }
 
-    if (!response.ok) {
-      throw new RecoveryProviderError('could not reach Tron node');
+    const maxAttempts = Trx.MAX_RETRIES + 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      this.lastRequestTime = Date.now();
+
+      let response;
+      try {
+        const req = method === 'GET' ? request.get(url) : request.post(url);
+        req.type('json');
+        if (apiKey) {
+          req.set('TRON-PRO-API-KEY', apiKey);
+        }
+        response = await req.send(query.jsonObj);
+      } catch (e: any) {
+        // superagent throws for network errors (ECONNREFUSED, ETIMEDOUT, etc.)
+        // but also throws for non-2xx when .ok() is not overridden — check for response on the error
+        if (e.status === 429 && e.response) {
+          response = e.response;
+          // fall through to 429 handling below
+        } else if (e.response && !e.response.ok) {
+          // Non-429 HTTP error thrown by superagent
+          const status = e.response.status;
+          const body = (e.response.text || '').slice(0, 200);
+          throw new RecoveryProviderError(`Tron node request failed: HTTP ${status} – ${body}`, {
+            status,
+          });
+        } else {
+          // Pure network error
+          const msg = e.message || e.code || 'unknown error';
+          throw new RecoveryProviderError(`could not reach Tron node: ${msg}`, {
+            code: e.code,
+            message: e.message,
+          });
+        }
+      }
+
+      if (response && response.status === 429) {
+        if (attempt >= Trx.MAX_RETRIES) {
+          const body = (response.text || '').slice(0, 200);
+          throw new RecoveryProviderError(`Tron node request failed: HTTP 429 Too Many Requests – ${body}`, {
+            status: 429,
+          });
+        }
+
+        let delayMs: number;
+        const retryAfterHeader = response.headers?.['retry-after'];
+        if (retryAfterHeader && !isNaN(Number(retryAfterHeader))) {
+          delayMs = Number(retryAfterHeader) * 1000;
+        } else {
+          // Try to parse TronGrid's "suspended for N s" pattern from body
+          const suspendedMatch = (response.text || '').match(/suspended for (\d+)\s*s/i);
+          if (suspendedMatch) {
+            delayMs = Number(suspendedMatch[1]) * 1000;
+          } else {
+            // Exponential backoff: 1s, 2s, 4s, 8s
+            delayMs = Math.min(1000 * Math.pow(2, attempt), Trx.MAX_BACKOFF_MS);
+          }
+        }
+
+        // Fail fast when the server-requested delay exceeds our cap
+        if (delayMs > Trx.MAX_BACKOFF_MS) {
+          throw new RecoveryProviderError(
+            `Tron node rate limit exceeded: retry after ${Math.ceil(delayMs / 1000)}s, or provide a TronGrid API key`,
+            { status: 429 }
+          );
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+
+      if (!response || !response.ok) {
+        const status = response?.status;
+        const body = (response?.text || '').slice(0, 200);
+        throw new RecoveryProviderError(`Tron node request failed: HTTP ${status} – ${body}`, {
+          status,
+        });
+      }
+
+      // unfortunately, it doesn't look like most TRON nodes return valid json as body
+      try {
+        return JSON.parse(response.text);
+      } catch (e) {
+        throw new RecoveryProviderError('malformed response from Tron node', e);
+      }
     }
 
-    // unfortunately, it doesn't look like most TRON nodes return valid json as body
-    try {
-      return JSON.parse(response.text);
-    } catch (e) {
-      throw new RecoveryProviderError('malformed response from Tron node', e);
-    }
+    // Should not be reached, but just in case
+    throw new RecoveryProviderError('could not reach Tron node: max retries exhausted');
   }
 
   /**
-   * Make a query to Trongrid for information such as balance, token balance, solidity calls
+   * Make a GET query to Trongrid for information such as balance, token balance, solidity calls
    * @param query {Object} key-value pairs of parameters to append after /api
+   * @param apiKey Optional TronGrid API key
    * @returns {Object} response from Trongrid
    */
-  private async recoveryGet(query: { path: string; jsonObj: any; node: NodeTypes }): Promise<any> {
-    const nodeUri = this.getNodeUrl(query.node);
+  private async recoveryGet(query: { path: string; jsonObj: any; node: NodeTypes }, apiKey?: string): Promise<any> {
+    return this.recoveryRequest('GET', query, apiKey);
+  }
 
-    let response;
-    try {
-      response = await request
-        .get(nodeUri + query.path)
-        .type('json')
-        .send(query.jsonObj);
-    } catch (e) {
-      throw new RecoveryProviderError('could not reach Tron node', e);
-    }
-
-    if (!response.ok) {
-      throw new RecoveryProviderError('could not reach Tron node');
-    }
-
-    // unfortunately, it doesn't look like most TRON nodes return valid json as body
-    try {
-      return JSON.parse(response.text);
-    } catch (e) {
-      throw new RecoveryProviderError('malformed response from Tron node', e);
-    }
+  /**
+   * Make a POST query to Trongrid for information such as balance, token balance, solidity calls
+   * @param query {Object} key-value pairs of parameters to append after /api
+   * @param apiKey Optional TronGrid API key
+   * @returns {Object} response from Trongrid
+   */
+  private async recoveryPost(query: { path: string; jsonObj: any; node: NodeTypes }, apiKey?: string): Promise<any> {
+    return this.recoveryRequest('POST', query, apiKey);
   }
 
   /**
@@ -855,12 +932,15 @@ export class Trx extends BaseCoin {
    * @param address {String} the address encoded in hex
    * @returns {BigNumber} address balance
    */
-  private async getAccountBalancesFromNode(address: string): Promise<AccountResponse> {
-    return await this.recoveryGet({
-      path: '/v1/accounts/' + address,
-      jsonObj: {},
-      node: NodeTypes.Full,
-    });
+  private async getAccountBalancesFromNode(address: string, apiKey?: string): Promise<AccountResponse> {
+    return await this.recoveryGet(
+      {
+        path: '/v1/accounts/' + address,
+        jsonObj: {},
+        node: NodeTypes.Full,
+      },
+      apiKey
+    );
   }
 
   /**
@@ -872,18 +952,22 @@ export class Trx extends BaseCoin {
   private async getBuildTransaction(
     toAddr: string,
     fromAddr: string,
-    amount: number
+    amount: number,
+    apiKey?: string
   ): Promise<Interface.TransactionReceipt> {
     // our addresses should be base58, we'll have to encode to hex
-    return await this.recoveryPost({
-      path: '/wallet/createtransaction',
-      jsonObj: {
-        to_address: toAddr,
-        owner_address: fromAddr,
-        amount,
+    return await this.recoveryPost(
+      {
+        path: '/wallet/createtransaction',
+        jsonObj: {
+          to_address: toAddr,
+          owner_address: fromAddr,
+          amount,
+        },
+        node: NodeTypes.Full,
       },
-      node: NodeTypes.Full,
-    });
+      apiKey
+    );
   }
 
   /**
@@ -896,23 +980,27 @@ export class Trx extends BaseCoin {
     toAddr: string,
     fromAddr: string,
     amount: string,
-    contractAddr: string
+    contractAddr: string,
+    apiKey?: string
   ): Promise<{ transaction: Interface.TransactionReceipt }> {
     const functionSelector = 'transfer(address,uint256)';
     const types = ['address', 'uint256'];
     const values = [toAddr, amount];
     const parameter = Utils.encodeDataParams(types, values, '');
-    return await this.recoveryPost({
-      path: '/wallet/triggersmartcontract',
-      jsonObj: {
-        owner_address: fromAddr,
-        contract_address: contractAddr,
-        function_selector: functionSelector,
-        parameter: parameter,
-        fee_limit: 100000000,
+    return await this.recoveryPost(
+      {
+        path: '/wallet/triggersmartcontract',
+        jsonObj: {
+          owner_address: fromAddr,
+          contract_address: contractAddr,
+          function_selector: functionSelector,
+          parameter: parameter,
+          fee_limit: 100000000,
+        },
+        node: NodeTypes.Full,
       },
-      node: NodeTypes.Full,
-    });
+      apiKey
+    );
   }
 
   /**
@@ -976,6 +1064,7 @@ export class Trx extends BaseCoin {
    * TODO: support token sweep from receive address.
    *
    * @param params
+   * @param {string} [params.apiKey] - optional TronGrid API key to avoid rate limits
    */
   async recover(params: RecoveryOptions): Promise<RecoveryTransaction> {
     if (params.isTss) {
@@ -1015,8 +1104,10 @@ export class Trx extends BaseCoin {
     let recoveryFromAddrHex = bitgoHexAddr;
     let recoveryToAddressHex = Utils.getHexAddressFromBase58Address(params.recoveryDestination);
 
+    const apiKey = params.apiKey;
+
     // call the node to get our account balance for base address
-    let account = await this.getAccountBalancesFromNode(Utils.getBase58AddressFromHex(recoveryFromAddrHex));
+    let account = await this.getAccountBalancesFromNode(Utils.getBase58AddressFromHex(recoveryFromAddrHex), apiKey);
     let recoveryAmount = account.data[0].balance;
 
     let userXPrv = keys[0].toBase58();
@@ -1035,7 +1126,8 @@ export class Trx extends BaseCoin {
               recoveryToAddressHex,
               recoveryFromAddrHex,
               amount,
-              tokenContractAddrHex
+              tokenContractAddrHex,
+              apiKey
             )
           ).transaction;
           recoveryAmount = parseInt(amount, 10);
@@ -1115,7 +1207,7 @@ export class Trx extends BaseCoin {
         const receiveAddress = this.pubToHexAddress(this.xpubToUncompressedPub(xpub.toBase58()));
         const address = Utils.getBase58AddressFromHex(receiveAddress);
         // call the node to get our account balance
-        const accountInfo = await this.getAccountBalancesFromNode(address);
+        const accountInfo = await this.getAccountBalancesFromNode(address, apiKey);
 
         if (accountInfo.data[0] && accountInfo.data[0].balance > SAFE_TRON_TRANSACTION_FEE) {
           account = accountInfo;
@@ -1143,7 +1235,12 @@ export class Trx extends BaseCoin {
     }
 
     const recoveryAmountMinusFees = recoveryAmount - SAFE_TRON_TRANSACTION_FEE;
-    const buildTx = await this.getBuildTransaction(recoveryToAddressHex, recoveryFromAddrHex, recoveryAmountMinusFees);
+    const buildTx = await this.getBuildTransaction(
+      recoveryToAddressHex,
+      recoveryFromAddrHex,
+      recoveryAmountMinusFees,
+      apiKey
+    );
 
     // construct our tx
     const txBuilder = (getBuilder(this.getChain()) as WrappedBuilder).from(buildTx);
@@ -1195,8 +1292,9 @@ export class Trx extends BaseCoin {
     const walletAddress = new TronKeyPair({ pub: params.bitgoKey }).getAddress();
     const walletAddressHex = Utils.getHexAddressFromBase58Address(walletAddress);
     const recoveryToAddressHex = Utils.getHexAddressFromBase58Address(params.recoveryDestination);
+    const apiKey = params.apiKey;
 
-    const account = await this.getAccountBalancesFromNode(walletAddress);
+    const account = await this.getAccountBalancesFromNode(walletAddress, apiKey);
 
     if (!account.data[0]) {
       throw new ErrorNoInputToRecover(`Account ${walletAddress} not found or has no data`);
@@ -1217,7 +1315,8 @@ export class Trx extends BaseCoin {
               recoveryToAddressHex,
               walletAddressHex,
               amount,
-              tokenContractAddrHex
+              tokenContractAddrHex,
+              apiKey
             )
           ).transaction;
           recoveryAmount = parseInt(amount, 10);
@@ -1261,7 +1360,12 @@ export class Trx extends BaseCoin {
     }
 
     const recoveryAmountMinusFees = recoveryAmount - SAFE_TRON_TRANSACTION_FEE;
-    const buildTx = await this.getBuildTransaction(recoveryToAddressHex, walletAddressHex, recoveryAmountMinusFees);
+    const buildTx = await this.getBuildTransaction(
+      recoveryToAddressHex,
+      walletAddressHex,
+      recoveryAmountMinusFees,
+      apiKey
+    );
 
     const txBuilder = (getBuilder(this.getChain()) as WrappedBuilder).from(buildTx);
     txBuilder.extendValidTo(RECOVER_TRANSACTION_EXPIRY);
@@ -1288,6 +1392,7 @@ export class Trx extends BaseCoin {
    * @param {ConsolidationRecoveryOptions} params - options for consolidation recovery.
    * @param {string} [params.startingScanIndex] - receive address index to start scanning from. default to 1 (inclusive).
    * @param {string} [params.endingScanIndex] - receive address index to end scanning at. default to startingScanIndex + 20 (exclusive).
+   * @param {string} [params.apiKey] - optional TronGrid API key to avoid rate limits
    */
   async recoverConsolidations(params: ConsolidationRecoveryOptions): Promise<ConsolidationRecoveryBatch> {
     const isUnsignedConsolidations = getIsUnsignedSweep(params);
@@ -1302,6 +1407,7 @@ export class Trx extends BaseCoin {
 
     const keys = await getBip32Keys(this.bitgo, params, { requireBitGoXpub: false });
     const baseAddrHex = this.pubToHexAddress(this.xpubToUncompressedPub(params.bitgoKey));
+    const apiKey = params.apiKey;
 
     const txnsBatch: RecoveryTransaction[] = [];
     for (let i = startIdx; i < endIdx; i++) {
@@ -1311,7 +1417,7 @@ export class Trx extends BaseCoin {
       const receiveAddressHex = this.pubToHexAddress(this.xpubToUncompressedPub(userKeyXPub.toBase58()));
       const receiveAddress = Utils.getBase58AddressFromHex(receiveAddressHex);
       // call the node to get our account balance
-      const accountInfo = await this.getAccountBalancesFromNode(receiveAddress);
+      const accountInfo = await this.getAccountBalancesFromNode(receiveAddress, apiKey);
 
       if (accountInfo.data[0] && accountInfo.data[0].balance > SAFE_TRON_TRANSACTION_FEE) {
         let recoveryAmount = 0;
@@ -1332,7 +1438,8 @@ export class Trx extends BaseCoin {
                     baseAddrHex,
                     receiveAddressHex,
                     amount,
-                    tokenContractAddrHex
+                    tokenContractAddrHex,
+                    apiKey
                   )
                 ).transaction;
                 recoveryAmount = parseInt(amount, 10);
@@ -1370,7 +1477,7 @@ export class Trx extends BaseCoin {
             index: i,
           };
           const recoveryAmount = addressBalance - SAFE_TRON_TRANSACTION_FEE;
-          const buildTx = await this.getBuildTransaction(baseAddrHex, receiveAddressHex, recoveryAmount);
+          const buildTx = await this.getBuildTransaction(baseAddrHex, receiveAddressHex, recoveryAmount, apiKey);
           // construct our tx
           const txBuilder = (getBuilder(this.getChain()) as WrappedBuilder).from(buildTx);
           // Default expiry is 1 minute which is too short for recovery purposes

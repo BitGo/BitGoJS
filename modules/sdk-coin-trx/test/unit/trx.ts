@@ -868,7 +868,7 @@ describe('TRON:', function () {
       nock.cleanAll();
     });
 
-    it('should throw RecoveryProviderError when the Tron node is unreachable', async () => {
+    it('should throw RecoveryProviderError with HTTP status and body when the Tron node returns non-2xx', async () => {
       nock('https://api.shasta.trongrid.io')
         .get(/\/v1\/accounts\/.*/)
         .reply(500, { error: 'node unavailable' });
@@ -880,8 +880,305 @@ describe('TRON:', function () {
           bitgoKey: TestRecoverData.bitgoKey,
           recoveryDestination: TestRecoverData.recoveryDestination,
         }),
-        RecoveryProviderError
+        (err: any) => {
+          assert.ok(err instanceof RecoveryProviderError);
+          assert.ok(err.message.includes('HTTP 500'), `Expected HTTP 500 in message, got: ${err.message}`);
+          assert.ok(err.message.includes('node unavailable'), `Expected body in message, got: ${err.message}`);
+          return true;
+        }
       );
+    });
+
+    it('should send TRON-PRO-API-KEY header on recovery GET when apiKey is provided', async () => {
+      const apiKey = 'test-api-key-12345';
+      let capturedHeaders: Record<string, string> = {};
+
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(function () {
+          capturedHeaders = this.req.headers as any;
+          return [200, JSON.stringify({ data: [{ balance: 3000000 }] })];
+        });
+
+      // Will fail later due to missing permission data, but we only care about the header
+      try {
+        await basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+          apiKey,
+        });
+      } catch {
+        // expected — we only care that the header was sent
+      }
+
+      assert.equal(capturedHeaders['tron-pro-api-key'], apiKey);
+    });
+
+    it('should send TRON-PRO-API-KEY header on recovery POST when apiKey is provided', async () => {
+      const apiKey = 'test-post-api-key';
+      let capturedHeaders: Record<string, string> = {};
+
+      // First mock the GET for account balances
+      mock.method(Trx.prototype as any, 'getAccountBalancesFromNode', () => {
+        return Promise.resolve(baseAddressBalance(3000000));
+      });
+
+      nock('https://api.shasta.trongrid.io')
+        .post('/wallet/createtransaction')
+        .reply(function () {
+          capturedHeaders = this.req.headers as any;
+          return [200, JSON.stringify(creationTransaction('41addr1', '41addr2', 900000))];
+        });
+
+      try {
+        await basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+          apiKey,
+        });
+      } catch {
+        // expected — we only care that the header was sent
+      }
+
+      assert.equal(capturedHeaders['tron-pro-api-key'], apiKey);
+    });
+
+    it('should retry on 429 honoring TronGrid suspended body', async () => {
+      const timer = mock.method(global, 'setTimeout');
+
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(429, 'Your IP has been suspended for 2 s')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(200, JSON.stringify({ data: [{ balance: 3000000 }] }));
+
+      try {
+        await basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+        });
+      } catch {
+        // may fail later due to missing permission data — that's fine
+      }
+
+      assert.ok(nock.isDone(), 'Expected both nock interceptors to be used (retry after 429)');
+      // 2s delay proves the "suspended for N s" body was parsed (exponential backoff would be 1s)
+      assert.ok(
+        timer.mock.calls.some((call) => call.arguments[1] === 2000),
+        'Expected a 2000ms delay from suspended body parsing'
+      );
+    });
+
+    it('should retry on 429 with exponential backoff when no Retry-After or suspension info', async () => {
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(429, 'rate limited')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(200, JSON.stringify({ data: [{ balance: 3000000 }] }));
+
+      try {
+        await basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+        });
+      } catch {
+        // may fail later — we only care about retry behavior
+      }
+
+      assert.ok(nock.isDone(), 'Expected retry after 429 with exponential backoff');
+    });
+
+    it('should honor Retry-After header on POST 429', async () => {
+      const timer = mock.method(global, 'setTimeout');
+
+      mock.method(Trx.prototype as any, 'getAccountBalancesFromNode', () => {
+        return Promise.resolve(baseAddressBalance(3000000));
+      });
+
+      nock('https://api.shasta.trongrid.io')
+        .post('/wallet/createtransaction')
+        .reply(429, 'rate limited', { 'Retry-After': '3' })
+        .post('/wallet/createtransaction')
+        .reply(200, JSON.stringify(creationTransaction('41addr1', '41addr2', 900000)));
+
+      try {
+        await basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+        });
+      } catch {
+        // may fail later — we only care about retry behavior
+      }
+
+      assert.ok(nock.isDone(), 'Expected retry after 429 honoring Retry-After header');
+      // 3s delay proves the Retry-After header was honored (exponential backoff would be 1s)
+      assert.ok(
+        timer.mock.calls.some((call) => call.arguments[1] === 3000),
+        'Expected a 3000ms delay from Retry-After header'
+      );
+    });
+
+    it('should surface HTTP 429 and body when retries are exhausted; API key must not leak', async () => {
+      const apiKey = 'secret-api-key-do-not-leak';
+
+      // 5 total attempts (1 initial + 4 retries) — all return 429
+      const scope = nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .times(5)
+        .reply(429, 'rate limit exceeded');
+
+      await assert.rejects(
+        basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+          apiKey,
+        }),
+        (err: any) => {
+          assert.ok(err instanceof RecoveryProviderError);
+          assert.ok(err.message.includes('429'), `Expected 429 in message, got: ${err.message}`);
+          assert.ok(err.message.includes('rate limit exceeded'), `Expected body in message, got: ${err.message}`);
+          // API key must not leak in error message or cause
+          const serialized = JSON.stringify(err);
+          assert.ok(!serialized.includes(apiKey), 'API key leaked in error serialization');
+          return true;
+        }
+      );
+
+      scope.done();
+    });
+
+    it('should surface error.code for network errors with empty message', async () => {
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .replyWithError({ code: 'ETIMEDOUT', message: '' });
+
+      await assert.rejects(
+        basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+        }),
+        (err: any) => {
+          assert.ok(err instanceof RecoveryProviderError);
+          assert.ok(err.message.includes('ETIMEDOUT'), `Expected ETIMEDOUT in message, got: ${err.message}`);
+          return true;
+        }
+      );
+    });
+
+    it('should fail fast when server-requested delay exceeds MAX_BACKOFF_MS', async () => {
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(429, 'Your IP has been suspended for 60 s');
+
+      await assert.rejects(
+        basecoin.recover({
+          userKey: TestRecoverData.userKey,
+          backupKey: TestRecoverData.backupKey,
+          bitgoKey: TestRecoverData.bitgoKey,
+          recoveryDestination: TestRecoverData.recoveryDestination,
+        }),
+        (err: any) => {
+          assert.ok(err instanceof RecoveryProviderError);
+          assert.ok(
+            err.message.includes('retry after 60s'),
+            `Expected retry-after hint in message, got: ${err.message}`
+          );
+          assert.ok(
+            err.message.includes('provide a TronGrid API key'),
+            `Expected API key hint in message, got: ${err.message}`
+          );
+          return true;
+        }
+      );
+    });
+
+    it('should send TRON-PRO-API-KEY and retry 429 during recoverConsolidations', async () => {
+      const apiKey = 'consolidation-api-key';
+      let getRequestCount = 0;
+      const capturedApiKeys: string[] = [];
+
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(function () {
+          getRequestCount++;
+          capturedApiKeys.push((this.req.headers as any)['tron-pro-api-key']);
+          // First request returns 429, retry succeeds with empty account (no balance)
+          if (getRequestCount === 1) {
+            return [429, 'rate limited'];
+          }
+          return [200, JSON.stringify({ data: [{}] })];
+        })
+        .persist();
+
+      const res = await basecoin.recoverConsolidations({
+        userKey: TestRecoverData.userKey,
+        backupKey: TestRecoverData.backupKey,
+        bitgoKey: TestRecoverData.bitgoKey,
+        startingScanIndex: 1,
+        endingScanIndex: 2,
+        apiKey,
+      });
+
+      nock.cleanAll();
+      // Should have retried and completed without error
+      assert.ok(res);
+      assert.ok(getRequestCount >= 2, `Expected at least 2 requests (429 + retry), got ${getRequestCount}`);
+      // Every request should have the API key header
+      assert.ok(
+        capturedApiKeys.every((k) => k === apiKey),
+        'Expected TRON-PRO-API-KEY on every consolidation request'
+      );
+    });
+
+    it('should send TRON-PRO-API-KEY during TSS recovery', async () => {
+      const apiKey = 'tss-api-key';
+      let capturedApiKey: string | undefined;
+
+      nock('https://api.shasta.trongrid.io')
+        .get(/\/v1\/accounts\/.*/)
+        .reply(function () {
+          capturedApiKey = (this.req.headers as any)['tron-pro-api-key'];
+          return [200, JSON.stringify({ data: [{ balance: 3000000 }] })];
+        });
+
+      mock.method(Trx.prototype as any, 'getBuildTransaction', (...args) => {
+        return Promise.resolve(
+          creationTransaction(
+            Utils.getHexAddressFromBase58Address(TssTestRecoverData.walletAddress),
+            Utils.getHexAddressFromBase58Address(TssTestRecoverData.recoveryDestination),
+            900000
+          )
+        );
+      });
+
+      try {
+        await basecoin.recover({
+          userKey: TssTestRecoverData.userKey,
+          backupKey: TssTestRecoverData.backupKey,
+          bitgoKey: TssTestRecoverData.bitgoKey,
+          recoveryDestination: TssTestRecoverData.recoveryDestination,
+          isTss: true,
+          apiKey,
+        });
+      } catch {
+        // may fail later — we only care that the header was sent
+      }
+
+      assert.equal(capturedApiKey, apiKey, 'Expected TRON-PRO-API-KEY on TSS recovery request');
     });
   });
 
