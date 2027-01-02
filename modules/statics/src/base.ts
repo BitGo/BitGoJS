@@ -455,6 +455,11 @@ export enum CoinFeature {
   SUPPORTS_MEMO = 'supports-memo',
 
   /**
+   * This coin supports attaching a free-text note to transactions (e.g. Algorand's `note` field)
+   */
+  SUPPORTS_FREE_TEXT_NOTE = 'supports-free-text-note',
+
+  /**
    * This coin supports WalletConnect
    */
   WALLET_CONNECT_DEFI = 'wallet-connect-defi',

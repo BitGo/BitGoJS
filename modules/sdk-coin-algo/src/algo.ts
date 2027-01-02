@@ -18,6 +18,7 @@ import {
   InvalidKey,
   KeyIndices,
   KeyPair,
+  Memo,
   ParsedTransaction,
   ParseTransactionOptions,
   RecoveryKeyMismatchError,
@@ -27,6 +28,7 @@ import {
   SignTransactionOptions as BaseSignTransactionOptions,
   TokenManagementType,
   TransactionExplanation,
+  TransactionParams,
   TransactionRecipient,
   TransactionType,
   InvalidTransactionError,
@@ -70,6 +72,10 @@ export interface VerifyAlgoAddressOptions extends VerifyAddressOptions {
   coin: string;
   wallet: string;
   coinSpecific: AlgoAddressCoinSpecifics;
+}
+
+interface AlgoVerifyTxParams extends TransactionParams {
+  message?: string;
 }
 
 export interface AlgoTransactionExplanation extends TransactionExplanation {
@@ -686,6 +692,17 @@ export class Algo extends BaseCoin {
       }
     }
 
+    // A note the client declared (message or recipient memo) must match the note
+    // carried by the prebuild. An undeclared note is not an error, so verifying
+    // pre-existing Transaction Message withdrawals stays backwards compatible.
+    const declaredNote = this.resolveDeclaredNote(txParams as AlgoVerifyTxParams);
+    if (declaredNote !== undefined) {
+      const txNote = txJson.note ? Buffer.from(txJson.note).toString('utf8') : undefined;
+      if (txNote !== declaredNote) {
+        throw new Error('transaction note in txPrebuild does not match the note given by client');
+      }
+    }
+
     // Verify consolidation transactions send to base address
     if (verification?.consolidationToBaseAddress) {
       if (!wallet?.coinSpecific()?.rootAddress) {
@@ -760,6 +777,27 @@ export class Algo extends BaseCoin {
     }
 
     return true;
+  }
+
+  /**
+   * Resolves the note declared by the client for the transaction, if any, from
+   * txParams.message or the memo of the first recipient.
+   */
+  private resolveDeclaredNote(txParams: AlgoVerifyTxParams): string | undefined {
+    if (typeof txParams.message === 'string' && txParams.message.length > 0) {
+      return txParams.message;
+    }
+
+    const recipientMemo = txParams.recipients?.[0]?.memo as string | Memo | undefined;
+    if (typeof recipientMemo === 'string' && recipientMemo.length > 0) {
+      return recipientMemo;
+    }
+
+    if (recipientMemo && typeof recipientMemo === 'object' && typeof recipientMemo.value === 'string') {
+      return recipientMemo.value.length > 0 ? recipientMemo.value : undefined;
+    }
+
+    return undefined;
   }
 
   /**

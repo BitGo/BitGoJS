@@ -1807,6 +1807,15 @@ describe('Supports Memo Feature', () => {
   });
 });
 
+describe('Free Text Note Feature', () => {
+  it('should have SUPPORTS_FREE_TEXT_NOTE for algo and talgo', () => {
+    ['algo', 'talgo'].forEach((coinName) => {
+      const coin = coins.get(coinName);
+      coin.features.includes(CoinFeature.SUPPORTS_FREE_TEXT_NOTE).should.eql(true);
+    });
+  });
+});
+
 describe('Custody Bulk Withdrawal Features', () => {
   it('should have CUSTODY_BULK_TRANSACTION feature for appropriate coins', () => {
     const custodyBulkWithdrawalCoins = [
