@@ -17541,10 +17541,10 @@ secp256k1@3.7.1, secp256k1@5.0.1, secp256k1@^3.0.1, secp256k1@^4.0.0, secp256k1@
     node-addon-api "^5.0.0"
     node-gyp-build "^4.2.0"
 
-secrets.js-grempe@^1.1.0:
-  version "1.1.0"
-  resolved "https://registry.npmjs.org/secrets.js-grempe/-/secrets.js-grempe-1.1.0.tgz"
-  integrity sha512-OsbpZUFTjvQPKHpseAbFPY82U3mVNP4G3WSbJiDtMLjzwsV52MTdc6rTwIooIkg3klf5eCrg62ZuGIz5GaW02A==
+secrets.js-grempe@^1.2.0:
+  version "1.2.0"
+  resolved "https://registry.npmjs.org/secrets.js-grempe/-/secrets.js-grempe-1.2.0.tgz"
+  integrity sha512-uqyOZ6tRzbkHLFvF2o8DPqsp1UoHMJy9qBDYUtLw+I41LpT6xPxKjjYigtgjVpesj46mCFxGjJFHEJ962tbpkA==
 
 secure-json-parse@^4.0.0:
   version "4.0.0"
