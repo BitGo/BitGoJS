@@ -1979,6 +1979,23 @@ export class Wallets implements IWallets {
         );
       }
       if (params.eddsaMPCv2Callbacks) {
+        if (type === 'trading') {
+          throw new Error('trading (warm) wallets are not supported for EdDSA MPCv2 external signer wallet generation');
+        }
+        const tssSettings: TssSettings = await this.bitgo
+          .get(this.bitgo.microservicesUrl('/api/v2/tss/settings'))
+          .query({ enterprise })
+          .result();
+        const walletCreationSettings = tssSettings.coinSettings[this.baseCoin.getFamily()]?.walletCreationSettings;
+        const multisigTypeVersion =
+          type === 'cold'
+            ? walletCreationSettings?.coldMultiSigTypeVersion
+            : walletCreationSettings?.multiSigTypeVersion;
+        if (multisigTypeVersion !== 'MPCv2') {
+          throw new Error(
+            `EdDSA MPCv2 external signer wallet generation requires enterprise TSS settings to select MPCv2 for ${this.baseCoin.getFamily()} ${type} wallets`
+          );
+        }
         keychains = await new EDDSAUtils.EddsaMPCv2Utils(this.bitgo, this.baseCoin).createKeychainsWithExternalSigner({
           enterprise,
           callbacks: params.eddsaMPCv2Callbacks,
