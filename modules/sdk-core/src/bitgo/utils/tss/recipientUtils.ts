@@ -243,7 +243,11 @@ export function resolveEffectiveTxParams(
 
   // Fall back to intent.intentType when txParams.type is not explicitly set.
   // Staking wallets call signTransaction without txParams, so the type lives only in the intent.
-  const txType = effectiveTxParams.type ?? (txRequest.intent as PopulatedIntent)?.intentType ?? '';
+  // WP persists token enablement as intentType 'enableToken', but coin verifiers key on the 'enabletoken' that
+  // wallet.sendMany sets as txParams.type, so map it or the strict transfer recipient checks run on the enablement tx.
+  const persistedIntentType = (txRequest.intent as PopulatedIntent)?.intentType ?? '';
+  const txType =
+    effectiveTxParams.type ?? (persistedIntentType === 'enableToken' ? 'enabletoken' : persistedIntentType);
 
   // Propagate the resolved type so downstream callers
   if (!effectiveTxParams.type && txType) {
